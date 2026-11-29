@@ -517,3 +517,25 @@ html, body { overflow-x: clip; }
   .print-page { padding: 0 !important; }
   @page { size: A4; margin: 14mm; }
 }
+
+/* Board: tap a card for a right-side detail sheet; drag a card onto a lit column to advance it */
+button.dkcard { font: inherit; text-align: left; width: 100%; cursor: pointer; }
+.dkcard[draggable='true'] { cursor: grab; }
+.dkcard.dragging { opacity: 0.4; }
+.dcol.valid { border-color: rgba(210, 244, 92, 0.55); background: rgba(210, 244, 92, 0.07); }
+.dcol.over { border-color: #D2F45C; box-shadow: 0 0 0 3px rgba(210, 244, 92, 0.25); }
+.qov { position: fixed; inset: 0; z-index: 60; background: rgba(5, 16, 36, 0.5); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); display: flex; justify-content: flex-end; animation: qFade 0.2s ease; }
+.qsheet { width: min(440px, 100%); height: 100%; overflow-y: auto; background: linear-gradient(180deg, #0A1F3D 0%, #071628 100%); color: #F1F4F9; border-left: 1px solid rgba(255, 255, 255, 0.12); padding: 22px; display: flex; flex-direction: column; gap: 18px; box-shadow: -24px 0 60px rgba(0, 0, 0, 0.35); animation: qSlide 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.qsheet .iconbtn { background: rgba(255, 255, 255, 0.1); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
+.qsheet .kd { color: rgba(241, 244, 249, 0.6); }
+.qrow { display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 11px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); font-size: 0.92rem; overflow-wrap: anywhere; }
+.qrow span:first-child { color: rgba(241, 244, 249, 0.6); }
+.qfoot { margin-top: auto; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.qsheet .btn:not(.ghost) { background: #D2F45C; color: #0B1A30; }
+.qsheet .btn.ghost { background: rgba(255, 255, 255, 0.1); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
+.qnote { font-size: 0.85rem; color: rgba(241, 244, 249, 0.6); }
+@keyframes qSlide { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes qFade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .qov, .qsheet { animation: none; } }
+
+.dchip.red { color: #FF8A8F; border-color: rgba(255, 138, 143, 0.5); }

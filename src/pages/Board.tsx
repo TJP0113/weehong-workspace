@@ -1,28 +1,60 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DarkZone, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glass';
 import { useOpenWorksheets } from '../components/Layout';
-import { Loading } from '../components/ui';
+import { Loading, useUi } from '../components/ui';
+import { changeStatus } from '../lib/actions';
 import { useApp } from '../lib/app';
-import { daysSince, TONES } from '../lib/utils';
+import { NEXT_STEP } from '../lib/defaults';
+import { roleLabel, wsTypeLabel, type StatusDef, type Worksheet } from '../lib/types';
+import { daysSince, statusOf, TONES } from '../lib/utils';
 
 export default function Board() {
-  const { statuses, general, staff, can } = useApp();
+  const { statuses, general, staff, role, can } = useApp();
+  const { toast } = useUi();
   const open = useOpenWorksheets();
   const [filter, setFilter] = useState<'all' | 'mine' | 'late'>('all');
+  const [selId, setSelId] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
   const cols = statuses.filter((s) => s.key !== 'closed');
   const all = open || [];
   const isLate = (d: number) => d > general.overdueDays;
   const rows = all.filter((w) => filter === 'all' || (filter === 'mine' ? w.assignee === staff!.id || w.createdBy === staff!.id : isLate(daysSince(w.statusSince))));
   const late = all.filter((w) => isLate(daysSince(w.statusSince))).length;
   const n = (keys: string[]) => all.filter((w) => keys.includes(w.status)).length;
+  const sel = all.find((w) => w.id === selId) || null;
+  const dragged = all.find((w) => w.id === dragId) || null;
+
+  // Same rule as the worksheet page: only the next workflow step, and only by the role that owns it.
+  const canMove = (w: Worksheet) => {
+    const s = statusOf(statuses, w.status);
+    return !!NEXT_STEP[w.status] && can('ws.status') && (role === 'admin' || s.owner === role || (w.status === 'waiting_parts' && role === 'mechanic'));
+  };
+  const isNextOf = (w: Worksheet | null, key: string) => !!w && NEXT_STEP[w.status]?.[0] === key;
+
+  const move = async (w: Worksheet, to: string) => {
+    const undo = await changeStatus(w, to, staff!, statuses);
+    toast(`已改为「${statusOf(statuses, to).label}」，已通知${roleLabel(statusOf(statuses, to).owner)}`, undo);
+  };
+  const dropOn = (key: string) => {
+    const w = dragged;
+    setDragId(null);
+    setOverKey(null);
+    if (!w || w.status === key) return;
+    if (!isNextOf(w, key)) { toast('卡片只能推进到下一栏'); return; }
+    if (!canMove(w)) { toast(`这一步需要${roleLabel(statusOf(statuses, NEXT_STEP[w.status][0]).owner)}处理`); return; }
+    move(w, key);
+  };
+
   return (
     <>
       <PageHero label="工作表看板"
         kicker={<><span className="datechip">{all.length} 张进行中</span>{late > 0 && <span className="datechip warn">{late} 张超过 {general.overdueDays} 天未推进</span>}</>}
         title={<>工作表<br />看板</>}
-        sub="每一栏是一个状态，卡片停留越久越靠前，超时会标红"
+        sub="点卡片查看详情并推进；也可以把卡片拖到亮起的一栏。超时会标红"
         actions={can('ws.create') && <Link className="btn" to="/worksheets/new"><Icon name="plus" />新建工作表</Link>}
         side={<GlassStat title="各阶段" items={[
           { n: n(['pending']), label: '待维修' },
@@ -42,8 +74,13 @@ export default function Board() {
           <div className="dkanban">
             {cols.map((s) => {
               const list = rows.filter((w) => w.status === s.key).sort((a, b) => (a.statusSince > b.statusSince ? 1 : -1));
+              const valid = isNextOf(dragged, s.key);
               return (
-                <section key={s.key} className="dcol" aria-label={s.label}>
+                <section key={s.key} aria-label={s.label}
+                  className={`dcol ${valid ? 'valid' : ''} ${overKey === s.key ? 'over' : ''}`}
+                  onDragOver={(e) => { if (valid) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (overKey !== s.key) setOverKey(s.key); } }}
+                  onDragLeave={() => { if (overKey === s.key) setOverKey(null); }}
+                  onDrop={(e) => { if (valid) { e.preventDefault(); dropOn(s.key); } }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 4px' }}>
                     <span style={{ width: 8, height: 8, borderRadius: '50%', background: TONES[s.tone].dot }} />
                     <h3 style={{ fontSize: '0.93rem', color: '#fff' }}>{s.label}</h3>
@@ -53,14 +90,19 @@ export default function Board() {
                   {list.map((w) => {
                     const d = daysSince(w.statusSince);
                     return (
-                      <Link key={w.id} to={`/worksheets/${w.id}`} className={`dkcard ${isLate(d) ? 'alert' : ''}`}>
+                      <button key={w.id} type="button"
+                        className={`dkcard ${isLate(d) ? 'alert' : ''} ${dragId === w.id ? 'dragging' : ''}`}
+                        draggable={canMove(w)}
+                        onDragStart={(e) => { setDragId(w.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', w.id); }}
+                        onDragEnd={() => { setDragId(null); setOverKey(null); }}
+                        onClick={() => setSelId(w.id)}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                           <span className="dplate">{w.plate || w.machineCode || w.no}</span>
                           <span className="num" style={{ fontWeight: 700, fontSize: '0.87rem', color: isLate(d) ? '#FF8A8F' : 'rgba(241,244,249,0.7)' }}>{d} 天</span>
                         </div>
                         <b style={{ fontSize: '0.93rem', lineHeight: 1.35 }}>{w.customer}</b>
                         <span className="kd ell">{w.model}{w.assigneeName ? ` · ${w.assigneeName}` : ''}</span>
-                      </Link>
+                      </button>
                     );
                   })}
                 </section>
@@ -69,6 +111,54 @@ export default function Board() {
           </div>
         )}
       </DarkZone>
+      {sel && <QuickSheet w={sel} statuses={statuses} late={isLate(daysSince(sel.statusSince))} canMove={canMove(sel)} onMove={move} onClose={() => setSelId(null)} />}
     </>
+  );
+}
+
+/** Right-side detail sheet opened from a card: the worksheet's key facts and its next step. */
+function QuickSheet({ w, statuses, late, canMove, onMove, onClose }: {
+  w: Worksheet; statuses: StatusDef[]; late: boolean; canMove: boolean; onMove: (w: Worksheet, to: string) => void; onClose: () => void;
+}) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  const s = statusOf(statuses, w.status);
+  const d = daysSince(w.statusSince);
+  const next = NEXT_STEP[w.status];
+  const nextOwner = next ? statusOf(statuses, next[0]).owner : '';
+  return (
+    createPortal(<div className="qov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <aside className="qsheet" role="dialog" aria-modal="true" aria-label={`工作表 ${w.no}`}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <span className="dplate">{w.plate || w.machineCode || w.no}</span>
+          <button className="iconbtn" type="button" aria-label="关闭" onClick={onClose}><Icon name="x" /></button>
+        </div>
+        <div className="col" style={{ gap: 4 }}>
+          <b style={{ fontSize: '1.35rem', lineHeight: 1.25 }}>{w.customer || '—'}</b>
+          <span className="kd">{w.no}{w.model ? ` · ${w.model}` : ''}</span>
+        </div>
+        <div className="chips" style={{ gap: 6 }}>
+          <span className="dchip">{s.label}</span>
+          <span className={`dchip ${late ? 'red' : ''}`}>第 {d + 1} 天{late ? ' · 超时' : ''}</span>
+          <span className="dchip">{wsTypeLabel(w.type)}</span>
+          {(w.waitingParts || 0) > 0 && w.status !== 'closed' && <span className="dchip">{w.waitingParts} 项待料</span>}
+        </div>
+        <div>
+          <div className="qrow"><span>负责人</span><span>{w.assigneeName || '未派工'}</span></div>
+          <div className="qrow"><span>创建人</span><span>{w.createdByName || '—'}</span></div>
+          <div className="qrow"><span>说明</span><span>{w.description || '—'}</span></div>
+        </div>
+        <div className="qfoot">
+          {next && canMove && <button className="btn" type="button" onClick={() => onMove(w, next[0])}><Icon name="check" />{next[1]}</button>}
+          {next && !canMove && <span className="qnote">这一步由{roleLabel(nextOwner)}处理</span>}
+          {!next && <span className="qnote">这张工作表目前没有可以直接推进的步骤</span>}
+          <Link className="btn ghost" to={`/worksheets/${w.id}`}>打开完整工作表</Link>
+        </div>
+      </aside>
+    </div>,
+    document.body)
   );
 }
