@@ -7,7 +7,7 @@ import { Empty, Loading, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { enablePush } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
-import { wsTypeLabel, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
+import { wsTypeLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
 import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today } from '../lib/utils';
 
 interface Todo { tone: Tone; tag: string; title: string; sub: string; cta: string; href: string }
@@ -61,7 +61,7 @@ export default function Home() {
       pre.forEach((o) => todos.push({ tone: 'amber', tag: '新', title: `${o.machineCode} 出租前检查`, sub: `${o.no} · ${o.client} · 需要开工作表`, cta: '新建工作表', href: `/worksheets/new?rental=${o.id}` }));
       unbooked.forEach((i) => todos.push({ tone: 'amber', tag: '新', title: `${i.plate} · ${i.customer}`, sub: '验车车辆还没有保养工作表', cta: '新建工作表', href: `/worksheets/new?inspection=${i.id}` }));
       waiting.forEach((w) => todos.push(ws(w, '查看待料零件', 'amber')));
-      parts.slice(0, 3).forEach((p) => todos.push({ tone: 'amber', tag: '库存', title: `${p.name} 库存为 0`, sub: `${p.code} · AutoCount`, cta: '查看零件库', href: '/parts' }));
+      parts.slice(0, 3).forEach((p) => todos.push({ tone: 'amber', tag: '库存', title: `${p.name} 库存为 0`, sub: 'AutoCount', cta: '查看零件库', href: '/parts' }));
       stats.push({ n: `${pre.length + unbooked.length} 辆`, label: '等建工作表', tone: pre.length + unbooked.length ? 'amber' : undefined }, { n: `${parts.length} 项`, label: 'AutoCount 库存为 0', tone: parts.length ? 'amber' : undefined, href: '/parts' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
     } else if (role === 'clerk') {
       const mine = open.filter((w) => ['repaired', 'clerk'].includes(w.status));
@@ -110,13 +110,13 @@ export default function Home() {
   const todos = data?.todos || [];
   const curTab = tab ?? 'ws';
   const people = [...new Set(ws.map((w) => w.assigneeName).filter(Boolean))] as string[];
-  const list = scoped.filter((w) => (!typeF || w.type === typeF) && (!whoF || w.assigneeName === whoF) && (!stF || w.status === stF))
+  const list = scoped.filter((w) => (!typeF || wsTypesOf(w).includes(typeF as any)) && (!whoF || w.assigneeName === whoF) && (!stF || w.status === stF))
     .sort((a, b) => (a.statusSince > b.statusSince ? 1 : -1));
   const PER = 8;
   const pages = Math.max(1, Math.ceil(list.length / PER));
   const pg = Math.min(page, pages - 1);
   const shown = list.slice(pg * PER, pg * PER + PER);
-  const types = [...new Set(ws.map((w) => w.type))];
+  const types = [...new Set(ws.flatMap((w) => wsTypesOf(w)))];
 
   return (
     <>

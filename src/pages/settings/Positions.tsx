@@ -54,7 +54,7 @@ export default function Positions() {
             <div className="lhead" style={{ gridTemplateColumns: cols }}><span>零件 · 加入时可选</span>{positions.map((x) => <span key={x.id} style={{ textAlign: 'center' }}>{x.name}</span>)}<span>快速勾选分类</span></div>
             {list.map((p) => (
               <div key={p.id} className="lrow" style={{ display: 'grid', gridTemplateColumns: cols, gap: 12, alignItems: 'center', padding: '8px 14px' }}>
-                <span className="two"><b className="ell">{p.name}</b><span className="ell">{p.code} · {combos(p)}</span></span>
+                <span className="two"><b className="ell">{p.name}</b><span className="ell">{combos(p)}</span></span>
                 {positions.map((x) => { const on = (p.groups || []).includes(x.id); return <button key={x.id} type="button" role="checkbox" aria-checked={on} aria-label={`${p.name} ${x.name}`} disabled={!edit} onClick={() => toggle(p, x.id)} className={`check ${on ? 'on' : ''}`} style={{ width: 40, height: 40, borderRadius: 10, justifySelf: 'center', cursor: edit ? 'pointer' : 'default' }}>{on && <Icon name="check" size={14} stroke={3} />}</button>; })}
                 <select className="input" style={{ height: 40 }} aria-label={`${p.name} 分类`} disabled={!edit} value={p.category || ''} onChange={(e) => store.update(`parts/${p.id}`, { category: e.target.value })}><option value="">不分类</option>{general.partCategories.map((c) => <option key={c}>{c}</option>)}</select>
               </div>

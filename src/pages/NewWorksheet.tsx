@@ -8,7 +8,7 @@ import { Modal, useUi } from '../components/ui';
 import { createWorksheet } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { store, useCollection } from '../lib/store';
-import { WS_TYPES, type Inspection, type Machine, type Part, type RentalOrder, type Staff, type Worksheet, type WorksheetType } from '../lib/types';
+import { WS_TYPES, wsTypesLabel, type Inspection, type Machine, type Part, type RentalOrder, type Staff, type Worksheet, type WorksheetType } from '../lib/types';
 import { fmtDate, today } from '../lib/utils';
 
 export default function NewWorksheet() {
@@ -24,7 +24,8 @@ export default function NewWorksheet() {
     enabled.forEach((f) => { if (f.role === 'date') v[f.id] = today(); });
     return v;
   });
-  const [type, setType] = useState<WorksheetType>('repair');
+  const [types, setTypes] = useState<WorksheetType[]>(['repair']);
+  const toggleType = (k: WorksheetType) => setTypes((x) => (x.includes(k) ? x.filter((y) => y !== k) : WS_TYPES.map((t) => t.key).filter((y) => y === k || x.includes(y))));
   const [desc, setDesc] = useState('');
   const [lines, setLines] = useState<NewLine[]>([]);
   const [cat, setCat] = useState(general.partCategories[0] || '');
@@ -49,7 +50,7 @@ export default function NewWorksheet() {
     if (iid) store.get<Inspection>(`inspections/${iid}`).then((i) => {
       if (!i) return;
       setLookup(i.plate);
-      setType('inspection');
+      setTypes(['inspection']);
       setSource({ kind: 'inspection', id: i.id, label: `验车服务 · ${i.date ? `预约 ${i.date} 验车` : '未预约验车日期'}` });
       fill({ plate: i.plate, customer: i.customer, model: i.model || '' });
     });
@@ -57,7 +58,7 @@ export default function NewWorksheet() {
       if (!o) return;
       const m = await store.get<Machine>(`machines/${o.machineCode}`);
       setLookup(o.machineCode);
-      setType('prerental');
+      setTypes(['prerental']);
       setMachineCode(o.machineCode);
       setSource({ kind: 'rental', id: o.id, label: `${o.no} · ${o.machineCode} 出租前检查` });
       fill({ customer: o.client, model: m?.name || o.machineName, serial: m?.serial || '' });
@@ -68,7 +69,7 @@ export default function NewWorksheet() {
       if (!m) return;
       setLookup(m.code);
       setMachineCode(m.code);
-      setType((params.get('type') as WorksheetType) || 'maintenance');
+      setTypes([(params.get('type') as WorksheetType) || 'maintenance']);
       setSource({ kind: 'maintenance', id: m.code, label: `${m.code} 每月保养${m.status === 'rented' ? ` · 派人到现场：${m.location}` : ''}` });
       fill({ customer: m.client || '本公司', model: m.name, serial: m.serial || '' });
     });
@@ -103,7 +104,7 @@ export default function NewWorksheet() {
     setBusy(true);
     try {
       const a = mechanics?.find((m) => m.id === assignee) || null;
-      const id = await createWorksheet({ staff: staff!, fields, values, type, description: desc, parts: lines, source, machineCode, assignee: a });
+      const id = await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: lines, source, machineCode, assignee: a });
       if (source?.kind === 'inspection') await store.update(`inspections/${source.id}`, { worksheetId: id });
       if (source?.kind === 'rental') await store.update(`rentalOrders/${source.id}`, { worksheetId: id });
       toast('已建立工作表，并通知了维修员');
@@ -136,21 +137,26 @@ export default function NewWorksheet() {
               {history && history.length > 0 && (
                 <div className="col" style={{ flex: '1 1 220px', gap: 8 }}>
                   <span className="k">这辆车的维修记录</span>
-                  {history.map((h) => <Link key={h.id} to={`/worksheets/${h.id}`} className="sub small" style={{ display: 'flex', justifyContent: 'space-between', textDecoration: 'none' }}><span>{fmtDate(h.createdAt)} · {WS_TYPES.find((x) => x.key === h.type)?.label}</span><span className="muted">{h.no}</span></Link>)}
+                  {history.map((h) => <Link key={h.id} to={`/worksheets/${h.id}`} className="sub small" style={{ display: 'flex', justifyContent: 'space-between', textDecoration: 'none' }}><span>{fmtDate(h.createdAt)} · {wsTypesLabel(h)}</span><span className="muted">{h.no}</span></Link>)}
                 </div>
               )}
             </div>
           </section>
 
           <section className="card">
-            <h2><span className="muted" style={{ marginRight: 8 }}>2</span>工作表类型</h2>
-            <div className="grid-auto" role="radiogroup" aria-label="工作表类型">
-              {WS_TYPES.map((t) => (
-                <button key={t.key} type="button" role="radio" aria-checked={type === t.key} className={`choice ${type === t.key ? 'on' : ''}`} onClick={() => setType(t.key)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: 14, minHeight: 72, textAlign: 'left' }}>
-                  <b>{t.label}</b><span className="small muted" style={{ fontWeight: 400 }}>{t.hint}</span>
-                </button>
-              ))}
+            <h2><span className="muted" style={{ marginRight: 8 }}>2</span>工作表类型 <span className="small muted" style={{ fontWeight: 400 }}>可多选</span></h2>
+            <div className="grid-auto" role="group" aria-label="工作表类型，可多选">
+              {WS_TYPES.map((t) => {
+                const on = types.includes(t.key);
+                return (
+                  <button key={t.key} type="button" role="checkbox" aria-checked={on} className={`choice ${on ? 'on' : ''}`} onClick={() => toggleType(t.key)} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: 14, minHeight: 72, textAlign: 'left' }}>
+                    <span className={`check ${on ? 'on' : ''}`} style={{ marginTop: 2 }}>{on && <Icon name="check" size={13} stroke={3.5} />}</span>
+                    <span className="col" style={{ gap: 4 }}><b>{t.label}</b><span className="small muted" style={{ fontWeight: 400 }}>{t.hint}</span></span>
+                  </button>
+                );
+              })}
             </div>
+            {types.length === 0 && <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一种类型</span>}
           </section>
 
           <section className="card">
@@ -187,7 +193,7 @@ export default function NewWorksheet() {
             <h2>将建立</h2>
             <div className="col small" style={{ gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">车辆</span><b>{values[plateField?.id || ''] || lookup || '—'}</b></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">类型</span><b>{WS_TYPES.find((t) => t.key === type)?.label}</b></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">类型</span><b style={{ textAlign: 'right' }}>{types.map((k) => WS_TYPES.find((t) => t.key === k)?.label).join(' + ') || '—'}</b></div>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">零件</span><b>{lines.length} 行</b></div>
               {source && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">来源</span><b style={{ textAlign: 'right' }}>{source.label}</b></div>}
             </div>
@@ -205,7 +211,7 @@ export default function NewWorksheet() {
             </div>
             <div className="field"><label htmlFor="desc">故障描述 / 顾客要求</label><textarea id="desc" className="input" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="例如：刹车有异声，顺便保养" /></div>
             {missing.length > 0 && <span className="small" style={{ color: 'var(--amber-ink)' }}>还没填：{missing.map((f) => f.label).join('、')}</span>}
-            <button className="btn big" type="button" disabled={busy || missing.length > 0} onClick={submit}>{busy ? '建立中…' : '建立工作表并通知维修员'}</button>
+            <button className="btn big" type="button" disabled={busy || missing.length > 0 || types.length === 0} onClick={submit}>{busy ? '建立中…' : '建立工作表并通知维修员'}</button>
             <span className="small muted">建立后状态为“待维修”，出现在工作表看板</span>
           </section>
         </aside>

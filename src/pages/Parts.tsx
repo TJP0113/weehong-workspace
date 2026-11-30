@@ -60,12 +60,12 @@ export default function Parts() {
           <div className="seg" role="tablist">
             {(['all', 'pos', 'none'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{{ all: '全部', pos: '有位置区分', none: '无位置区分' }[k]}</button>)}
           </div>
-          <label className="searchbox" style={{ maxWidth: 320, height: 40 }}><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索编号或名称" aria-label="搜索零件" /></label>
+          <label className="searchbox" style={{ maxWidth: 320, height: 40 }}><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索零件名称" aria-label="搜索零件" /></label>
         </div>
         {!parts ? <Loading /> : (
           <ExpandList rows={list} cols="minmax(0,2fr) minmax(0,1.3fr) minmax(0,0.8fr)" head={['零件', '位置区分', '库存']}
             summary={(p) => <>
-              <Two a={p.name} b={p.code} />
+              <Two a={p.name} />
               <span className="ell">{posName(p) ? <span className="tag">{posName(p)}</span> : <span className="muted small">无</span>}</span>
               <span className="num" style={{ fontWeight: 600, color: p.stock === 0 ? 'var(--amber-ink)' : undefined }}>{p.stock ?? '—'} {p.unit}</span>
             </>}

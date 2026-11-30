@@ -71,11 +71,15 @@ export const WS_TYPES: { key: WorksheetType; label: string; hint: string }[] = [
   { key: 'maintenance', label: '每月保养', hint: '租赁机械每月保养' },
 ];
 export const wsTypeLabel = (t?: string) => WS_TYPES.find((x) => x.key === t)?.label ?? '';
+/** A worksheet can have several types; older ones only have `type`. */
+export const wsTypesOf = (w: { type: WorksheetType; types?: WorksheetType[] }) => (w.types?.length ? w.types : [w.type]);
+export const wsTypesLabel = (w: { type: WorksheetType; types?: WorksheetType[] }) => wsTypesOf(w).map(wsTypeLabel).join(' + ');
 
 export interface Worksheet {
   id: string;
   no: string;
   type: WorksheetType;
+  types?: WorksheetType[];
   status: string;
   statusSince: string;
   fields: Record<string, string>;
@@ -119,6 +123,8 @@ export interface WsEntry {
   byName: string;
   role: Role;
   at: string;
+  photos?: { url: string; path: string }[];
+  editedAt?: string;
 }
 
 export interface WsLog {

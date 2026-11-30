@@ -25,6 +25,17 @@ export const useApp = () => useContext(Ctx);
 
 const DEMO_KEY = 'weehong-demo-user';
 
+/** Saved status lists from before a system status existed (e.g. 等待顾客确认) get it inserted after its predecessor. */
+function withSystemStatuses(list: StatusDef[]) {
+  const out = [...list];
+  DEFAULT_STATUSES.forEach((d, i) => {
+    if (out.some((s) => s.key === d.key)) return;
+    const prev = i > 0 ? out.findIndex((s) => s.key === DEFAULT_STATUSES[i - 1].key) : -1;
+    out.splice(prev + 1, 0, d);
+  });
+  return out;
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [authUser, setAuthUser] = useState<{ email: string; name: string } | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -79,7 +90,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       role,
       can: (p) => !!role && (permissions[p] || []).includes(role),
       fields: sFields?.list?.length ? sFields.list : DEFAULT_FIELDS,
-      statuses: sStatuses?.list?.length ? sStatuses.list : DEFAULT_STATUSES,
+      statuses: withSystemStatuses(sStatuses?.list?.length ? sStatuses.list : DEFAULT_STATUSES),
       positions: sPositions?.list ?? DEFAULT_POSITIONS,
       permissions,
       general: { ...DEFAULT_GENERAL, ...(sGeneral || {}) },

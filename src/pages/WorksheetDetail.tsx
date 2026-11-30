@@ -5,12 +5,14 @@ import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
 import { TRUCK_PHOTO } from '../components/TruckArt';
 import { Empty, ExpandList, Loading, Pill, useUi } from '../components/ui';
-import { addEntry, addPhoto, changeStatus, recountParts, review } from '../lib/actions';
+import { addEntry, addPhoto, changeStatus, editEntry, recountParts, review } from '../lib/actions';
 import { useApp } from '../lib/app';
-import { NEXT_STEP } from '../lib/defaults';
+import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
 import { store, useCollection, useDoc } from '../lib/store';
-import { roleLabel, wsTypeLabel, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
+import { roleLabel, wsTypesLabel, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
 import { daysSince, fmtDate, fmtTime, initial, statusOf } from '../lib/utils';
+
+type EntryPhoto = { url: string; path: string };
 
 const FLOW = ['pending', 'repairing', 'clerk', 'review', 'closed'];
 const FLOW_LABEL = ['建表', '维修中', '文员处理', '管理员检查', '结案'];
@@ -30,16 +32,23 @@ export default function WorksheetDetail() {
   const [reviewNote, setReviewNote] = useState('');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // where the next picked photo goes: the new 维修事项, the one being edited, or only the gallery
+  const photoTarget = useRef<'draft' | 'edit' | 'gallery'>('gallery');
+  const [draftPhotos, setDraftPhotos] = useState<EntryPhoto[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+  const [editPhotos, setEditPhotos] = useState<EntryPhoto[]>([]);
 
   if (ws === undefined) return <Loading />;
   if (ws === null) return <Empty title="找不到这张工作表" action={<Link className="btn ghost sm" to="/worksheets">回到工作表</Link>} />;
 
   const s = statusOf(statuses, ws.status);
   const closed = ws.status === 'closed';
-  const flowIdx = Math.max(0, FLOW.indexOf(ws.status === 'waiting_parts' ? 'repairing' : ws.status === 'repaired' ? 'clerk' : ws.status));
+  const flowIdx = Math.max(0, FLOW.indexOf(HOLD_STATES.includes(ws.status) ? 'repairing' : ws.status === 'repaired' ? 'clerk' : ws.status));
   const next = NEXT_STEP[ws.status];
   const nextOwner = next ? statusOf(statuses, next[0]).owner : null;
-  const canNext = !!next && can('ws.status') && (role === 'admin' || s.owner === role || (ws.status === 'waiting_parts' && role === 'mechanic'));
+  const canNext = !!next && can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(ws.status) && role === 'mechanic'));
   const enabled = fields.filter((f) => f.enabled);
   const canEditField = (fid: string) => !closed && (role === 'admin' || (fields.find((f) => f.id === fid)?.editors || []).includes(role!));
 
@@ -50,10 +59,13 @@ export default function WorksheetDetail() {
     setBusy(false);
     toast(`已改为「${statusOf(statuses, next[0]).label}」，已通知${roleLabel(nextOwner || '')}`, undo);
   };
-  const setWaiting = async (on: boolean) => {
-    const undo = await changeStatus(ws, on ? 'waiting_parts' : 'repairing', staff!, statuses, on ? '等待零件' : '零件已到');
-    toast(on ? '已改为等待零件，已通知货仓管理员' : '已改回维修中', undo);
+  const setHold = async (to: 'waiting_parts' | 'waiting_customer') => {
+    const st = statusOf(statuses, to);
+    const undo = await changeStatus(ws, to, staff!, statuses, st.label);
+    toast(`已改为「${st.label}」，已通知${roleLabel(st.owner)}`, undo);
   };
+  const canPartsHold = ws.status === 'repairing' && (role === 'mechanic' || role === 'admin' || role === 'warehouse');
+  const canCustomerHold = ws.status === 'repairing' && (role === 'mechanic' || role === 'admin' || role === 'clerk');
   const doReview = async (pass: boolean) => {
     if (pass && !(await confirm({ title: `确认结案 ${ws.no}？`, body: '结案后工作表不能再修改，PDF 会存到 Google Drive。', ok: '确认结案' }))) return;
     if (!pass && !reviewNote.trim()) { toast('退回请写上原因'); return; }
@@ -69,16 +81,44 @@ export default function WorksheetDetail() {
     toast('已保存资料');
   };
   const send = async () => {
-    if (!text.trim()) return;
-    await addEntry(ws.id, staff!, text.trim());
+    if (!text.trim() && !draftPhotos.length) return;
+    await addEntry(ws.id, staff!, text.trim(), draftPhotos);
     setText('');
+    setDraftPhotos([]);
   };
-  const onPhoto = async (f?: File) => {
-    if (!f) return;
+  const pickPhoto = (target: 'draft' | 'edit' | 'gallery') => { photoTarget.current = target; fileRef.current?.click(); };
+  const onPhotos = async (files: File[]) => {
+    if (!files.length) return;
     if (!navigator.onLine) { toast('现在没有网络，照片要等连上网后再上传'); return; }
-    toast('照片上传中…');
-    try { await addPhoto(ws, staff!, f); toast('照片已上传'); } catch (e: any) { toast(`上传失败：${e.message}`); }
+    const target = photoTarget.current;
+    setUploading((n) => n + files.length);
+    let cur = ws;
+    for (const f of files) {
+      try {
+        const ph = await addPhoto(cur, staff!, f);
+        cur = { ...cur, photos: [...(cur.photos || []), { ...ph, at: new Date().toISOString(), by: staff!.name }] };
+        if (target === 'draft') setDraftPhotos((x) => [...x, ph]);
+        if (target === 'edit') setEditPhotos((x) => [...x, ph]);
+      } catch (e: any) { toast(`上传失败：${e.message}`); }
+      setUploading((n) => n - 1);
+    }
+    if (target === 'gallery') toast('照片已上传');
   };
+  const canEditEntry = (e: WsEntry) => !closed && (e.by === staff!.id || role === 'admin');
+  const startEdit = (e: WsEntry) => { setEditId(e.id); setEditText(e.text); setEditPhotos(e.photos || []); };
+  const saveEdit = async () => {
+    if (!editId) return;
+    if (!editText.trim() && !editPhotos.length) { toast('维修事项不能是空的'); return; }
+    await editEntry(ws.id, editId, editText.trim(), editPhotos);
+    setEditId(null);
+    toast('已修改维修事项');
+  };
+  const thumbs = (list: EntryPhoto[], onRemove?: (p: EntryPhoto) => void) => list.map((p) => (
+    <span key={p.path} className="ethumb">
+      <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="维修照片" /></a>
+      {onRemove && <button type="button" aria-label="移除这张照片" onClick={() => onRemove(p)}><Icon name="x" size={12} stroke={2.6} /></button>}
+    </span>
+  ));
 
   const nextBlock = (
     <div className="card" style={{ border: '1px solid var(--line)', gap: 10 }}>
@@ -101,7 +141,8 @@ export default function WorksheetDetail() {
       ) : (
         <span className="muted small">目前由{roleLabel(s.owner)}处理</span>
       )}
-      {ws.status === 'repairing' && (role === 'mechanic' || role === 'admin' || role === 'warehouse') && <button className="btn ghost sm" type="button" onClick={() => setWaiting(true)}>零件还没到，改为等待零件</button>}
+      {canPartsHold && <button className="btn ghost sm" type="button" onClick={() => setHold('waiting_parts')}>零件还没到，改为等待零件</button>}
+      {canCustomerHold && <button className="btn ghost sm" type="button" onClick={() => setHold('waiting_customer')}>需要顾客确认，改为等待顾客确认</button>}
     </div>
   );
 
@@ -110,7 +151,7 @@ export default function WorksheetDetail() {
       <div className="wshead noprint">
         <Link className="iconbtn" to="/board" aria-label="回到工作表看板"><Icon name="left" /></Link>
         <span className="gchip num">{ws.no}</span>
-        <span className="gchip">{wsTypeLabel(ws.type)}</span>
+        <span className="gchip">{wsTypesLabel(ws)}</span>
         <span className="gchip dark"><i style={{ background: `var(--${s.tone})` }} />{s.label}</span>
         {ws.source && <Link className="gchip" to={ws.source.kind === 'inspection' ? `/inspections/${ws.source.id}` : `/rentals/${ws.machineCode || ''}`}><Icon name={ws.source.kind === 'inspection' ? 'insp' : 'rent'} size={14} />{ws.source.label} ›</Link>}
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
@@ -161,7 +202,7 @@ export default function WorksheetDetail() {
                   <span>{p.state === 'waiting' ? <Pill tone="amber">待料</Pill> : <Pill tone="green">已领料</Pill>}</span>
                 </>}
                 detail={(p) => <>
-                  <dl className="dgrid"><div><dt>编号</dt><dd className="num">{p.code}</dd></div><div><dt>来源</dt><dd>AutoCount</dd></div>{p.note && <div><dt>备注</dt><dd>{p.note}</dd></div>}</dl>
+                  <dl className="dgrid"><div><dt>来源</dt><dd>AutoCount</dd></div>{p.note && <div><dt>备注</dt><dd>{p.note}</dd></div>}</dl>
                   {can('ws.parts') && !closed && (
                     <div className="chips">
                       <button className="btn ghost sm" type="button" onClick={async () => { const q = prompt('数量', String(p.qty)); if (q && Number(q) > 0) await store.update(`worksheets/${ws.id}/parts/${p.id}`, { qty: Number(q) }); }}>修改数量</button>
@@ -181,18 +222,41 @@ export default function WorksheetDetail() {
           <section className="card" aria-labelledby="log-h">
             <h2 id="log-h">维修事项</h2>
             {can('ws.entry') && !closed && (
-              <form onSubmit={(e) => { e.preventDefault(); send(); }} style={{ display: 'flex', gap: 8, alignItems: 'center', background: 'var(--card2)', borderRadius: 14, padding: '6px 6px 6px 14px', border: '1px solid var(--line)' }}>
-                <input value={text} onChange={(e) => setText(e.target.value)} placeholder="输入维修事项…" aria-label="新增维修事项" style={{ flex: 1, minWidth: 0, height: 44, background: 'transparent', border: 0, outline: 'none', fontSize: '1rem' }} />
-                <button className="iconbtn" type="button" aria-label="拍照或上传照片" onClick={() => fileRef.current?.click()}><Icon name="camera" /></button>
-                <button className="btn" type="submit">新增</button>
+              <form className="entryform" onSubmit={(e) => { e.preventDefault(); send(); }}>
+                <input value={text} onChange={(e) => setText(e.target.value)} placeholder="输入维修事项…" aria-label="新增维修事项" />
+                {thumbs(draftPhotos, (p) => setDraftPhotos((x) => x.filter((y) => y.path !== p.path)))}
+                {uploading > 0 && photoTarget.current === 'draft' && <span className="small muted">上传中…</span>}
+                <button className="iconbtn" type="button" aria-label="拍照或上传照片，放在这条维修事项" onClick={() => pickPhoto('draft')}><Icon name="camera" /></button>
+                <button className="btn" type="submit" disabled={uploading > 0 || (!text.trim() && !draftPhotos.length)}>新增</button>
               </form>
             )}
             {!entries ? <Loading n={2} /> : entries.length === 0 ? <p className="muted">还没有维修事项</p> : entries.map((e) => (
               <article key={e.id} className="sub" style={{ display: 'flex', gap: 12 }}>
                 <div className="avatar notranslate sm">{initial(e.byName)}</div>
-                <div className="col" style={{ gap: 4 }}>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'baseline' }}><b>{e.byName}</b><span className="small muted">{roleLabel(e.role)} · {fmtTime(e.at)}</span></div>
-                  <p style={{ margin: 0, lineHeight: 1.6, color: 'var(--ink2)', whiteSpace: 'pre-wrap' }}>{e.text}</p>
+                <div className="col" style={{ gap: 6, flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                    <b>{e.byName}</b><span className="small muted">{roleLabel(e.role)} · {fmtTime(e.at)}{e.editedAt ? ' · 已修改' : ''}</span>
+                    {canEditEntry(e) && editId !== e.id && <button className="btn ghost sm" style={{ marginLeft: 'auto' }} type="button" onClick={() => startEdit(e)}><Icon name="edit" />修改</button>}
+                  </div>
+                  {editId === e.id ? (
+                    <div className="col" style={{ gap: 8 }}>
+                      <textarea className="input" rows={2} value={editText} onChange={(x) => setEditText(x.target.value)} aria-label="修改维修事项" autoFocus />
+                      <div className="entryline">
+                        {thumbs(editPhotos, (p) => setEditPhotos((x) => x.filter((y) => y.path !== p.path)))}
+                        <button className="iconbtn" type="button" aria-label="加照片到这条维修事项" onClick={() => pickPhoto('edit')}><Icon name="camera" /></button>
+                        {uploading > 0 && photoTarget.current === 'edit' && <span className="small muted">上传中…</span>}
+                      </div>
+                      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                        <button className="btn ghost sm" type="button" onClick={() => setEditId(null)}>取消</button>
+                        <button className="btn sm" type="button" disabled={uploading > 0} onClick={saveEdit}>保存</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="entryline">
+                      {e.text && <p>{e.text}</p>}
+                      {thumbs(e.photos || [])}
+                    </div>
+                  )}
                 </div>
               </article>
             ))}
@@ -238,9 +302,9 @@ export default function WorksheetDetail() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
                 {(ws.photos || []).map((p) => <a key={p.path} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={`维修照片 ${fmtTime(p.at)}`} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 10, display: 'block' }} /></a>)}
-                {!closed && <button type="button" aria-label="拍照或上传照片" onClick={() => fileRef.current?.click()} style={{ aspectRatio: '4 / 3', borderRadius: 10, border: '1px dashed var(--line)', background: 'transparent', color: 'var(--ink3)', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><Icon name="camera" size={20} /></button>}
+                {!closed && <button type="button" aria-label="拍照或上传照片" onClick={() => pickPhoto('gallery')} style={{ aspectRatio: '4 / 3', borderRadius: 10, border: '1px dashed var(--line)', background: 'transparent', color: 'var(--ink3)', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><Icon name="camera" size={20} /></button>}
               </div>
-              <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+              <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { onPhotos(Array.from(e.target.files || [])); e.target.value = ''; }} />
             </div>
           </section>
           {!canNext && nextBlock}
@@ -249,7 +313,8 @@ export default function WorksheetDetail() {
       {canNext && !closed && (
         <div className="actionbar noprint" role="region" aria-label="下一步">
           <span className="hint">{nextOwner ? `按下去会通知${roleLabel(nextOwner)}（手机和电脑弹窗）` : '下一步'}</span>
-          {ws.status === 'repairing' && (role === 'mechanic' || role === 'admin' || role === 'warehouse') && <button className="btn ghost" type="button" onClick={() => setWaiting(true)}>等待零件</button>}
+          {canPartsHold && <button className="btn ghost" type="button" onClick={() => setHold('waiting_parts')}>等待零件</button>}
+          {canCustomerHold && <button className="btn ghost" type="button" onClick={() => setHold('waiting_customer')}>等待顾客确认</button>}
           <button className="btn" type="button" disabled={busy} onClick={doNext}>{next![1]}<Icon name="right" /></button>
         </div>
       )}

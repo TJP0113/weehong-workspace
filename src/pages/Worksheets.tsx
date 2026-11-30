@@ -5,7 +5,7 @@ import { DarkZone, DSearch, DSeg, FSelect, GlassStat, LimeAdd, PageHero, usePage
 import { Loading } from '../components/ui';
 import { useApp } from '../lib/app';
 import { useCollection } from '../lib/store';
-import { WS_TYPES, type Worksheet } from '../lib/types';
+import { WS_TYPES, wsTypesOf, type Worksheet } from '../lib/types';
 import { daysSince, includesAny, today } from '../lib/utils';
 
 export default function Worksheets() {
@@ -16,7 +16,7 @@ export default function Worksheets() {
   const openRows = useCollection<Worksheet>('worksheets', { where: [['status', '!=', 'closed']] });
   const closedRows = useCollection<Worksheet>('worksheets', { where: [['status', '==', 'closed']], orderBy: ['updatedAt', 'desc'], limit: 200 });
   const rows = tab === 'open' ? openRows : closedRows;
-  const list = (rows || []).filter((w) => (!typeF || w.type === typeF) && includesAny([w.no, w.plate, w.customer, w.model, w.serial], q)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  const list = (rows || []).filter((w) => (!typeF || wsTypesOf(w).includes(typeF as any)) && includesAny([w.no, w.plate, w.customer, w.model, w.serial], q)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
   const { shown, pager, reset } = usePaged(list, 12);
   const isLate = (w: Worksheet) => w.status !== 'closed' && daysSince(w.statusSince) > general.overdueDays;
   const month = today().slice(0, 7);

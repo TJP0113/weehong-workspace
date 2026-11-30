@@ -40,8 +40,8 @@ export function demoSeed(): Record<string, any> {
   });
 
   const parts: [string, string, string, string, number, string[], string][] = [
-    ['TY-1100', 'Tyres', '10.00-20', '条', 16, ['fb'], 'Repair Wheel Brake'],
-    ['TBN-0200', 'Tyres Bolt & Nut', 'M22', '套', 40, ['fb'], 'Repair Wheel Brake'],
+    ['TY-1100', 'Tyres', '10.00-20', '条', 16, ['fb', 'lr'], 'Repair Wheel Brake'],
+    ['TBN-0200', 'Tyres Bolt & Nut', 'M22', '套', 40, ['fb', 'lr'], 'Repair Wheel Brake'],
     ['BD-0420', 'Brake Drum', 'Hino 300', '个', 4, ['fb'], 'Repair Wheel Brake'],
     ['BS-2200', 'Brake Shoes / Disc Pad', 'Hino 300 系列', '套', 14, ['fb'], 'Repair Wheel Brake'],
     ['BP-3100', 'Brake Pump', 'Hino 300 系列', '个', 12, ['fb', 'lr'], 'Repair Wheel Brake'],
@@ -107,6 +107,7 @@ export function demoSeed(): Record<string, any> {
   ws('w135', 'WS-2026-0135', base({ type: 'repair', status: 'clerk', statusSince: at(-2, 10), fields: f('联合运输', 'JMS 9012', 'Volvo FH', '512090', day(-19), 'YV2RT40A0GA112233'), assignee: 'huang@demo.local', assigneeName: '黄志明', createdBy: 'chen@demo.local', createdByName: '陈文杰', createdAt: at(-19, 9), partsCount: 8, waitingParts: 0 }));
   ws('w133', 'WS-2026-0133', base({ type: 'repair', status: 'review', statusSince: at(-2, 15), fields: f('恒发物流有限公司', 'JHR 6604', 'Hino 500', '330456', day(-17), 'JHFFG8JL-0010022'), assignee: 'huang@demo.local', assigneeName: '黄志明', createdBy: 'chen@demo.local', createdByName: '陈文杰', createdAt: at(-17, 9), partsCount: 6, waitingParts: 0 }));
   ws('w151', 'WS-2026-0151', base({ type: 'inspection', status: 'repairing', statusSince: at(-6, 9), fields: f('宏利建筑工程', 'JQT 1408', 'Isuzu NPR', '212850', day(-15), 'JAANPR75P-7104412'), description: '验车不通过：刹车效能不足，更换刹车片后复验', assignee: 'huang@demo.local', assigneeName: '黄志明', createdBy: 'chen@demo.local', createdByName: '陈文杰', createdAt: at(-6, 9), partsCount: 2, waitingParts: 0, source: { kind: 'inspection', id: 'i2', label: `验车服务 · 复验 ${day(1)}` } }));
+  ws('w152', 'WS-2026-0152', base({ type: 'repair', types: ['repair', 'service'], status: 'waiting_customer', statusSince: at(-1, 11), fields: f('联合运输', 'JMS 4410', 'Hino 700', '288910', day(-2), 'JHDSH1EK-0031207'), description: '离合器打滑，另外发现变速箱漏油，报价等顾客确认', assignee: 'li@demo.local', assigneeName: '李家豪', createdBy: 'chen@demo.local', createdByName: '陈文杰', createdAt: at(-2, 9, 30), partsCount: 3, waitingParts: 0 }));
   ws('w150', 'WS-2026-0150', base({ type: 'prerental', status: 'repairing', statusSince: at(-1, 9), fields: f('新柔建筑', '', 'Kobelco SK200', '', day(-2), 'YN12-65390'), description: '出租前检查：液压系统、履带张紧、更换机油滤芯', assignee: 'li@demo.local', assigneeName: '李家豪', createdBy: 'chen@demo.local', createdByName: '陈文杰', createdAt: at(-2, 10, 15), partsCount: 2, waitingParts: 0, machineCode: 'EX-07', source: { kind: 'rental', id: 'ro31', label: 'RO-2026-031 · EX-07 出租前检查' } }));
 
   const wp = (wid: string, list: [string, string, string, number, string, 'issued' | 'waiting'][]) => list.forEach(([code, name, position, qty, unit, state], i) => {

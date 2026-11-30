@@ -9,11 +9,15 @@ export const DEFAULT_FIELDS: FieldDef[] = [
   { id: 'serial', label: '系列号', type: 'text', required: false, enabled: true, role: 'serial', editors: ['admin', 'warehouse'] },
 ];
 
-/** Keys of the first seven are used by the workflow; labels, colours and owners can be changed. */
+/** Paused states shown inside the 维修中 column on the board. */
+export const HOLD_STATES = ['waiting_parts', 'waiting_customer'];
+
+/** Keys of the first eight are used by the workflow; labels, colours and owners can be changed. */
 export const DEFAULT_STATUSES: StatusDef[] = [
   { key: 'pending', label: '待维修', tone: 'grey', owner: 'mechanic', system: true },
   { key: 'repairing', label: '维修中', tone: 'blue', owner: 'mechanic', system: true },
   { key: 'waiting_parts', label: '等待零件', tone: 'amber', owner: 'warehouse', system: true },
+  { key: 'waiting_customer', label: '等待顾客确认', tone: 'amber', owner: 'clerk', system: true },
   { key: 'repaired', label: '维修完成', tone: 'green', owner: 'clerk', system: true },
   { key: 'clerk', label: '文员处理中', tone: 'blue', owner: 'clerk', system: true },
   { key: 'review', label: '待管理员检查', tone: 'amber', owner: 'admin', system: true },
@@ -25,6 +29,7 @@ export const NEXT_STEP: Record<string, [string, string]> = {
   pending: ['repairing', '开始维修'],
   repairing: ['repaired', '维修完成，交给文员'],
   waiting_parts: ['repairing', '零件已到，继续维修'],
+  waiting_customer: ['repairing', '顾客已确认，继续维修'],
   repaired: ['clerk', '开始处理（开单等）'],
   clerk: ['review', '处理完成，交管理员检查'],
 };

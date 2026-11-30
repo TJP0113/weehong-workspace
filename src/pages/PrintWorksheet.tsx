@@ -2,7 +2,7 @@ import { Fragment, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { useCollection, useDoc } from '../lib/store';
-import { wsTypeLabel, type Part, type Worksheet, type WsEntry, type WsPart } from '../lib/types';
+import { wsTypesLabel, type Part, type Worksheet, type WsEntry, type WsPart } from '../lib/types';
 import { fmtDate, today } from '../lib/utils';
 
 const c: React.CSSProperties = { border: '1px solid #1A1A1A', padding: '6px 8px', fontSize: '12pt', verticalAlign: 'top' };
@@ -29,7 +29,7 @@ export default function PrintWorksheet() {
       <div className="noprint" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}><button className="btn" type="button" onClick={() => window.print()}>打印 / 存成 PDF</button></div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
         <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}><img src="/logo-color.png" alt="WEE HONG" style={{ height: 56 }} /><div><div style={{ fontSize: '18pt', fontWeight: 700 }}>{general.companyName}</div><div style={{ fontSize: '10.5pt', color: '#444' }}>{[general.companyAddress, general.companyPhone].filter(Boolean).join(' · ')}</div></div></div>
-        <div style={{ textAlign: 'right' }}><div style={{ fontSize: '16pt', fontWeight: 700 }}>JOB SHEET 工作表</div><div style={{ fontSize: '12pt', fontWeight: 700 }}>{ws.no}</div><div style={{ fontSize: '10.5pt', color: '#444' }}>类型：{wsTypeLabel(ws.type)}</div></div>
+        <div style={{ textAlign: 'right' }}><div style={{ fontSize: '16pt', fontWeight: 700 }}>JOB SHEET 工作表</div><div style={{ fontSize: '12pt', fontWeight: 700 }}>{ws.no}</div><div style={{ fontSize: '10.5pt', color: '#444' }}>类型：{wsTypesLabel(ws)}</div></div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px 28px' }}>
         {enabled.map((f) => <div key={f.id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', borderBottom: '1px solid #1A1A1A', padding: '4px 0' }}><span style={{ fontSize: '10.5pt', color: '#444', whiteSpace: 'nowrap' }}>{f.label}</span><b style={{ fontSize: '12pt' }}>{ws.fields[f.id] || ''}{f.unit && ws.fields[f.id] ? ` ${f.unit}` : ''}</b></div>)}

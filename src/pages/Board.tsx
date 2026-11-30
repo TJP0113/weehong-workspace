@@ -7,8 +7,8 @@ import { useOpenWorksheets } from '../components/Layout';
 import { Loading, useUi } from '../components/ui';
 import { changeStatus } from '../lib/actions';
 import { useApp } from '../lib/app';
-import { NEXT_STEP } from '../lib/defaults';
-import { roleLabel, wsTypeLabel, type StatusDef, type Worksheet } from '../lib/types';
+import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
+import { roleLabel, wsTypesLabel, type StatusDef, type Worksheet } from '../lib/types';
 import { daysSince, statusOf, TONES } from '../lib/utils';
 
 export default function Board() {
@@ -19,7 +19,9 @@ export default function Board() {
   const [selId, setSelId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
-  const cols = statuses.filter((s) => s.key !== 'closed');
+  const [sub, setSub] = useState('all'); // status bar inside the 维修中 column
+  const cols = statuses.filter((s) => s.key !== 'closed' && !HOLD_STATES.includes(s.key));
+  const colOf = (status: string) => (HOLD_STATES.includes(status) ? 'repairing' : status);
   const all = open || [];
   const isLate = (d: number) => d > general.overdueDays;
   const rows = all.filter((w) => filter === 'all' || (filter === 'mine' ? w.assignee === staff!.id || w.createdBy === staff!.id : isLate(daysSince(w.statusSince))));
@@ -31,9 +33,11 @@ export default function Board() {
   // Same rule as the worksheet page: only the next workflow step, and only by the role that owns it.
   const canMove = (w: Worksheet) => {
     const s = statusOf(statuses, w.status);
-    return !!NEXT_STEP[w.status] && can('ws.status') && (role === 'admin' || s.owner === role || (w.status === 'waiting_parts' && role === 'mechanic'));
+    return !!NEXT_STEP[w.status] && can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(w.status) && role === 'mechanic'));
   };
-  const isNextOf = (w: Worksheet | null, key: string) => !!w && NEXT_STEP[w.status]?.[0] === key;
+  // a paused card already sits in 维修中, so only the column after it counts as "next"
+  const isNextOf = (w: Worksheet | null, key: string) => !!w && !HOLD_STATES.includes(w.status) && NEXT_STEP[w.status]?.[0] === key;
+  const canHold = (w: Worksheet, to: string) => w.status === 'repairing' && can('ws.status') && (role === 'admin' || role === 'mechanic' || (to === 'waiting_parts' ? role === 'warehouse' : role === 'clerk'));
 
   const move = async (w: Worksheet, to: string) => {
     const undo = await changeStatus(w, to, staff!, statuses);
@@ -43,7 +47,7 @@ export default function Board() {
     const w = dragged;
     setDragId(null);
     setOverKey(null);
-    if (!w || w.status === key) return;
+    if (!w || colOf(w.status) === key) return;
     if (!isNextOf(w, key)) { toast('卡片只能推进到下一栏'); return; }
     if (!canMove(w)) { toast(`这一步需要${roleLabel(statusOf(statuses, NEXT_STEP[w.status][0]).owner)}处理`); return; }
     move(w, key);
@@ -58,8 +62,8 @@ export default function Board() {
         actions={can('ws.create') && <Link className="btn" to="/worksheets/new"><Icon name="plus" />新建工作表</Link>}
         side={<GlassStat title="各阶段" items={[
           { n: n(['pending']), label: '待维修' },
-          { n: n(['repairing']), label: '维修中' },
-          { n: n(['waiting_parts']), label: '等待零件', tone: n(['waiting_parts']) ? 'amber' : undefined },
+          { n: n(['repairing', ...HOLD_STATES]), label: '维修中' },
+          { n: n(HOLD_STATES), label: '等待零件 / 顾客', tone: n(HOLD_STATES) ? 'amber' : undefined },
           { n: n(['repaired', 'clerk', 'review']), label: '文员 / 检查' },
         ]}>
           <div className="meter" title="超时比例"><i style={{ width: `${all.length ? (late / all.length) * 100 : 0}%`, background: late ? 'var(--red)' : undefined }} /></div>
@@ -73,7 +77,10 @@ export default function Board() {
         {!open ? <Loading /> : (
           <div className="dkanban">
             {cols.map((s) => {
-              const list = rows.filter((w) => w.status === s.key).sort((a, b) => (a.statusSince > b.statusSince ? 1 : -1));
+              const inCol = rows.filter((w) => colOf(w.status) === s.key);
+              const hasBar = s.key === 'repairing';
+              const list = inCol.filter((w) => !hasBar || sub === 'all' || w.status === sub).sort((a, b) => (a.statusSince > b.statusSince ? 1 : -1));
+              const barTabs = hasBar ? [{ k: 'all', l: '全部' }, { k: 'repairing', l: statusOf(statuses, 'repairing').label }, ...HOLD_STATES.map((k) => ({ k, l: statusOf(statuses, k).label }))] : [];
               const valid = isNextOf(dragged, s.key);
               return (
                 <section key={s.key} aria-label={s.label}
@@ -84,8 +91,16 @@ export default function Board() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 4px' }}>
                     <span style={{ width: 8, height: 8, borderRadius: '50%', background: TONES[s.tone].dot }} />
                     <h3 style={{ fontSize: '0.93rem', color: '#fff' }}>{s.label}</h3>
-                    <span className="kd num" style={{ marginLeft: 'auto' }}>{list.length}</span>
+                    <span className="kd num" style={{ marginLeft: 'auto' }}>{inCol.length}</span>
                   </div>
+                  {hasBar && (
+                    <div className="colbar" role="tablist" aria-label={`${s.label}的状态`}>
+                      {barTabs.map((t) => {
+                        const c = t.k === 'all' ? inCol.length : inCol.filter((w) => w.status === t.k).length;
+                        return <button key={t.k} type="button" role="tab" aria-selected={sub === t.k} className={`${sub === t.k ? 'on' : ''} ${HOLD_STATES.includes(t.k) && c ? 'hold' : ''}`} onClick={() => setSub(t.k)}>{t.l}<span className="num">{c}</span></button>;
+                      })}
+                    </div>
+                  )}
                   {list.length === 0 && <span className="kd" style={{ padding: '6px 4px' }}>—</span>}
                   {list.map((w) => {
                     const d = daysSince(w.statusSince);
@@ -102,6 +117,7 @@ export default function Board() {
                         </div>
                         <b style={{ fontSize: '0.93rem', lineHeight: 1.35 }}>{w.customer}</b>
                         <span className="kd ell">{w.model}{w.assigneeName ? ` · ${w.assigneeName}` : ''}</span>
+                        {HOLD_STATES.includes(w.status) && <span className="dchip hold">{statusOf(statuses, w.status).label}</span>}
                       </button>
                     );
                   })}
@@ -111,14 +127,14 @@ export default function Board() {
           </div>
         )}
       </DarkZone>
-      {sel && <QuickSheet w={sel} statuses={statuses} late={isLate(daysSince(sel.statusSince))} canMove={canMove(sel)} onMove={move} onClose={() => setSelId(null)} />}
+      {sel && <QuickSheet w={sel} statuses={statuses} late={isLate(daysSince(sel.statusSince))} canMove={canMove(sel)} holds={HOLD_STATES.filter((k) => canHold(sel, k))} onMove={move} onClose={() => setSelId(null)} />}
     </>
   );
 }
 
 /** Right-side detail sheet opened from a card: the worksheet's key facts and its next step. */
-function QuickSheet({ w, statuses, late, canMove, onMove, onClose }: {
-  w: Worksheet; statuses: StatusDef[]; late: boolean; canMove: boolean; onMove: (w: Worksheet, to: string) => void; onClose: () => void;
+function QuickSheet({ w, statuses, late, canMove, holds, onMove, onClose }: {
+  w: Worksheet; statuses: StatusDef[]; late: boolean; canMove: boolean; holds: string[]; onMove: (w: Worksheet, to: string) => void; onClose: () => void;
 }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -143,7 +159,7 @@ function QuickSheet({ w, statuses, late, canMove, onMove, onClose }: {
         <div className="chips" style={{ gap: 6 }}>
           <span className="dchip">{s.label}</span>
           <span className={`dchip ${late ? 'red' : ''}`}>第 {d + 1} 天{late ? ' · 超时' : ''}</span>
-          <span className="dchip">{wsTypeLabel(w.type)}</span>
+          <span className="dchip">{wsTypesLabel(w)}</span>
           {(w.waitingParts || 0) > 0 && w.status !== 'closed' && <span className="dchip">{w.waitingParts} 项待料</span>}
         </div>
         <div>
@@ -153,6 +169,7 @@ function QuickSheet({ w, statuses, late, canMove, onMove, onClose }: {
         </div>
         <div className="qfoot">
           {next && canMove && <button className="btn" type="button" onClick={() => onMove(w, next[0])}><Icon name="check" />{next[1]}</button>}
+          {holds.map((k) => <button key={k} className="btn ghost" type="button" onClick={() => onMove(w, k)}>{statusOf(statuses, k).label}</button>)}
           {next && !canMove && <span className="qnote">这一步由{roleLabel(nextOwner)}处理</span>}
           {!next && <span className="qnote">这张工作表目前没有可以直接推进的步骤</span>}
           <Link className="btn ghost" to={`/worksheets/${w.id}`}>打开完整工作表</Link>

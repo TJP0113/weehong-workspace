@@ -15,14 +15,14 @@ const byRole = (fields: FieldDef[], values: Record<string, string>, role: string
 };
 
 export async function createWorksheet(opts: {
-  staff: Staff; fields: FieldDef[]; values: Record<string, string>; type: WorksheetType; description?: string;
+  staff: Staff; fields: FieldDef[]; values: Record<string, string>; types: WorksheetType[]; description?: string;
   parts: Omit<WsPart, 'id'>[]; source?: Worksheet['source']; machineCode?: string; assignee?: Staff | null;
 }) {
   const { staff, fields, values } = opts;
   const no = await nextNo('WS');
   const t = now();
   const id = await store.add('worksheets', {
-    no, type: opts.type, status: 'pending', statusSince: t, fields: values,
+    no, type: opts.types[0], types: opts.types, status: 'pending', statusSince: t, fields: values,
     plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), model: byRole(fields, values, 'model'),
     serial: byRole(fields, values, 'serial'), mileage: byRole(fields, values, 'mileage'),
     description: opts.description || '', createdBy: staff.id, createdByName: staff.name, createdAt: t, updatedAt: t,
@@ -69,9 +69,15 @@ export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: s
   if (!pass) await notify(ws.assignee || { role: 'mechanic' }, `${ws.no} 被退回`, note || '管理员检查不通过', `/worksheets/${ws.id}`, 'red');
 }
 
-export async function addEntry(wsId: string, staff: Staff, text: string) {
+export async function addEntry(wsId: string, staff: Staff, text: string, photos: { url: string; path: string }[] = []) {
   const t = now();
-  await store.add(`worksheets/${wsId}/entries`, { text, by: staff.id, byName: staff.name, role: staff.role, at: t });
+  await store.add(`worksheets/${wsId}/entries`, { text, photos, by: staff.id, byName: staff.name, role: staff.role, at: t });
+  await store.update(`worksheets/${wsId}`, { updatedAt: t });
+}
+
+export async function editEntry(wsId: string, entryId: string, text: string, photos: { url: string; path: string }[]) {
+  const t = now();
+  await store.update(`worksheets/${wsId}/entries/${entryId}`, { text, photos, editedAt: t });
   await store.update(`worksheets/${wsId}`, { updatedAt: t });
 }
 
@@ -85,6 +91,7 @@ export async function addPhoto(ws: Worksheet, staff: Staff, file: File) {
   const url = await store.upload(path, small);
   const photos = [...(ws.photos || []), { url, path, at: now(), by: staff.name }];
   await store.update(`worksheets/${ws.id}`, { photos, updatedAt: now() });
+  return { url, path };
 }
 
 /** Phone photos are large; resize to max 1600px before upload. */
