@@ -1,6 +1,6 @@
 import { notify } from './notify';
 import { store } from './store';
-import type { FieldDef, Role, Staff, StatusDef, Worksheet, WorksheetType, WsPart } from './types';
+import { assigneesOf, type FieldDef, type Role, type Staff, type StatusDef, type Worksheet, type WorksheetType, type WsPart } from './types';
 import { now, pad, statusOf } from './utils';
 
 export async function nextNo(prefix: 'WS' | 'RO' | 'T') {
@@ -16,7 +16,7 @@ const byRole = (fields: FieldDef[], values: Record<string, string>, role: string
 
 export async function createWorksheet(opts: {
   staff: Staff; fields: FieldDef[]; values: Record<string, string>; types: WorksheetType[]; description?: string;
-  parts: Omit<WsPart, 'id'>[]; source?: Worksheet['source']; machineCode?: string; assignee?: Staff | null;
+  parts: Omit<WsPart, 'id'>[]; source?: Worksheet['source']; machineCode?: string; assignees?: Staff[];
 }) {
   const { staff, fields, values } = opts;
   const no = await nextNo('WS');
@@ -26,34 +26,35 @@ export async function createWorksheet(opts: {
     plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), model: byRole(fields, values, 'model'),
     serial: byRole(fields, values, 'serial'), mileage: byRole(fields, values, 'mileage'),
     description: opts.description || '', createdBy: staff.id, createdByName: staff.name, createdAt: t, updatedAt: t,
-    assignee: opts.assignee?.id || null, assigneeName: opts.assignee?.name || null,
+    assignee: opts.assignees?.[0]?.id || null, assignees: (opts.assignees || []).map((a) => a.id), assigneeName: (opts.assignees || []).map((a) => a.name).join('、') || null,
     source: opts.source || null, machineCode: opts.machineCode || null,
     partsCount: opts.parts.length, waitingParts: opts.parts.filter((p) => p.state === 'waiting').length, photos: [],
   } as any);
   await Promise.all(opts.parts.map((p) => store.add(`worksheets/${id}/parts`, p)));
   await store.add(`worksheets/${id}/logs`, { to: 'pending', by: staff.id, byName: staff.name, at: t });
   if (opts.description) await store.add(`worksheets/${id}/entries`, { text: opts.description, by: staff.id, byName: staff.name, role: staff.role, at: t });
-  const who = opts.assignee ? opts.assignee.id : { role: 'mechanic' as Role };
-  await notify(who, `新工作表 ${no}`, `${byRole(fields, values, 'customer')} · ${byRole(fields, values, 'plate') || byRole(fields, values, 'model')}`, `/worksheets/${id}`);
+  const who: (string | { role: Role })[] = opts.assignees?.length ? opts.assignees.map((a) => a.id) : [{ role: 'mechanic' }];
+  await Promise.all(who.map((w) => notify(w, `新工作表 ${no}`, `${byRole(fields, values, 'customer')} · ${byRole(fields, values, 'plate') || byRole(fields, values, 'model')}`, `/worksheets/${id}`)));
   return id;
 }
 
 export async function changeStatus(ws: Worksheet, to: string, staff: Staff, statuses: StatusDef[], note?: string) {
   const t = now();
   const patch: any = { status: to, statusSince: t, updatedAt: t };
-  if (to === 'repairing' && !ws.assignee && staff.role === 'mechanic') { patch.assignee = staff.id; patch.assigneeName = staff.name; }
+  if (to === 'repairing' && !assigneesOf(ws).length && staff.role === 'mechanic') { patch.assignee = staff.id; patch.assignees = [staff.id]; patch.assigneeName = staff.name; }
   await store.update(`worksheets/${ws.id}`, patch);
   await store.add(`worksheets/${ws.id}/logs`, { from: ws.status, to, by: staff.id, byName: staff.name, at: t, note: note || '' });
   const s = statusOf(statuses, to);
-  const target = s.owner === 'mechanic' && (patch.assignee || ws.assignee) ? (patch.assignee || ws.assignee) : { role: s.owner };
-  if (to !== 'closed' && (typeof target !== 'string' || target !== staff.id)) {
-    await notify(target, `${ws.no} 轮到你处理`, `${staff.name} 把状态改为「${s.label}」· ${ws.customer || ''} ${ws.plate || ''}`, `/worksheets/${ws.id}`, s.tone);
+  const mechs = patch.assignees || assigneesOf(ws);
+  const targets: (string | { role: Role })[] = s.owner === 'mechanic' && mechs.length ? mechs.filter((id: string) => id !== staff.id) : [{ role: s.owner }];
+  if (to !== 'closed') {
+    await Promise.all(targets.map((t) => notify(t, `${ws.no} 轮到你处理`, `${staff.name} 把状态改为「${s.label}」· ${ws.customer || ''} ${ws.plate || ''}`, `/worksheets/${ws.id}`, s.tone)));
   }
   return () => undoStatus(ws, staff);
 }
 
 async function undoStatus(ws: Worksheet, staff: Staff) {
-  await store.update(`worksheets/${ws.id}`, { status: ws.status, statusSince: ws.statusSince, updatedAt: now(), assignee: ws.assignee || null, assigneeName: ws.assigneeName || null });
+  await store.update(`worksheets/${ws.id}`, { status: ws.status, statusSince: ws.statusSince, updatedAt: now(), assignee: ws.assignee || null, assignees: ws.assignees || [], assigneeName: ws.assigneeName || null });
   await store.add(`worksheets/${ws.id}/logs`, { to: ws.status, by: staff.id, byName: staff.name, at: now(), note: '撤销上一步' });
 }
 
@@ -66,7 +67,10 @@ export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: s
     const d = new Date(); d.setMonth(d.getMonth() + 1);
     await store.update(`machines/${ws.machineCode}`, { nextMaintenance: d.toISOString().slice(0, 10) });
   }
-  if (!pass) await notify(ws.assignee || { role: 'mechanic' }, `${ws.no} 被退回`, note || '管理员检查不通过', `/worksheets/${ws.id}`, 'red');
+  if (!pass) {
+    const who: (string | { role: Role })[] = assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
+    await Promise.all(who.map((w) => notify(w, `${ws.no} 被退回`, note || '管理员检查不通过', `/worksheets/${ws.id}`, 'red')));
+  }
 }
 
 export async function addEntry(wsId: string, staff: Staff, text: string, photos: { url: string; path: string }[] = [], needConfirm = false) {

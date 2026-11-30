@@ -32,7 +32,7 @@ export default function NewWorksheet() {
   const [posFor, setPosFor] = useState<Part | null>(null);
   const [sel, setSel] = useState<Record<string, string[]>>({});
   const [search, setSearch] = useState(false);
-  const [assignee, setAssignee] = useState('');
+  const [assignees, setAssignees] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [source, setSource] = useState<Worksheet['source']>();
   const [machineCode, setMachineCode] = useState<string>();
@@ -62,7 +62,7 @@ export default function NewWorksheet() {
       setMachineCode(o.machineCode);
       setSource({ kind: 'rental', id: o.id, label: `${o.no} · ${o.machineCode} 出租前检查` });
       fill({ customer: o.client, model: m?.name || o.machineName, serial: m?.serial || '' });
-      if (o.mechanic) setAssignee(o.mechanic);
+      setAssignees(o.mechanics?.length ? o.mechanics : o.mechanic ? [o.mechanic] : []);
     });
     const mc = params.get('machine');
     if (mc) store.get<Machine>(`machines/${mc}`).then((m) => {
@@ -104,8 +104,8 @@ export default function NewWorksheet() {
   const submit = async () => {
     setBusy(true);
     try {
-      const a = mechanics?.find((m) => m.id === assignee) || null;
-      const id = await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: lines, source, machineCode, assignee: a });
+      const a = (mechanics || []).filter((m) => assignees.includes(m.id));
+      const id = await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: lines, source, machineCode, assignees: a });
       if (source?.kind === 'inspection') await store.update(`inspections/${source.id}`, { worksheetId: id });
       if (source?.kind === 'rental') await store.update(`rentalOrders/${source.id}`, { worksheetId: id });
       toast('已建立工作表，并通知了维修员');
@@ -204,11 +204,11 @@ export default function NewWorksheet() {
                 <button type="button" aria-label="移除" onClick={() => setLines(lines.filter((_, j) => j !== i))} style={{ border: 0, background: 'transparent', color: 'var(--muted)', cursor: 'pointer' }}><Icon name="x" size={14} /></button>
               </div>
             ))}
-            <div className="field"><label htmlFor="assignee">派给维修员（选填）</label>
-              <select id="assignee" className="input" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-                <option value="">先不派工，通知所有维修员</option>
-                {(mechanics || []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
+            <div className="field"><span className="lbl">派给维修员（选填，可多选）</span>
+              <div className="chips" role="group" aria-label="派给维修员，可多选">
+                {(mechanics || []).map((m) => { const on = assignees.includes(m.id); return <button key={m.id} type="button" aria-pressed={on} className={`choice ${on ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setAssignees(on ? assignees.filter((x) => x !== m.id) : [...assignees, m.id])}>{on && <Icon name="check" size={13} stroke={3} />}{m.name}</button>; })}
+              </div>
+              <span className="small muted">{assignees.length ? `会通知：${(mechanics || []).filter((m) => assignees.includes(m.id)).map((m) => m.name).join('、')}` : '先不派工，通知所有维修员'}</span>
             </div>
             <div className="field"><label htmlFor="desc">故障描述 / 顾客要求</label><textarea id="desc" className="input" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="例如：刹车有异声，顺便保养" /></div>
             {missing.length > 0 && <span className="small" style={{ color: 'var(--amber-ink)' }}>还没填：{missing.map((f) => f.label).join('、')}</span>}

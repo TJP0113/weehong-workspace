@@ -96,5 +96,7 @@
   "目前租给 {0}": ["Rented to {0}", "Disewa kepada {0}"],
   "{0} 维修": ["{0} repair", "Pembaikan {0}"],
   "换机收回：{0}": ["Swapped out: {0}", "Ditukar keluar: {0}"],
-  "送 {0} 到 {1}，收回 {2}（{3}）": ["Deliver {0} to {1}, collect {2} ({3})", "Hantar {0} ke {1}, ambil {2} ({3})"]
+  "送 {0} 到 {1}，收回 {2}（{3}）": ["Deliver {0} to {1}, collect {2} ({3})", "Hantar {0} ke {1}, ambil {2} ({3})"],
+  "派给维修员（选填，可多选）": ["Assign mechanics (optional, several allowed)", "Tugaskan mekanik (pilihan, boleh banyak)"],
+  "派给维修员，可多选": ["Assign mechanics, several allowed", "Tugaskan mekanik, boleh banyak"]
 }

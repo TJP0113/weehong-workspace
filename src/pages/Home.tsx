@@ -7,7 +7,7 @@ import { Empty, Loading, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { enablePush } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
-import { wsTypeLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
+import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
 import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today } from '../lib/utils';
 
 interface Todo { tone: Tone; tag: string; title: string; sub: string; cta: string; href: string }
@@ -47,7 +47,7 @@ export default function Home() {
     const inspToday = insp.filter((i) => i.date === t0);
     const myTrips = trips.filter((x) => x.status !== 'done' && (x.driver === staff!.id || role === 'admin' || role === 'clerk'));
     if (role === 'mechanic') {
-      const mine = open.filter((w) => ['pending', 'repairing', 'waiting_parts'].includes(w.status) && (!w.assignee || w.assignee === staff!.id));
+      const mine = open.filter((w) => ['pending', 'repairing', 'waiting_parts'].includes(w.status) && (!assigneesOf(w).length || isAssignedTo(w, staff!.id)));
       mine.sort((a, b) => (a.status === 'repairing' ? -1 : 1) - (b.status === 'repairing' ? -1 : 1));
       const soon = insp.filter((i) => i.date && daysBetween(t0, i.date) <= 1 && mine.some((w) => w.id === i.worksheetId));
       soon.forEach((i) => { const w = mine.find((x) => x.id === i.worksheetId)!; todos.push({ ...ws(w, '继续维修', 'amber', '注意'), sub: `${fmtMD(i.date)} 验车，要在之前完成` }); });
@@ -90,7 +90,7 @@ export default function Home() {
   const t0 = today();
   const ws = open || [];
   const isLate = (w: Worksheet) => daysSince(w.statusSince) > general.overdueDays;
-  const isMine = (w: Worksheet) => w.assignee === staff!.id || statusOf(statuses, w.status).owner === role;
+  const isMine = (w: Worksheet) => isAssignedTo(w, staff!.id) || statusOf(statuses, w.status).owner === role;
   const scoped = ws.filter((w) => (scope === 'mine' ? isMine(w) : scope === 'late' ? isLate(w) : true));
   const cnt = (k: string) => scoped.filter((w) => w.status === k).length;
   const late = ws.filter(isLate);
@@ -109,8 +109,8 @@ export default function Home() {
   // dark section
   const todos = data?.todos || [];
   const curTab = tab ?? 'ws';
-  const people = [...new Set(ws.map((w) => w.assigneeName).filter(Boolean))] as string[];
-  const list = scoped.filter((w) => (!typeF || wsTypesOf(w).includes(typeF as any)) && (!whoF || w.assigneeName === whoF) && (!stF || w.status === stF))
+  const people = [...new Set(ws.flatMap((w) => (w.assigneeName || '').split('、')).filter(Boolean))];
+  const list = scoped.filter((w) => (!typeF || wsTypesOf(w).includes(typeF as any)) && (!whoF || (w.assigneeName || '').split('、').includes(whoF)) && (!stF || w.status === stF))
     .sort((a, b) => (a.statusSince > b.statusSince ? 1 : -1));
   const PER = 8;
   const pages = Math.max(1, Math.ceil(list.length / PER));

@@ -8,7 +8,7 @@ import { Loading, useUi } from '../components/ui';
 import { changeStatus } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
-import { roleLabel, wsTypesLabel, type StatusDef, type Worksheet } from '../lib/types';
+import { isAssignedTo, roleLabel, wsTypesLabel, type StatusDef, type Worksheet } from '../lib/types';
 import { daysSince, statusOf, TONES } from '../lib/utils';
 
 export default function Board() {
@@ -24,7 +24,7 @@ export default function Board() {
   const colOf = (status: string) => (HOLD_STATES.includes(status) ? 'repairing' : status);
   const all = open || [];
   const isLate = (d: number) => d > general.overdueDays;
-  const rows = all.filter((w) => filter === 'all' || (filter === 'mine' ? w.assignee === staff!.id || w.createdBy === staff!.id : isLate(daysSince(w.statusSince))));
+  const rows = all.filter((w) => filter === 'all' || (filter === 'mine' ? isAssignedTo(w, staff!.id) || w.createdBy === staff!.id : isLate(daysSince(w.statusSince))));
   const late = all.filter((w) => isLate(daysSince(w.statusSince))).length;
   const n = (keys: string[]) => all.filter((w) => keys.includes(w.status)).length;
   const sel = all.find((w) => w.id === selId) || null;

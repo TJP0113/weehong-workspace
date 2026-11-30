@@ -71,6 +71,10 @@ export const WS_TYPES: { key: WorksheetType; label: string; hint: string }[] = [
   { key: 'maintenance', label: '每月保养', hint: '租赁机械每月保养' },
 ];
 export const wsTypeLabel = (t?: string) => WS_TYPES.find((x) => x.key === t)?.label ?? '';
+/** A worksheet can be assigned to several mechanics; older ones only have `assignee`. */
+export const assigneesOf = (w: { assignee?: string; assignees?: string[] }) => (w.assignees?.length ? w.assignees : w.assignee ? [w.assignee] : []);
+export const isAssignedTo = (w: { assignee?: string; assignees?: string[] }, id?: string) => !!id && assigneesOf(w).includes(id);
+
 /** A worksheet can have several types; older ones only have `type`. */
 export const wsTypesOf = (w: { type: WorksheetType; types?: WorksheetType[] }) => (w.types?.length ? w.types : [w.type]);
 export const wsTypesLabel = (w: { type: WorksheetType; types?: WorksheetType[] }) => wsTypesOf(w).map(wsTypeLabel).join(' + ');
@@ -89,8 +93,9 @@ export interface Worksheet {
   serial?: string;
   mileage?: string;
   description?: string;
-  assignee?: string;
-  assigneeName?: string;
+  assignee?: string; // first assigned mechanic (older worksheets only have this)
+  assignees?: string[];
+  assigneeName?: string; // all assigned names joined with 、
   createdBy: string;
   createdByName: string;
   createdAt: string;

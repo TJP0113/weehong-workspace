@@ -7,7 +7,7 @@ import { listenForeground } from '../lib/notify';
 import { playSound, usePrefs } from '../lib/prefs';
 import { useCollection } from '../lib/store';
 import type { AppNotification, Inspection, Trip, Worksheet } from '../lib/types';
-import { roleLabel } from '../lib/types';
+import { assigneesOf, isAssignedTo, roleLabel } from '../lib/types';
 import { daysSince, initial, statusOf, today } from '../lib/utils';
 import { Icon } from './Icon';
 import { useUi } from './ui';
@@ -39,7 +39,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const counts = useMemo(() => {
     const ws = open || [];
-    const mine = ws.filter((w) => statusOf(statuses, w.status).owner === role && (role !== 'mechanic' || !w.assignee || w.assignee === staff?.id)).length;
+    const mine = ws.filter((w) => statusOf(statuses, w.status).owner === role && (role !== 'mechanic' || !assigneesOf(w).length || isAssignedTo(w, staff?.id))).length;
     const overdue = ws.filter((w) => daysSince(w.statusSince) > general.overdueDays).length;
     return {
       home: mine,
