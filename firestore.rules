@@ -43,6 +43,13 @@ service cloud.firestore {
       match /renewals/{r} {
         allow read: if staff();
         allow create, delete: if staff();
+        // 续租后由文员补上开单号码
+        allow update: if staff() && only(['invoiceNo', 'invoicedBy', 'invoicedAt']);
+      }
+      // 换机记录：只可新增，不可修改
+      match /swaps/{s} {
+        allow read, create: if staff();
+        allow update, delete: if isAdmin();
       }
     }
     match /worksheets/{id} {
