@@ -81,6 +81,7 @@ export function demoSeed(): Record<string, any> {
     ['BD-08', 'Caterpillar D6R', '推土机', 'CAT00D6RJ4WG01', 'supplier', '大成机械', 'rented', '哥打丁宜', '新柔建筑', -17, 74, 'month', 0],
     ['FL-09', 'Mitsubishi FD30', '叉车', 'F14E-56015', 'own', '', 'repair', '公司维修场', '', 0, 0, '', 19],
     ['LT-10', 'Atlas Copco HiLight V5+', '照明塔', 'HL5-AII-09481', 'own', '', 'rented', '柔佛港', '联合运输', -3, 3, 'day', 27],
+    ['LT-12', 'Atlas Copco HiLight V5+', '照明塔', 'HL5-AII-10227', 'own', '', 'idle', '公司场地', '', 0, 0, 'day', 12],
   ];
   machines.forEach(([code, name, kind, serial, provider, supplierName, status, location, client, s, e, rate, maint]) => {
     D[`machines/${code}`] = {

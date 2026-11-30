@@ -125,6 +125,10 @@ export interface WsEntry {
   at: string;
   photos?: { url: string; path: string }[];
   editedAt?: string;
+  /** 维修事项 that needs the customer's OK: pending until someone records the answer */
+  confirm?: 'pending' | 'yes' | 'no';
+  confirmBy?: string;
+  confirmAt?: string;
 }
 
 export interface WsLog {
@@ -167,6 +171,25 @@ export interface Renewal {
   note?: string;
   by: string;
   at: string;
+  invoiceNo?: string;
+  invoicedBy?: string;
+  invoicedAt?: string;
+}
+
+/** A rented machine replaced by another one for the same customer (e.g. it broke down on site). */
+export interface MachineSwap {
+  id: string;
+  date: string;
+  from: string;
+  fromName?: string;
+  to: string;
+  toName?: string;
+  client?: string;
+  location?: string;
+  reason: string;
+  oldTo: 'repair' | 'idle';
+  by: string;
+  at: string;
 }
 
 export interface RentalOrder {
@@ -181,7 +204,9 @@ export interface RentalOrder {
   location: string;
   step: number; // 1 = 检查+工作表, 2 = 开单+运输, 3 = 交机, 4 = 完成
   mechanic?: string;
+  mechanics?: string[];
   mechanicName?: string;
+  invoiceNo?: string;
   worksheetId?: string;
   note?: string;
   log: { step: number; at: string; byName: string; note?: string }[];

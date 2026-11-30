@@ -139,14 +139,17 @@ function NewOrderDialog({ machines, onClose }: { machines: Machine[]; onClose: (
   const nav = useNavigate();
   const mechanics = useCollection<Staff>('users', { where: [['role', '==', 'mechanic'], ['active', '==', true]] });
   const idle = machines.filter((m) => m.status === 'idle');
-  const [f, setF] = useState({ machine: idle[0]?.code || '', client: '', start: today(), end: '', rate: 'month' as RentRate, location: '', mechanic: '' });
+  const [f, setF] = useState({ machine: idle[0]?.code || '', client: '', start: today(), end: '', rate: 'month' as RentRate, location: '' });
+  const [mechs, setMechs] = useState<string[]>([]);
   const ok = f.machine && f.client && f.start && f.end && f.location;
   const save = async () => {
     const m = machines.find((x) => x.code === f.machine)!;
-    const mech = mechanics?.find((x) => x.id === f.mechanic);
+    const picked = (mechanics || []).filter((x) => mechs.includes(x.id));
+    const names = picked.map((x) => x.name).join('、');
     const no = await nextNo('RO');
-    await store.add('rentalOrders', { no, client: f.client, machineCode: m.code, machineName: m.name, start: f.start, end: f.end, rate: f.rate, location: f.location, step: 1, mechanic: mech?.id || null, mechanicName: mech?.name || null, note: '', createdAt: now(), log: [{ step: 0, at: now(), byName: staff!.name, note: mech ? `委派${mech.name}检查 ${m.code}` : '' }] });
-    await notify(mech ? mech.id : { role: 'mechanic' }, `${no} 出租前检查 ${m.code}`, `${f.client} · ${f.start} 起`, `/rentals/${m.code}`);
+    await store.add('rentalOrders', { no, client: f.client, machineCode: m.code, machineName: m.name, start: f.start, end: f.end, rate: f.rate, location: f.location, step: 1, mechanic: picked[0]?.id || null, mechanics: picked.map((x) => x.id), mechanicName: names || null, note: '', createdAt: now(), log: [{ step: 0, at: now(), byName: staff!.name, note: names ? `委派${names}检查 ${m.code}` : '' }] });
+    if (picked.length) await Promise.all(picked.map((x) => notify(x.id, `${no} 出租前检查 ${m.code}`, `${f.client} · ${f.start} 起`, `/rentals/${m.code}`)));
+    else await notify({ role: 'mechanic' }, `${no} 出租前检查 ${m.code}`, `${f.client} · ${f.start} 起`, `/rentals/${m.code}`);
     await notify({ role: 'warehouse' }, `${no} 需要开出租前检查工作表`, `${m.code} ${m.name}`, `/rentals/${m.code}`);
     toast('已建立订单，已通知维修员和货仓管理员');
     onClose();
@@ -162,7 +165,12 @@ function NewOrderDialog({ machines, onClose }: { machines: Machine[]; onClose: (
         <div className="field"><label htmlFor="o-e">结束日期</label><input id="o-e" type="date" className="input" value={f.end} onChange={(e) => set('end', e.target.value)} /></div>
         <div className="field"><span className="lbl">租赁性质</span><div className="chips">{(Object.keys(RATE_LABEL) as RentRate[]).map((r) => <button key={r} type="button" className={`choice ${f.rate === r ? 'on' : ''}`} aria-pressed={f.rate === r} onClick={() => set('rate', r)}>{RATE_LABEL[r]}</button>)}</div></div>
         <div className="field"><label htmlFor="o-l">地点</label><input id="o-l" className="input" value={f.location} onChange={(e) => set('location', e.target.value)} placeholder="客户工地地址" /></div>
-        <div className="field" style={{ gridColumn: '1 / -1' }}><label htmlFor="o-me">委派维修员检查</label><select id="o-me" className="input" value={f.mechanic} onChange={(e) => set('mechanic', e.target.value)}><option value="">通知所有维修员</option>{(mechanics || []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
+        <div className="field" style={{ gridColumn: '1 / -1' }}><span className="lbl">委派维修员检查 <span className="small muted" style={{ fontWeight: 400 }}>可多选；不选就通知所有维修员</span></span>
+          <div className="chips" role="group" aria-label="委派维修员检查，可多选">
+            {(mechanics || []).map((x) => { const on = mechs.includes(x.id); return <button key={x.id} type="button" aria-pressed={on} className={`choice ${on ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setMechs(on ? mechs.filter((y) => y !== x.id) : [...mechs, x.id])}>{on && <Icon name="check" size={13} stroke={3} />}{x.name}</button>; })}
+          </div>
+          <span className="small muted">{mechs.length ? `会通知：${(mechanics || []).filter((x) => mechs.includes(x.id)).map((x) => x.name).join('、')}` : '会通知所有维修员'}</span>
+        </div>
       </div>
       {idle.length === 0 && <p style={{ color: 'var(--amber-ink)', margin: 0 }}>目前没有在闲置的机械</p>}
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!ok} onClick={save}>建立订单并通知</button></div>

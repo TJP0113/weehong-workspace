@@ -35,6 +35,7 @@ export default function WorksheetDetail() {
   // where the next picked photo goes: the new 维修事项, the one being edited, or only the gallery
   const photoTarget = useRef<'draft' | 'edit' | 'gallery'>('gallery');
   const [draftPhotos, setDraftPhotos] = useState<EntryPhoto[]>([]);
+  const [needConfirm, setNeedConfirm] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [editId, setEditId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
@@ -82,10 +83,27 @@ export default function WorksheetDetail() {
   };
   const send = async () => {
     if (!text.trim() && !draftPhotos.length) return;
-    await addEntry(ws.id, staff!, text.trim(), draftPhotos);
+    await addEntry(ws.id, staff!, text.trim(), draftPhotos, needConfirm);
     setText('');
     setDraftPhotos([]);
+    if (needConfirm) {
+      setNeedConfirm(false);
+      if (ws.status === 'repairing') {
+        const undo = await changeStatus(ws, 'waiting_customer', staff!, statuses, '有维修事项要等顾客确认');
+        toast(`已加入，工作表改为「${statusOf(statuses, 'waiting_customer').label}」，已通知${roleLabel(statusOf(statuses, 'waiting_customer').owner)}`, undo);
+      } else toast('已加入，等顾客确认');
+    }
   };
+  const canAnswer = !closed && (role === 'admin' || role === 'clerk' || role === 'mechanic');
+  const answer = async (e: WsEntry, ok: boolean) => {
+    await store.update(`worksheets/${ws.id}/entries/${e.id}`, { confirm: ok ? 'yes' : 'no', confirmBy: staff!.name, confirmAt: new Date().toISOString() });
+    const stillPending = (entries || []).some((x) => x.id !== e.id && x.confirm === 'pending');
+    if (!stillPending && ws.status === 'waiting_customer') {
+      const undo = await changeStatus(ws, 'repairing', staff!, statuses, '顾客已确认');
+      toast(`已记录顾客${ok ? '同意' : '不同意'}，所有事项都已确认，改回「${statusOf(statuses, 'repairing').label}」`, undo);
+    } else toast(`已记录顾客${ok ? '同意' : '不同意'}`);
+  };
+  const pendingConfirm = (entries || []).filter((x) => x.confirm === 'pending').length;
   const pickPhoto = (target: 'draft' | 'edit' | 'gallery') => { photoTarget.current = target; fileRef.current?.click(); };
   const onPhotos = async (files: File[]) => {
     if (!files.length) return;
@@ -220,13 +238,14 @@ export default function WorksheetDetail() {
           </section>
 
           <section className="card" aria-labelledby="log-h">
-            <h2 id="log-h">维修事项</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><h2 id="log-h">维修事项</h2>{pendingConfirm > 0 && <span className="tag amber">{pendingConfirm} 项待顾客确认</span>}</div>
             {can('ws.entry') && !closed && (
               <form className="entryform" onSubmit={(e) => { e.preventDefault(); send(); }}>
                 <input value={text} onChange={(e) => setText(e.target.value)} placeholder="输入维修事项…" aria-label="新增维修事项" />
                 {thumbs(draftPhotos, (p) => setDraftPhotos((x) => x.filter((y) => y.path !== p.path)))}
                 {uploading > 0 && photoTarget.current === 'draft' && <span className="small muted">上传中…</span>}
                 <button className="iconbtn" type="button" aria-label="拍照或上传照片，放在这条维修事项" onClick={() => pickPhoto('draft')}><Icon name="camera" /></button>
+                <button className={`btn sm confirmtoggle ${needConfirm ? 'on' : ''}`} type="button" aria-pressed={needConfirm} title="这条维修事项要先问过顾客" onClick={() => setNeedConfirm(!needConfirm)}>{needConfirm && <Icon name="check" size={13} stroke={3} />}需顾客确认</button>
                 <button className="btn" type="submit" disabled={uploading > 0 || (!text.trim() && !draftPhotos.length)}>新增</button>
               </form>
             )}
@@ -255,6 +274,16 @@ export default function WorksheetDetail() {
                     <div className="entryline">
                       {e.text && <p>{e.text}</p>}
                       {thumbs(e.photos || [])}
+                    </div>
+                  )}
+                  {e.confirm && editId !== e.id && (
+                    <div className="confirmrow">
+                      <span className={`tag ${e.confirm === 'pending' ? 'amber' : e.confirm === 'yes' ? 'green' : 'red'}`}>{e.confirm === 'pending' ? '待顾客确认' : e.confirm === 'yes' ? '顾客已同意' : '顾客不同意'}</span>
+                      {e.confirm !== 'pending' && <span className="small muted">{e.confirmBy} · {fmtTime(e.confirmAt)}</span>}
+                      {e.confirm === 'pending' && canAnswer && <>
+                        <button className="btn sm" type="button" onClick={() => answer(e, true)}><Icon name="check" size={14} />顾客同意</button>
+                        <button className="btn ghost sm" type="button" onClick={() => answer(e, false)}>顾客不同意</button>
+                      </>}
                     </div>
                   )}
                 </div>

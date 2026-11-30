@@ -6,7 +6,7 @@ import { Empty, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { notify } from '../lib/notify';
 import { store, useCollection, useDoc } from '../lib/store';
-import { RATE_LABEL, wsTypesOf, type Machine, type Renewal, type RentRate, type RentalOrder, type Worksheet } from '../lib/types';
+import { RATE_LABEL, wsTypesOf, type Machine, type MachineSwap, type Renewal, type RentRate, type RentalOrder, type Worksheet } from '../lib/types';
 import { addDays, addMonths, fmtDate, fmtTime, now, today } from '../lib/utils';
 import { M_STATUS, ORDER_STEPS } from './Rentals';
 
@@ -16,9 +16,13 @@ export default function RentalDetail() {
   const orders = useCollection<RentalOrder>('rentalOrders', { where: [['machineCode', '==', code]] });
   const renewals = useCollection<Renewal>(`machines/${code}/renewals`, { orderBy: ['at', 'desc'] });
   const maint = useCollection<Worksheet>('worksheets', { where: [['machineCode', '==', code]] });
+  const swaps = useCollection<MachineSwap>(`machines/${code}/swaps`, { orderBy: ['at', 'desc'] });
   const { staff, can, role } = useApp();
   const { toast, confirm } = useUi();
   const [renew, setRenew] = useState(false);
+  const [swap, setSwap] = useState(false);
+  const [invoiceFor, setInvoiceFor] = useState<Renewal | null>(null);
+  const [orderInvoice, setOrderInvoice] = useState('');
   if (m === undefined || !orders) return <Loading />;
   if (m === null) return <Empty title="找不到这台机械" action={<Link className="btn ghost sm" to="/rentals">回到机械租赁</Link>} />;
   const active = orders.filter((o) => o.step <= 3).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
@@ -27,12 +31,14 @@ export default function RentalDetail() {
   const advance = async () => {
     if (!active) return;
     const step = active.step + 1;
-    const log = [...(active.log || []), { step: active.step, at: now(), byName: staff!.name }];
+    if (active.step === 2 && !orderInvoice.trim()) { toast('请先填开单号码'); return; }
+    const log = [...(active.log || []), { step: active.step, at: now(), byName: staff!.name, ...(active.step === 2 ? { note: `开单 ${orderInvoice.trim()}` } : {}) }];
     if (step === 4) {
       if (!(await confirm({ title: `确认 ${m.code} 已交机？`, body: `机械状态会改为“在出租”，地点改为 ${active.location}。`, ok: '确认已交机' }))) return;
       await store.update(`machines/${m.code}`, { status: 'rented', client: active.client, location: active.location, rentStart: active.start, rentEnd: active.end, rate: active.rate, nextMaintenance: m.provider === 'own' ? addMonths(active.start, 1) : '' });
     }
-    await store.update(`rentalOrders/${active.id}`, { step, log });
+    await store.update(`rentalOrders/${active.id}`, { step, log, ...(active.step === 2 ? { invoiceNo: orderInvoice.trim() } : {}) });
+    setOrderInvoice('');
     if (step === 2) await notify({ role: 'clerk' }, `${active.no} 检查完成，请开单并安排运输`, `${m.code} 交给 ${active.client} · ${fmtDate(active.start)}`, `/rentals/${m.code}`);
     toast(step === 4 ? '已改为在出租' : `已完成「${ORDER_STEPS[step - 1]}」`);
   };
@@ -88,6 +94,8 @@ export default function RentalDetail() {
                         {lg && <span className="small muted">{fmtTime(lg.at)} · {lg.byName}{lg.note ? ` · ${lg.note}` : ''}</span>}
                         {i === 1 && (active.worksheetId ? <Link className="small" to={`/worksheets/${active.worksheetId}`}>打开出租前检查工作表 ›</Link> : st === 'cur' && can('ws.create') && <Link className="btn ghost sm" style={{ alignSelf: 'flex-start' }} to={`/worksheets/new?rental=${active.id}`}>开出租前检查工作表</Link>)}
                         {i === 2 && st === 'cur' && can('transport.edit') && <Link className="btn ghost sm" style={{ alignSelf: 'flex-start' }} to={`/transport?new=交机&place=${encodeURIComponent(active.client)}&address=${encodeURIComponent(active.location)}&task=${encodeURIComponent(`${m.code} 交给 ${active.client}（${active.no}）`)}`}>安排运输行程</Link>}
+                        {i === 2 && st === 'cur' && canAdvance && <div className="field" style={{ maxWidth: 320 }}><label htmlFor="o-inv">开单号码</label><input id="o-inv" className="input" value={orderInvoice} onChange={(e) => setOrderInvoice(e.target.value)} placeholder="例如：INV-2026-0123" /></div>}
+                        {i === 2 && active.invoiceNo && <span className="small">开单号码 <b className="num">{active.invoiceNo}</b></span>}
                         {st === 'cur' && canAdvance && <button className="btn" style={{ alignSelf: 'flex-start', marginTop: 6 }} type="button" onClick={advance}>{actionText}</button>}
                       </div>
                     </li>
@@ -102,6 +110,7 @@ export default function RentalDetail() {
               <div className="chips">
                 {m.status === 'rented' && can('rent.renew') && <button className="btn" type="button" onClick={() => setRenew(true)}>续租</button>}
                 {m.status === 'rented' && can('rent.ship') && <button className="btn ghost" type="button" onClick={async () => { if (await confirm({ title: `结束 ${m.code} 的租赁？`, body: '机械会改为“在闲置”，地点改为公司场地。', ok: '结束租赁' })) setStatus('idle'); }}>结束租赁（已收回）</button>}
+                {m.status === 'rented' && can('rent.ship') && <button className="btn ghost" type="button" onClick={() => setSwap(true)}><Icon name="rent" size={16} />换机</button>}
                 {m.status !== 'repair' && can('rent.ship') && <button className="btn ghost" type="button" onClick={() => setStatus('repair')}>改为在维修</button>}
                 {m.status === 'repair' && can('rent.ship') && <button className="btn ghost" type="button" onClick={() => setStatus('idle')}>修好了，改为在闲置</button>}
               </div>
@@ -127,31 +136,49 @@ export default function RentalDetail() {
           </section>
           <section className="card">
             <h2>租赁与续租记录</h2>
-            {(renewals || []).map((r) => <div key={r.id} className="sub small col" style={{ gap: 2 }}><b>续租 · 按{RATE_LABEL[r.rate]}</b><span className="muted num">{r.from} → {r.to}{r.note ? ` · ${r.note}` : ''} · {r.by}</span></div>)}
-            {past.map((o) => <div key={o.id} className="sub small col" style={{ gap: 2 }}><b>{o.client} · 按{RATE_LABEL[o.rate]}</b><span className="muted num">{o.no} · {o.start} → {o.end}</span></div>)}
-            {!renewals?.length && !past.length && <p className="muted small">还没有记录</p>}
+            {(swaps || []).map((x) => <div key={x.id} className="sub small col" style={{ gap: 2 }}><b>换机 · {x.from} → {x.to}</b><span className="muted"><span className="num">{x.date}</span> · {x.client} · {x.reason} · {x.by}</span>{x.from === m.code && <Link to={`/rentals/${x.to}`}>查看替换的 {x.to} ›</Link>}{x.to === m.code && <Link to={`/rentals/${x.from}`}>查看换下的 {x.from} ›</Link>}</div>)}
+            {(renewals || []).map((r) => (
+              <div key={r.id} className="sub small" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span className="col" style={{ gap: 2, flex: 1, minWidth: 160 }}><b>续租 · 按{RATE_LABEL[r.rate]}</b><span className="muted num">{r.from} → {r.to}{r.note ? ` · ${r.note}` : ''} · {r.by}</span></span>
+                {r.invoiceNo ? <span className="tag green">开单 <b className="num">{r.invoiceNo}</b></span> : can('rent.ship') ? <button className="btn sm" type="button" onClick={() => setInvoiceFor(r)}>去开单</button> : <span className="tag amber">待开单</span>}
+              </div>
+            ))}
+            {past.map((o) => <div key={o.id} className="sub small col" style={{ gap: 2 }}><b>{o.client} · 按{RATE_LABEL[o.rate]}</b><span className="muted num">{o.no} · {o.start} → {o.end}{o.invoiceNo ? ` · 开单 ${o.invoiceNo}` : ''}</span></div>)}
+            {!renewals?.length && !past.length && !swaps?.length && <p className="muted small">还没有记录</p>}
           </section>
         </div>
       </div>
       {renew && <RenewDialog m={m} onClose={() => setRenew(false)} />}
+      {swap && <SwapDialog m={m} onClose={() => setSwap(false)} />}
+      {invoiceFor && <Modal title="续租开单" sub={`${m.code} · 续租 ${invoiceFor.from} → ${invoiceFor.to}`} onClose={() => setInvoiceFor(null)}><InvoiceForm code={m.code} renewalId={invoiceFor.id} onDone={() => setInvoiceFor(null)} /></Modal>}
     </>
   );
 }
 
 function RenewDialog({ m, onClose }: { m: Machine; onClose: () => void }) {
-  const { staff } = useApp();
+  const { staff, can } = useApp();
   const { toast } = useUi();
-  const from = m.rentEnd ? addDays(m.rentEnd, 1) : today();
+  // fixed when the dialog opens: after saving, m.rentEnd already holds the new end date
+  const [from] = useState(() => (m.rentEnd ? addDays(m.rentEnd, 1) : today()));
   const [end, setEnd] = useState(addMonths(m.rentEnd || today(), 1));
   const [rate, setRate] = useState<RentRate>(m.rate === 'year' ? 'month' : m.rate || 'month');
   const [note, setNote] = useState('');
+  const [doneId, setDoneId] = useState<string | null>(null);
   const save = async () => {
     const prev = { rentEnd: m.rentEnd, rate: m.rate };
     const rid = await store.add(`machines/${m.code}/renewals`, { from, to: end, rate, note, by: staff!.name, at: now() });
     await store.update(`machines/${m.code}`, { rentEnd: end, rate });
+    await notify({ role: 'clerk' }, `${m.code} 续租，请开单`, `${m.client} · ${from} → ${end} · 按${RATE_LABEL[rate]}`, `/rentals/${m.code}`);
     toast(`已续租至 ${end}`, async () => { await store.remove(`machines/${m.code}/renewals/${rid}`); await store.update(`machines/${m.code}`, prev); });
-    onClose();
+    setDoneId(rid);
   };
+  if (doneId) return (
+    <Modal title="续租已确认，去开单" sub={`${m.code} · ${m.client} · ${from} → ${end} · 按${RATE_LABEL[rate]}`} onClose={onClose}>
+      {can('rent.ship')
+        ? <InvoiceForm code={m.code} renewalId={doneId} onDone={onClose} later />
+        : <><p className="muted" style={{ margin: 0 }}>已通知文员开单。开单后，文员会在「租赁与续租记录」填上开单号码。</p><div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn" type="button" onClick={onClose}>好</button></div></>}
+    </Modal>
+  );
   return (
     <Modal title="续租" sub={`${m.code} · ${m.name} · ${m.kind}`} onClose={onClose}>
       <dl className="kv sub" style={{ padding: 16 }}>
@@ -166,6 +193,90 @@ function RenewDialog({ m, onClose }: { m: Machine; onClose: () => void }) {
       <div className="field"><label htmlFor="r-note">备注（选填）</label><input id="r-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：客户来电续租" /></div>
       <span className="small" style={{ color: 'var(--blue-ink)' }}>确认后，租期更新为 {m.rentStart} → {end}，Google 日历的到期日也会更新</span>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!end || end < from} onClick={save}>确认续租</button></div>
+    </Modal>
+  );
+}
+
+/** Records the invoice number (开单号码) for a renewal. */
+function InvoiceForm({ code, renewalId, onDone, later }: { code: string; renewalId: string; onDone: () => void; later?: boolean }) {
+  const { staff } = useApp();
+  const { toast } = useUi();
+  const [no, setNo] = useState('');
+  const save = async () => {
+    await store.update(`machines/${code}/renewals/${renewalId}`, { invoiceNo: no.trim(), invoicedBy: staff!.name, invoicedAt: now() });
+    toast(`已记录开单号码 ${no.trim()}`);
+    onDone();
+  };
+  return (
+    <>
+      <span className="small muted">在 AutoCount 开好单后，把开单号码填在这里，方便以后对账。</span>
+      <div className="field"><label htmlFor="inv-no">开单号码</label><input id="inv-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：INV-2026-0123" onKeyDown={(e) => { if (e.key === 'Enter' && no.trim()) save(); }} /></div>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+        <button className="btn ghost" type="button" onClick={onDone}>{later ? '稍后开单' : '取消'}</button>
+        <button className="btn" type="button" disabled={!no.trim()} onClick={save}>完成开单</button>
+      </div>
+    </>
+  );
+}
+
+/** Swaps a rented machine for an idle one: the new machine takes over customer, place and rental period. */
+function SwapDialog({ m, onClose }: { m: Machine; onClose: () => void }) {
+  const { staff, can } = useApp();
+  const { toast } = useUi();
+  const idle = useCollection<Machine>('machines', { where: [['status', '==', 'idle']] });
+  const openOrders = useCollection<RentalOrder>('rentalOrders', { where: [['step', '<=', 3]] });
+  const reserved = new Set((openOrders || []).map((o) => o.machineCode)); // idle but already promised to another order
+  const [to, setTo] = useState('');
+  const [date, setDate] = useState(today());
+  const [reason, setReason] = useState('');
+  const [oldTo, setOldTo] = useState<'repair' | 'idle'>('repair');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<Machine | null>(null);
+  const [snap] = useState(m); // customer and place as they were before the swap cleared them
+  const list = (idle || []).filter((x) => x.code !== m.code && !reserved.has(x.code)).sort((a, b) => (a.kind === m.kind ? -1 : 0) - (b.kind === m.kind ? -1 : 0));
+  const save = async () => {
+    const n = list.find((x) => x.code === to);
+    if (!n) return;
+    setBusy(true);
+    const rec = { date, from: m.code, fromName: m.name, to: n.code, toName: n.name, client: m.client || '', location: m.location || '', reason: reason.trim(), oldTo, by: staff!.name, at: now() };
+    await store.add(`machines/${m.code}/swaps`, rec);
+    await store.add(`machines/${n.code}/swaps`, rec);
+    await store.update(`machines/${n.code}`, { status: 'rented', client: m.client || '', location: m.location || '', rentStart: date, rentEnd: m.rentEnd || '', rate: m.rate || 'month', nextMaintenance: n.provider === 'own' ? addMonths(date, 1) : '' });
+    await store.update(`machines/${m.code}`, oldTo === 'repair' ? { status: 'repair', client: '', location: '公司维修场', rentStart: '', rentEnd: '' } : { status: 'idle', client: '', location: '公司场地', rentStart: '', rentEnd: '' });
+    await notify({ role: 'clerk' }, `${m.code} 换机为 ${n.code}`, `${m.client || ''} · ${reason.trim()}`, `/rentals/${n.code}`);
+    toast(`已换机：${m.code} → ${n.code}`);
+    setBusy(false);
+    setDone(n);
+  };
+  if (done) return (
+    <Modal title="换机完成" sub={`${m.code} → ${done.code} · ${snap.client || ''}`} onClose={onClose}>
+      <dl className="kv sub" style={{ padding: 16 }}>
+        <div><dt>换上</dt><dd>{done.code} · {done.name}</dd></div><div><dt>换下</dt><dd>{m.code} · 改为{oldTo === 'repair' ? '在维修' : '在闲置'}</dd></div>
+        <div className="full"><dt>原因</dt><dd>{reason}</dd></div>
+      </dl>
+      <div className="chips">
+        {can('transport.edit') && <Link className="btn ghost" to={`/transport?new=换机&place=${encodeURIComponent(snap.client || '')}&address=${encodeURIComponent(snap.location || '')}&task=${encodeURIComponent(`送 ${done.code} 到 ${snap.client || ''}，收回 ${m.code}（${reason}）`)}`}>安排运输行程</Link>}
+        {oldTo === 'repair' && can('ws.create') && <Link className="btn ghost" to={`/worksheets/new?machine=${m.code}&type=repair&why=${encodeURIComponent(`换机收回：${reason}`)}`}>给 {m.code} 开维修工作表</Link>}
+        <Link className="btn" to={`/rentals/${done.code}`} onClick={onClose}>查看 {done.code}</Link>
+      </div>
+    </Modal>
+  );
+  return (
+    <Modal title="换机" sub={`${m.code} · ${m.name} · 目前租给 ${m.client || '—'}`} onClose={onClose}>
+      <span className="small muted">换上的机械会接手同一个顾客、地点和租期（到 {fmtDate(m.rentEnd)}），两台机械都会留下换机记录。</span>
+      <div className="field"><span className="lbl">换上哪一台（在闲置）</span>
+        {!idle || !openOrders ? <Loading n={1} /> : list.length === 0 ? <p style={{ color: 'var(--amber-ink)', margin: 0 }}>目前没有在闲置的机械可以换</p> : (
+          <div className="col" style={{ gap: 6 }}>
+            {list.map((x) => <button key={x.code} type="button" aria-pressed={to === x.code} className={`choice ${to === x.code ? 'on' : ''}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, textAlign: 'left', minHeight: 48 }} onClick={() => setTo(x.code)}><span><b>{x.code}</b> · {x.name}</span><span className="small muted">{x.kind}{x.kind === m.kind ? ' · 同种类' : ''}</span></button>)}
+          </div>
+        )}
+      </div>
+      <div className="grid2">
+        <div className="field"><label htmlFor="sw-date">换机日期</label><input id="sw-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        <div className="field"><span className="lbl">换下的 {m.code} 改为</span><div className="chips">{(['repair', 'idle'] as const).map((k) => <button key={k} type="button" aria-pressed={oldTo === k} className={`choice ${oldTo === k ? 'on' : ''}`} onClick={() => setOldTo(k)}>{k === 'repair' ? '在维修' : '在闲置'}</button>)}</div></div>
+      </div>
+      <div className="field"><label htmlFor="sw-why">换机原因</label><input id="sw-why" className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例如：液压漏油，现场修不好" /></div>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={busy || !to || !reason.trim() || !date} onClick={save}>{busy ? '换机中…' : '确认换机'}</button></div>
     </Modal>
   );
 }

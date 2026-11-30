@@ -70,7 +70,8 @@ export default function NewWorksheet() {
       setLookup(m.code);
       setMachineCode(m.code);
       setTypes([(params.get('type') as WorksheetType) || 'maintenance']);
-      setSource({ kind: 'maintenance', id: m.code, label: `${m.code} 每月保养${m.status === 'rented' ? ` · 派人到现场：${m.location}` : ''}` });
+      const t = (params.get('type') as WorksheetType) || 'maintenance';
+      setSource({ kind: 'maintenance', id: m.code, label: t === 'maintenance' ? `${m.code} 每月保养${m.status === 'rented' ? ` · 派人到现场：${m.location}` : ''}` : `${m.code} 维修${params.get('why') ? ` · ${params.get('why')}` : ''}` });
       fill({ customer: m.client || '本公司', model: m.name, serial: m.serial || '' });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

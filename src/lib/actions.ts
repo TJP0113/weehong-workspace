@@ -69,9 +69,9 @@ export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: s
   if (!pass) await notify(ws.assignee || { role: 'mechanic' }, `${ws.no} 被退回`, note || '管理员检查不通过', `/worksheets/${ws.id}`, 'red');
 }
 
-export async function addEntry(wsId: string, staff: Staff, text: string, photos: { url: string; path: string }[] = []) {
+export async function addEntry(wsId: string, staff: Staff, text: string, photos: { url: string; path: string }[] = [], needConfirm = false) {
   const t = now();
-  await store.add(`worksheets/${wsId}/entries`, { text, photos, by: staff.id, byName: staff.name, role: staff.role, at: t });
+  await store.add(`worksheets/${wsId}/entries`, { text, photos, ...(needConfirm ? { confirm: 'pending' } : {}), by: staff.id, byName: staff.name, role: staff.role, at: t });
   await store.update(`worksheets/${wsId}`, { updatedAt: t });
 }
 

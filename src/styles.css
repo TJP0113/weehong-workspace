@@ -566,3 +566,11 @@ button.dkcard { font: inherit; text-align: left; width: 100%; cursor: pointer; }
 .ethumb img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; display: block; border: 1px solid var(--line); }
 .ethumb button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #0B1A30; color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
 html:not([lang^="zh"]) .poschoice small { display: none; }
+
+/* 维修事项: customer confirmation */
+.tag.amber { background: var(--amber-bg); color: var(--amber-ink); }
+.tag.green { background: var(--green-bg); color: var(--green-ink); }
+.tag.red { background: var(--red-bg); color: var(--red-ink); }
+.confirmrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.confirmtoggle { background: rgba(255, 255, 255, 0.6) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: none !important; }
+.confirmtoggle.on { background: var(--amber-bg) !important; color: var(--amber-ink) !important; border-color: var(--amber-line) !important; }

@@ -11,7 +11,7 @@ import type { Staff, Tone, Trip, TripStop } from '../lib/types';
 import { addDays, fmtMD, fmtWeekday, mapsDirUrl, now, today } from '../lib/utils';
 
 const ST: Record<Trip['status'], [string, Tone]> = { planned: ['待出发', 'grey'], active: ['进行中', 'blue'], done: ['已完成', 'green'] };
-const KINDS = ['取货', '送货', '交机', '回收机械', '现场保养', '送验车', '其他'];
+const KINDS = ['取货', '送货', '交机', '换机', '回收机械', '现场保养', '送验车', '其他'];
 
 export default function Transport() {
   const { general, can, staff } = useApp();
