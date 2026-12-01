@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import type { StatusDef, Tone } from '../lib/types';
 import { TONES } from '../lib/utils';
@@ -146,7 +147,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
 }
 
 export function Modal({ title, sub, onClose, children, wide }: { title: string; sub?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  return (
+  // rendered on <body> so a dialog opened from inside a glass card is not trapped by the card's blur layer
+  return createPortal(
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`dialog ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
@@ -155,6 +157,7 @@ export function Modal({ title, sub, onClose, children, wide }: { title: string; 
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

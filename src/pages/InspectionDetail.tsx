@@ -2,107 +2,152 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { TRUCK_PHOTO } from '../components/TruckArt';
-import { Empty, Loading, Pill } from '../components/ui';
+import { Empty, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
-import { useCollection, useDoc } from '../lib/store';
-import type { Inspection, Worksheet } from '../lib/types';
-import { fmtDate, fmtMD, statusOf } from '../lib/utils';
-import { BookDialog, RESULT, ResultDialog } from './Inspections';
+import { expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, WA_KINDS } from '../lib/inspection';
+import { store, useCollection, useDoc } from '../lib/store';
+import type { Inspection, InspFile, Worksheet } from '../lib/types';
+import { fmtDate, fmtMD, fmtTime, statusOf } from '../lib/utils';
+import { InspActions } from './Inspections';
 
-interface S { k: 'done' | 'fail' | 'cur' | ''; title: string; who: string; note?: string; when?: string; ws?: Worksheet }
+interface S { k: 'done' | 'fail' | 'cur' | ''; title: string; who: string; note?: string; when?: string; ws?: Worksheet; files?: InspFile[] }
+const READY = ['repaired', 'clerk', 'review', 'closed'];
 
 export default function InspectionDetail() {
   const { id } = useParams();
   const i = useDoc<Inspection>(`inspections/${id}`);
   const wss = useCollection<Worksheet>(i?.plate ? 'worksheets' : null, { where: [['plate', '==', i?.plate || '']] });
   const { can, statuses } = useApp();
-  const [dlg, setDlg] = useState<'result' | 'book' | null>(null);
+  const [edit, setEdit] = useState(false);
   if (i === undefined || !wss) return <Loading />;
   if (i === null) return <Empty title="找不到这笔验车" action={<Link className="btn ghost sm" to="/inspections">回到验车服务</Link>} />;
 
-  const linked = wss.filter((w) => w.source?.kind === 'inspection' && w.source.id === i.id || w.id === i.worksheetId).sort((a, b) => (a.createdAt > b.createdAt ? 1 : -1));
-  const done = (w?: Worksheet) => !!w && ['repaired', 'clerk', 'review', 'closed'].includes(w.status);
-  const steps: S[] = [{ k: 'done', title: '顾客送车，登记验车', who: '文员', when: fmtDate(i.receivedAt) }];
-  const first = linked[0];
-  steps.push({ k: done(first) ? 'done' : first ? 'cur' : 'cur', title: '保养', who: first ? `维修员 · ${first.assigneeName || '未派工'}` : '货仓管理员开工作表', note: first ? statusOf(statuses, first.status).label : '还没有保养工作表', ws: first });
-  (i.history || []).forEach((h, n) => {
-    steps.push({ k: h.result === 'pass' ? 'done' : 'fail', title: n === 0 ? '验车' : '复验', who: '文员送验', note: h.result === 'pass' ? '通过' : `不通过：${h.note || ''}`, when: fmtDate(h.date) });
-    if (h.result === 'fail') {
-      const w = linked[n + 1];
-      steps.push({ k: done(w) ? 'done' : 'cur', title: '再维修', who: w ? `维修员 · ${w.assigneeName || '未派工'}` : '货仓管理员开工作表', note: w ? statusOf(statuses, w.status).label : '还没开维修工作表', ws: w });
-    }
-  });
-  const passed = i.result === 'pass';
-  if (!passed) {
-    const fails = (i.history || []).filter((h) => h.result === 'fail').length;
-    steps.push({ k: i.result === 'booked' && steps.every((s) => s.k !== 'cur') ? 'cur' : '', title: fails ? '复验' : '验车', who: '文员送验', note: i.date ? `预约 ${fmtMD(i.date)}${i.place ? ` · ${i.place}` : ''}` : '还没预约日期' });
+  const s = stageOf(i);
+  const idx = stageIdx(s);
+  const hist = i.history || [];
+  const linked = wss.filter((w) => (w.source?.kind === 'inspection' && w.source.id === i.id) || w.id === i.worksheetId).sort((a, b) => (a.createdAt > b.createdAt ? 1 : -1));
+  // the worksheet for attempt n is the last one made between the previous failed test and this test
+  const wsFor = (n: number) => {
+    const from = n > 0 ? hist[n - 1].date : '';
+    const to = hist[n]?.date || '9999';
+    return [...linked].reverse().find((w) => w.createdAt.slice(0, 10) >= from && w.createdAt.slice(0, 10) <= to);
+  };
+  const lastNote = i.notified?.length ? i.notified[i.notified.length - 1] : null;
+  const steps: S[] = [];
+  steps.push({ k: idx > 0 || lastNote ? 'done' : 'cur', title: '通知顾客（WhatsApp）', who: '文员', note: lastNote ? `已通知 ${i.notified!.length} 次 · ${WA_KINDS.find((x) => x.k === lastNote.kind)?.l || ''} · ${lastNote.by}` : i.expiry ? `验车到期日 ${fmtDate(i.expiry)}` : '还没通知', when: lastNote ? fmtTime(lastNote.at) : undefined });
+  const firstDate = hist[0]?.date || i.date;
+  steps.push({ k: hist.length || idx > 1 ? 'done' : s === 'book' ? 'cur' : '', title: '顾客预定日期', who: '文员', note: firstDate ? `预定 ${fmtDate(firstDate)}${!hist.length && i.place ? ` · ${i.place}` : ''}` : '等顾客回复' });
+  for (let n = 0; n <= hist.length; n++) {
+    const h = hist[n];
+    const current = n === hist.length;
+    if (n > 0) steps.push({ k: !current || idx > 1 ? 'done' : s === 'book' ? 'cur' : '', title: '预定复验日期', who: '文员', note: (current ? i.date : h?.date) ? `复验 ${fmtDate(current ? i.date : h!.date)}${current && i.place ? ` · ${i.place}` : ''}` : '等顾客回复' });
+    const w = wsFor(n);
+    const svcDone = !current || idx > 2;
+    steps.push({ k: svcDone ? 'done' : s === 'service' ? 'cur' : '', title: n ? '再维修' : '维修 / 保养', who: w ? `维修员 · ${w.assigneeName || '未派工'}` : svcDone ? '—' : '货仓管理员开工作表', note: w ? `${w.no} · ${statusOf(statuses, w.status).label}` : svcDone ? '没有开工作表，直接验车' : '还没开工作表', ws: w });
+    if (h) steps.push({ k: h.result === 'pass' ? 'done' : 'fail', title: n ? '复验' : '验车', who: `文员送验${h.by ? ` · ${h.by}` : ''}`, note: h.result === 'pass' ? `通过${h.note ? ` · ${h.note}` : ''}` : `不通过：${h.note || ''}`, when: fmtDate(h.date), files: h.reports });
+    else steps.push({ k: s === 'inspect' ? 'cur' : '', title: n ? '复验' : '验车', who: '文员送验', note: i.date ? `预定 ${fmtDate(i.date)}${i.place ? ` · ${i.place}` : ''}${s === 'inspect' ? (i.sentAt ? ` · 已送验 ${fmtTime(i.sentAt)}，等结果` : ' · 待送验') : ''}` : '还没预定日期' });
+    if (!h || h.result === 'pass') break;
   }
-  steps.push({ k: passed ? 'done' : '', title: '通过，交车', who: '文员通知顾客取车' });
-  const firstCur = steps.findIndex((s) => s.k === 'cur');
-  steps.forEach((s, n) => { if (s.k === 'cur' && n !== firstCur) s.k = ''; });
-  const failed = (i.history || []).some((h) => h.result === 'fail');
+  const passed = idx >= 4;
+  const items = (['insurance', 'roadtax'] as const).filter((k) => i.renew?.[k]).map((k) => `${k === 'insurance' ? '保险' : '路税'}${i.renew![k] === 'done' ? `已更新${i.renew![`${k}Expiry`] ? `（到 ${fmtDate(i.renew![`${k}Expiry`])}）` : ''}` : '待更新'}`);
+  steps.push({ k: s === 'renew' ? 'cur' : idx > 4 ? 'done' : '', title: '更新保险 / 路税', who: '文员', note: passed ? (items.length ? items.join(' · ') : '不需要更新') : '通过后看要不要更新' });
+  steps.push({ k: s === 'handover' ? 'cur' : idx > 5 ? 'done' : '', title: '完成交车', who: '文员通知顾客取车', when: i.handedAt ? fmtTime(i.handedAt) : undefined });
+  steps.push({ k: s === 'invoice' ? 'cur' : s === 'done' ? 'done' : '', title: '开单', who: '文员', note: i.invoiceNo ? `开单号码 ${i.invoiceNo}` : undefined, when: i.invoicedAt ? fmtTime(i.invoicedAt) : undefined });
+
+  const red = needsRetest(i);
+  const latest = linked.find((w) => w.id === i.worksheetId) || linked[linked.length - 1];
+  const left = expiryLeft(i);
+  const allReports = hist.flatMap((h) => h.reports || []);
 
   return (
     <>
       <div className="wshead">
         <Link className="iconbtn" to="/inspections" aria-label="回到验车服务"><Icon name="left" /></Link>
         <span className="gchip">验车服务</span>
-        <span className="gchip dark"><i style={{ background: `var(--${failed && i.result !== 'pass' ? 'red' : RESULT[i.result][1]})` }} />{failed && i.result === 'booked' ? `待复验 · ${fmtMD(i.date)}` : RESULT[i.result][0]}</span>
+        <span className="gchip dark"><i style={{ background: `var(--${red ? 'red' : s === 'done' ? 'green' : 'blue'})` }} />{stageLabel(i)}</span>
         {(i.attempt || 1) > 1 && <span className="gchip">第 {i.attempt} 次</span>}
       </div>
       <section className="hero" aria-label="车辆概要">
         <div className="hero-text">
-          <span className="k">{[i.customer, i.model, `送车 ${fmtDate(i.receivedAt)}`].filter(Boolean).join(' · ')}</span>
+          <span className="k">{[i.customer, i.model, i.phone].filter(Boolean).join(' · ')}</span>
           <h1 className="plate-big">{i.plate.split(/\s+/).map((x, n) => <span key={n} style={{ display: 'block' }}>{x}</span>)}</h1>
           <div className="chips">
-            <div className="infochip"><span>验车日期</span><b>{i.date ? fmtMD(i.date) : '未预约'}</b></div>
+            <div className="infochip"><span>验车到期日</span><b>{i.expiry ? `${fmtMD(i.expiry)}${left !== null && left >= 0 && idx < 4 ? ` · 还有 ${left} 天` : ''}` : '—'}</b></div>
+            <div className="infochip"><span>{failedBefore(i) && idx < 4 ? '复验日期' : '验车日期'}</span><b>{i.date ? fmtMD(i.date) : '未预定'}</b></div>
             {i.place && <div className="infochip"><span>地点</span><b>{i.place}</b></div>}
-            <div className="infochip"><span>保养工作表</span><b>{linked.length ? `${linked.length} 张` : '还没开'}</b></div>
+            <div className="infochip"><span>工作表</span><b>{linked.length ? `${linked.length} 张` : '还没开'}</b></div>
           </div>
         </div>
         <div className="hero-photo"><img src={TRUCK_PHOTO} alt="" width={1280} height={487} /></div>
       </section>
+      {/* on phones the next step comes before the long timeline */}
+      {s !== 'done' && <section className="card only-mobile" style={{ marginBottom: 16 }}><h2>下一步</h2><div className="col" style={{ gap: 10 }}><InspActions i={i} ws={latest} big /></div></section>}
       <div className="row">
         <section className="card grow">
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><div className="col" style={{ gap: 4 }}><h2>验车流程进度</h2><span className="k">{failed ? '曾经验车不通过，维修后复验' : '保养后送去验车'}</span></div><span className="small muted">{steps.filter((s) => s.k === 'done' || s.k === 'fail').length} / {steps.length} 步完成</span></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><div className="col" style={{ gap: 4 }}><h2>验车流程进度</h2><span className="k">{red ? '验车不通过，维修后复验' : '通知顾客 → 预定 → 维修保养 → 验车 → 交车开单'}</span></div><span className="small muted">{steps.filter((x) => x.k === 'done' || x.k === 'fail').length} / {steps.length} 步完成</span></div>
           <ol className="steps">
-            {steps.map((s, n) => (
-              <li key={n} className={`step ${s.k}`}>
-                <div className="rail"><span className="dot">{s.k === 'done' ? <Icon name="check" size={14} stroke={3} /> : s.k === 'fail' ? <Icon name="x" size={14} stroke={3} /> : n + 1}</span><span className="bar" /></div>
+            {steps.map((x, n) => (
+              <li key={n} className={`step ${x.k}`}>
+                <div className="rail"><span className="dot">{x.k === 'done' ? <Icon name="check" size={14} stroke={3} /> : x.k === 'fail' ? <Icon name="x" size={14} stroke={3} /> : n + 1}</span><span className="bar" /></div>
                 <div className="body">
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><b style={{ fontSize: '1.05rem', color: s.k ? undefined : 'var(--muted)' }}>{s.title}</b><Pill tone={s.k === 'done' ? 'green' : s.k === 'fail' ? 'red' : s.k === 'cur' ? 'blue' : 'grey'}>{s.k === 'done' ? '已完成' : s.k === 'fail' ? '不通过' : s.k === 'cur' ? '进行中' : '未开始'}</Pill></div>
-                  <span className="small" style={{ color: 'var(--ink3)' }}>{s.who}</span>
-                  {s.note && <span className="small" style={{ color: s.k === 'fail' ? 'var(--red-ink)' : 'var(--muted)' }}>{s.note}</span>}
-                  {s.when && <span className="small muted num">{s.when}</span>}
-                  {s.ws && <Link className="small" to={`/worksheets/${s.ws.id}`}>打开工作表 {s.ws.no} ›</Link>}
-                  {s.k === 'cur' && !s.ws && (s.title === '保养' || s.title === '再维修') && can('ws.create') && <Link className="btn ghost sm" style={{ alignSelf: 'flex-start' }} to={`/worksheets/new?inspection=${i.id}`}>开工作表</Link>}
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><b style={{ fontSize: '1.05rem', color: x.k ? undefined : 'var(--muted)' }}>{x.title}</b><Pill tone={x.k === 'done' ? 'green' : x.k === 'fail' ? 'red' : x.k === 'cur' ? 'blue' : 'grey'}>{x.k === 'done' ? '已完成' : x.k === 'fail' ? '不通过' : x.k === 'cur' ? '进行中' : '未开始'}</Pill></div>
+                  <span className="small" style={{ color: 'var(--ink3)' }}>{x.who}</span>
+                  {x.note && <span className="small" style={{ color: x.k === 'fail' ? 'var(--red-ink)' : 'var(--muted)' }}>{x.note}</span>}
+                  {x.when && <span className="small muted num">{x.when}</span>}
+                  {x.files && x.files.length > 0 && <div className="entryline">{x.files.map((f) => <a key={f.path} className="filechip" href={f.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />{f.name}</a>)}</div>}
+                  {x.ws && <Link className="small" to={`/worksheets/${x.ws.id}`}>打开工作表 {x.ws.no} ›</Link>}
+                  {x.k === 'cur' && x.ws && READY.includes(x.ws.status) && <span className="small" style={{ color: 'var(--green-ink)' }}>工作表已完成，可以准备验车</span>}
                 </div>
               </li>
             ))}
           </ol>
         </section>
         <div className="col aside" style={{ gap: 16 }}>
-          {can('inspection.edit') && i.result === 'booked' && <button className="btn big" type="button" onClick={() => setDlg('result')}>记录{failed ? '复验' : '验车'}结果</button>}
-          {can('inspection.edit') && i.result === 'unbooked' && <button className="btn big" type="button" onClick={() => setDlg('book')}>预约{failed ? '复验' : '验车'}日期</button>}
+          {s !== 'done' && <section className="card only-desktop"><h2>下一步</h2><div className="col" style={{ gap: 10 }}><InspActions i={i} ws={latest} big /></div></section>}
           <section className="card">
-            <h2>车辆资料</h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h2>车辆资料</h2>{can('inspection.edit') && <button className="btn ghost sm" type="button" onClick={() => setEdit(true)}><Icon name="edit" />修改</button>}</div>
             <dl className="kv">
               <div className="full"><dt>顾客公司名</dt><dd>{i.customer}</dd></div>
               <div><dt>车牌</dt><dd>{i.plate}</dd></div><div><dt>车型</dt><dd>{i.model || '—'}</dd></div>
-              <div><dt>送车日期</dt><dd className="num">{fmtDate(i.receivedAt)}</dd></div>
-              {first?.mileage && <div><dt>里程数</dt><dd>{first.mileage} 公里</dd></div>}
+              <div><dt>WhatsApp</dt><dd className="num">{i.phone || '—'}</dd></div>
+              <div><dt>验车到期日</dt><dd className="num">{fmtDate(i.expiry)}</dd></div>
+              {i.nextExpiry && <div><dt>下次到期日</dt><dd className="num">{fmtDate(i.nextExpiry)}</dd></div>}
+              {i.invoiceNo && <div><dt>开单号码</dt><dd className="num">{i.invoiceNo}</dd></div>}
             </dl>
           </section>
           <section className="card">
             <h2>验车记录</h2>
-            {(i.history || []).map((h, n) => <div key={n} className="sub" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="small num">{fmtDate(h.date)} · 第 {n + 1} 次</span><Pill tone={h.result === 'pass' ? 'green' : 'red'}>{h.result === 'pass' ? '通过' : '不通过'}</Pill></div>)}
-            {i.result === 'booked' && <div className="sub" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="small num">{fmtDate(i.date)} · 第 {i.attempt || 1} 次</span><Pill tone="blue">待验车</Pill></div>}
-            {!(i.history || []).length && i.result !== 'booked' && <p className="muted small">还没有验车记录</p>}
+            {hist.map((h, n) => <div key={n} className="sub col" style={{ gap: 6 }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="small num">{fmtDate(h.date)} · 第 {n + 1} 次</span><Pill tone={h.result === 'pass' ? 'green' : 'red'}>{h.result === 'pass' ? '通过' : '不通过'}</Pill></div>{h.note && <span className="small muted">{h.note}</span>}{(h.reports || []).length > 0 && <div className="entryline">{h.reports!.map((f) => <a key={f.path} className="filechip" href={f.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />{f.name}</a>)}</div>}</div>)}
+            {!hist.length && <p className="muted small">还没有验车记录</p>}
+            {allReports.length > 0 && <span className="small muted">共 {allReports.length} 份 Fail Report</span>}
+          </section>
+          <section className="card">
+            <h2>WhatsApp 记录</h2>
+            {(i.notified || []).slice().reverse().map((x, n) => <div key={n} className="sub small" style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span>{WA_KINDS.find((k) => k.k === x.kind)?.l || x.kind} · {x.by}</span><span className="muted num">{fmtTime(x.at)}</span></div>)}
+            {!i.notified?.length && <p className="muted small">还没有用 WhatsApp 通知过</p>}
           </section>
         </div>
       </div>
-      {dlg === 'result' && <ResultDialog i={i} onClose={() => setDlg(null)} />}
-      {dlg === 'book' && <BookDialog i={i} onClose={() => setDlg(null)} />}
+      {edit && <EditInfo i={i} onClose={() => setEdit(false)} />}
     </>
+  );
+}
+
+function EditInfo({ i, onClose }: { i: Inspection; onClose: () => void }) {
+  const { toast } = useUi();
+  const [f, setF] = useState({ plate: i.plate, customer: i.customer, model: i.model || '', phone: i.phone || '', expiry: i.expiry || '', place: i.place || '' });
+  const set = (k: string, v: string) => setF({ ...f, [k]: v });
+  return (
+    <Modal title="修改车辆资料" sub={i.plate} onClose={onClose}>
+      <div className="grid2">
+        <div className="field"><label htmlFor="e-p">车牌</label><input id="e-p" className="input" value={f.plate} onChange={(e) => set('plate', e.target.value)} /></div>
+        <div className="field"><label htmlFor="e-c">顾客公司</label><input id="e-c" className="input" value={f.customer} onChange={(e) => set('customer', e.target.value)} /></div>
+        <div className="field"><label htmlFor="e-m">车型</label><input id="e-m" className="input" value={f.model} onChange={(e) => set('model', e.target.value)} /></div>
+        <div className="field"><label htmlFor="e-ph">顾客 WhatsApp 电话</label><input id="e-ph" className="input" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></div>
+        <div className="field"><label htmlFor="e-x">验车到期日</label><input id="e-x" type="date" className="input" value={f.expiry} onChange={(e) => set('expiry', e.target.value)} /></div>
+        <div className="field"><label htmlFor="e-pl">验车地点</label><input id="e-pl" className="input" value={f.place} onChange={(e) => set('place', e.target.value)} /></div>
+      </div>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate.trim() || !f.customer.trim()} onClick={async () => { await store.update(`inspections/${i.id}`, { ...f, plate: f.plate.trim().toUpperCase() }); toast('已保存'); onClose(); }}>保存</button></div>
+    </Modal>
   );
 }

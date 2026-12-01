@@ -219,20 +219,38 @@ export interface RentalOrder {
 }
 
 export type InspectionResult = 'unbooked' | 'booked' | 'pass' | 'fail';
+export type InspStage = 'notify' | 'book' | 'service' | 'inspect' | 'renew' | 'handover' | 'invoice' | 'done';
+export interface InspFile { url: string; path: string; name: string; type?: string }
 export interface Inspection {
   id: string;
   plate: string;
   customer: string;
   model?: string;
-  receivedAt: string;
+  /** WhatsApp number of the customer */
+  phone?: string;
+  /** 验车到期日 (PUSPAKOM due date) — drives the reminder */
+  expiry?: string;
+  receivedAt?: string;
   worksheetId?: string;
   date?: string;
   place?: string;
+  /** kept for the calendar and older screens: booked = has a test date and not passed yet */
   result: InspectionResult;
+  stage?: InspStage;
   note?: string;
   attempt: number;
   prevId?: string;
-  history?: { date: string; result: 'pass' | 'fail'; note?: string }[];
+  history?: { date: string; result: 'pass' | 'fail'; note?: string; reports?: InspFile[]; by?: string }[];
+  notified?: { at: string; by: string; kind: string }[];
+  /** when the vehicle was sent to the test centre (验车中) */
+  sentAt?: string;
+  /** after passing: does insurance / road tax need renewing, and is it done */
+  renew?: { insurance?: 'todo' | 'done'; roadtax?: 'todo' | 'done'; insuranceExpiry?: string; roadtaxExpiry?: string };
+  /** next 验车到期日 after passing, so the next reminder is ready */
+  nextExpiry?: string;
+  handedAt?: string;
+  invoiceNo?: string;
+  invoicedAt?: string;
   createdAt: string;
 }
 

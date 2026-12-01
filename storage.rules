@@ -6,6 +6,12 @@ service firebase.storage {
         && firestore.exists(/databases/(default)/documents/users/$(request.auth.token.email.lower()))
         && firestore.get(/databases/(default)/documents/users/$(request.auth.token.email.lower())).data.active == true;
     }
+    // 验车 Fail Report：照片或 PDF
+    match /inspections/{id}/{file} {
+      allow read: if staff();
+      allow create: if staff() && request.resource.size < 20 * 1024 * 1024 && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
+      allow delete: if false;
+    }
     match /worksheets/{wsId}/{file} {
       allow read: if staff();
       allow create: if staff() && request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
