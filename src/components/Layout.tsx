@@ -11,6 +11,7 @@ import { assigneesOf, isAssignedTo, roleLabel } from '../lib/types';
 import { daysSince, initial, statusOf, today } from '../lib/utils';
 import { Icon } from './Icon';
 import { useSlider } from './motion';
+import { UpdateNotice } from './UpdateNotice';
 import { useUi } from './ui';
 
 export function useMyNotifications() {
@@ -121,6 +122,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </header>
       {/* keyed by page so each page change gets one short fade; filters inside a page don't */}
       <main className="main" key={loc.pathname}>{children}</main>
+      <UpdateNotice />
     </div>
   );
 }

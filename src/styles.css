@@ -700,3 +700,13 @@ html { scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* 有新版本的底部小弹窗 */
+.updbar { position: fixed; left: 24px; bottom: 24px; z-index: 70; display: flex; align-items: center; gap: 12px; max-width: min(460px, calc(100vw - 32px)); padding: 10px 10px 10px 12px; border-radius: 20px; background: #0B1A30; color: #F1F4F9; border: 1px solid rgba(210, 244, 92, 0.35); box-shadow: 0 16px 40px rgba(4, 12, 28, 0.45); animation: toastIn 0.28s var(--ease-out) both; }
+.updbar .small { color: rgba(241, 244, 249, 0.7); }
+.updbar .updicon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(210, 244, 92, 0.14); color: #D2F45C; }
+.updbar .btn { flex: none; min-height: 36px; }
+.updbar .btn.ghost { background: transparent; color: #F1F4F9; border-color: rgba(255, 255, 255, 0.22); }
+@media (max-width: 760px) {
+  .updbar { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+}

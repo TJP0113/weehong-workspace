@@ -377,5 +377,9 @@
   "等供应商回复": ["Waiting for supplier", "Menunggu pembekal"],
   "填预计到货": ["Add expected date", "Isi tarikh jangkaan"],
   "修改预计到货": ["Change expected date", "Ubah tarikh jangkaan"],
-  "等供应商回复到货日期": ["Waiting for supplier's date", "Menunggu tarikh pembekal"]
+  "等供应商回复到货日期": ["Waiting for supplier's date", "Menunggu tarikh pembekal"],
+  "系统有更新": ["New version available", "Versi baharu tersedia"],
+  "刷新后就是最新版本，没保存的输入会不见": ["Refresh to get it; anything not saved will be lost", "Muat semula untuk dapatkannya; input yang belum disimpan akan hilang"],
+  "稍后": ["Later", "Nanti"],
+  "刷新": ["Refresh", "Muat semula"]
 }
