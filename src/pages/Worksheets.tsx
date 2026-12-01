@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon';
 import { DarkZone, DSearch, DSeg, FSelect, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
 import { WsRows } from '../components/WsRows';
 import { Loading } from '../components/ui';
+import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { useCollection, useCount } from '../lib/store';
 import { WS_TYPES, wsTypesOf, type Worksheet } from '../lib/types';
@@ -11,7 +12,7 @@ import { daysSince, includesAny, today } from '../lib/utils';
 
 export default function Worksheets() {
   const { can, general } = useApp();
-  const [tab, setTab] = useState<'open' | 'closed'>('open');
+  const [tab, setTab] = useBackState<'open' | 'closed'>('ws.tab', 'open');
   const [q, setQ] = useState('');
   const [typeF, setTypeF] = useState('');
   const openRows = useCollection<Worksheet>('worksheets', { where: [['status', '!=', 'closed']] });

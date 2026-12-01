@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { BackButton } from '../components/BackButton';
 import { TRUCK_PHOTO } from '../components/TruckArt';
 import { Empty, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
@@ -55,7 +56,7 @@ export default function RentalDetail() {
   return (
     <>
       <div className="wshead">
-        <Link className="iconbtn" to="/rentals" aria-label="回到机械租赁"><Icon name="left" /></Link>
+        <BackButton fallback="/rentals" />
         <span className="gchip">{m.kind || '机械'}</span>
         <span className="gchip dark"><i style={{ background: `var(--${M_STATUS[m.status][1]})` }} />{M_STATUS[m.status][0]}</span>
         <span className="gchip">{m.provider === 'own' ? '本公司' : `供应商${m.supplierName ? ` · ${m.supplierName}` : ''}`}</span>

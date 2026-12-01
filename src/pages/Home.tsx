@@ -7,6 +7,7 @@ import { Dot, Rows } from '../components/Rows';
 import { Sheet } from '../components/Sheet';
 import { useMyNotifications, useOpenWorksheets } from '../components/Layout';
 import { Empty, Loading, Pill, useUi } from '../components/ui';
+import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { NOTIFY_DAYS, type FleetCar } from '../lib/fleet';
 import { qFleetDue, qInspActive } from '../lib/queries';
@@ -44,7 +45,7 @@ export default function Home() {
   const monthStarts = Array.from({ length: 13 }, (_, i) => { const d = new Date(t00.slice(0, 7) + '-01'); d.setMonth(d.getMonth() - 11 + i); return d.toISOString().slice(0, 7); });
   const monthCounts = monthStarts.slice(0, 12).map((m, i) => useCount('worksheets', { where: [['status', '==', 'closed'], ['statusSince', '>=', m], ['statusSince', '<', monthStarts[i + 1]]] })); // eslint-disable-line react-hooks/rules-of-hooks
   const [scope, setScope] = useState<'all' | 'mine' | 'late'>('all');
-  const [tab, setTab] = useState<'todo' | 'ws' | 'notes' | null>(null);
+  const [tab, setTab] = useBackState<'todo' | 'ws' | 'notes' | null>('home.tab', null);
   const [typeF, setTypeF] = useState('');
   const [whoF, setWhoF] = useState('');
   const [stF, setStF] = useState('');

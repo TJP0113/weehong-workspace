@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { AddPartDialog } from '../components/AddPartDialog';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
+import { BackButton } from '../components/BackButton';
 import { TRUCK_PHOTO } from '../components/TruckArt';
 import { Empty, ExpandList, Loading, Pill, useUi } from '../components/ui';
 import { addEntry, addPhoto, changeStatus, editEntry, recountParts, review } from '../lib/actions';
@@ -173,7 +174,7 @@ export default function WorksheetDetail() {
   return (
     <>
       <div className="wshead noprint">
-        <Link className="iconbtn" to="/board" aria-label="回到工作表看板"><Icon name="left" /></Link>
+        <BackButton fallback="/worksheets" />
         <span className="gchip num">{ws.no}</span>
         <span className="gchip">{wsTypesLabel(ws)}</span>
         <span className="gchip dark"><i style={{ background: `var(--${s.tone})` }} />{s.label}</span>

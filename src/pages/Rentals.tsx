@@ -6,6 +6,7 @@ import { Dot, Rows } from '../components/Rows';
 import { Sheet, SheetRow, Steps } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
 import { nextNo } from '../lib/actions';
+import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
@@ -19,8 +20,8 @@ export default function Rentals() {
   const { can } = useApp();
   const machines = useCollection<Machine>('machines', { orderBy: ['code', 'asc'] });
   const orders = useCollection<RentalOrder>('rentalOrders', { where: [['step', '<=', 3]] });
-  const [view, setView] = useState<'machines' | 'orders'>('machines');
-  const [tab, setTab] = useState('');
+  const [view, setView] = useBackState<'machines' | 'orders'>('rent.view', 'machines');
+  const [tab, setTab] = useBackState('rent.tab', '');
   const [src, setSrc] = useState('');
   const [kind, setKind] = useState('');
   const [q, setQ] = useState('');

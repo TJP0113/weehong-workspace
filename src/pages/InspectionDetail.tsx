@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { BackButton } from '../components/BackButton';
 import { TRUCK_PHOTO } from '../components/TruckArt';
 import { Empty, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
@@ -62,7 +63,7 @@ export default function InspectionDetail() {
   return (
     <>
       <div className="wshead">
-        <Link className="iconbtn" to="/inspections" aria-label="回到验车服务"><Icon name="left" /></Link>
+        <BackButton fallback="/inspections" />
         <span className="gchip">验车服务</span>
         <span className="gchip dark"><i style={{ background: `var(--${red ? 'red' : s === 'done' ? 'green' : 'blue'})` }} />{stageLabel(i)}</span>
         {(i.attempt || 1) > 1 && <span className="gchip">第 {i.attempt} 次</span>}

@@ -7,6 +7,7 @@ import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, usePaged } from 
 import { Dot, Rows } from '../components/Rows';
 import { Sheet, SheetRow, Steps } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
+import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, type WaKind } from '../lib/inspection';
 import { NOTIFY_DAYS, plateKey, type FleetCar } from '../lib/fleet';
@@ -155,7 +156,7 @@ export default function Inspections() {
   const rows = useMemo(() => (active && doneRecent ? [...active, ...doneRecent] : null), [active, doneRecent]);
   // worksheets of inspections in progress are open worksheets: reuse that listener (shared with the nav)
   const wss = useOpenWorksheets();
-  const [tab, setTab] = useState<Tab | null>(null); // null = everything still in progress + finished in the last 3 days
+  const [tab, setTab] = useBackState<Tab | null>('insp.tab', null); // null = everything still in progress + finished in the last 3 days
   const [q, setQ] = useState('');
   const [add, setAdd] = useState(false);
   const [params, setParams] = useSearchParams();

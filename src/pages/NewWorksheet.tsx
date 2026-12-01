@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AddPartDialog, linesFor, PositionPicker, type NewLine } from '../components/AddPartDialog';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
+import { BackButton } from '../components/BackButton';
 import { PageHero } from '../components/glass';
 import { Modal, useUi } from '../components/ui';
 import { createWorksheet } from '../lib/actions';
@@ -126,7 +127,7 @@ export default function NewWorksheet() {
       if (source?.kind === 'inspection') await store.update(`inspections/${source.id}`, { worksheetId: id });
       if (source?.kind === 'rental') await store.update(`rentalOrders/${source.id}`, { worksheetId: id });
       toast('已建立工作表，并通知了维修员');
-      nav(`/worksheets/${id}`);
+      nav(`/worksheets/${id}`, { replace: true }); // back from the new worksheet skips the filled-in form
     } catch (e: any) {
       toast(`建立失败：${e.message}`);
       setBusy(false);
@@ -136,7 +137,7 @@ export default function NewWorksheet() {
   if (!can('ws.create')) return <p className="muted">你的角色没有建立工作表的权限。</p>;
   return (
     <>
-      <div className="wshead"><Link className="iconbtn" to="/board" aria-label="返回"><Icon name="left" /></Link><span className="gchip">按步骤填写，右边会显示将建立的内容</span></div>
+      <div className="wshead"><BackButton fallback="/worksheets" /><span className="gchip">按步骤填写，右边会显示将建立的内容</span></div>
       <PageHero label="新建工作表" title={<>新建<br />工作表</>} />
       <div className="row">
         <div className="col grow" style={{ gap: 20 }}>

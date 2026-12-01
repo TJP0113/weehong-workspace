@@ -8,6 +8,7 @@ import { Sheet, SheetRow } from '../components/Sheet';
 import { DarkZone, DSearch, DSeg, LimeAdd, usePaged } from '../components/glass';
 import { useOpenWorksheets } from '../components/Layout';
 import { Loading, Modal, Pill, useUi } from '../components/ui';
+import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { waLink } from '../lib/inspection';
 import { cancelOrder, createOrder, isLate, isOpen, markOrdered, PO_STATUS, setEta, receive, supplierKey, supplierText, unordered, useWaitingParts, type WaitingLine } from '../lib/purchasing';
@@ -32,7 +33,7 @@ type F = 'need' | 'draft' | 'open' | 'received';
 export function OrdersView({ data }: { data: ReturnType<typeof useWarehouse> }) {
   const { can } = useApp();
   const { orders, waiting, need } = data;
-  const [f, setF] = useState<F | null>(null);
+  const [f, setF] = useBackState<F | null>('po.f', null);
   const [q, setQ] = useState('');
   const [pick, setPick] = useState<Set<string>>(new Set());
   const [newFor, setNewFor] = useState<POItem[] | null>(null);

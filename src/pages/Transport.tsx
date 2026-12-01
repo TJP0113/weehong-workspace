@@ -6,6 +6,7 @@ import { Dot, Rows } from '../components/Rows';
 import { Sheet } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
 import { nextNo } from '../lib/actions';
+import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
@@ -20,7 +21,7 @@ export default function Transport() {
   const { toast } = useUi();
   const [params, setParams] = useSearchParams();
   const t0 = today();
-  const [tab, setTab] = useState<'week' | 'today' | 'done'>('week');
+  const [tab, setTab] = useBackState<'week' | 'today' | 'done'>('trip.tab', 'week');
   const trips = useCollection<Trip>('trips', tab === 'done' ? { where: [['status', '==', 'done']], orderBy: ['date', 'desc'], limit: 50 } : { where: [['date', '>=', tab === 'today' ? t0 : addDays(t0, -1)], ['date', '<=', tab === 'today' ? t0 : addDays(t0, 7)]] });
   const [sel, setSel] = useState<string | null>(null);
   const [newTrip, setNewTrip] = useState<TripStop | null | false>(false);
