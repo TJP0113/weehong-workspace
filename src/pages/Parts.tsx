@@ -6,7 +6,8 @@ import { Banner, ExpandList, Loading, Stat, Two, useUi } from '../components/ui'
 import { useApp } from '../lib/app';
 import { DEMO } from '../lib/firebase';
 import { callApi } from '../lib/notify';
-import { useCollection, useDoc } from '../lib/store';
+import { prefix, useCollection, useCount, useDoc, type Where } from '../lib/store';
+import { upperPrefix, useDebounced } from '../lib/queries';
 import type { Part } from '../lib/types';
 import { isLate, isOpen } from '../lib/purchasing';
 import { fmtTime, includesAny } from '../lib/utils';
@@ -28,18 +29,28 @@ export function AutoCountBanner() {
 export default function Parts() {
   const { positions, can } = useApp();
   const { toast } = useUi();
-  const parts = useCollection<Part>('parts', { orderBy: ['name', 'asc'] });
   const ac = useAutoCountStatus();
   const [tab, setTab] = useState<'all' | 'pos' | 'none'>('all');
   const [q, setQ] = useState('');
+  const [more, setMore] = useState(1);
   const [syncing, setSyncing] = useState(false);
   const [params, setParams] = useSearchParams();
   // 供应商订货 is the warehouse's front page; the AutoCount parts list is ?view=parts
   const view = params.get('view') === 'parts' ? 'parts' : 'orders';
+  // the list is read 50 at a time and searched on the server; the totals are counts, not reads of every part
+  const dq = useDebounced(q.trim());
+  const posW: Where[] = tab === 'all' ? [] : [['hasPos', '==', tab === 'pos']];
+  const byName = useCollection<Part>(view === 'parts' ? 'parts' : null, dq ? { where: [...posW, ...prefix('nameLower', dq)], orderBy: ['nameLower', 'asc'], limit: 50 * more } : { where: posW, orderBy: ['nameLower', 'asc'], limit: 50 * more });
+  const byCode = useCollection<Part>(view === 'parts' && dq ? 'parts' : null, { where: [...posW, ...upperPrefix('code', dq)], orderBy: ['code', 'asc'], limit: 20 });
+  const parts = byName && byCode ? [...byName, ...byCode.filter((p) => !byName.some((x) => x.id === p.id))] : null;
+  const nAll = useCount(view === 'parts' ? 'parts' : null);
+  const nPos = useCount(view === 'parts' ? 'parts' : null, { where: [['hasPos', '==', true]] });
+  const nZero = useCount(view === 'parts' ? 'parts' : null, { where: [['stock', '==', 0]] });
+  const canMore = !!byName && byName.length >= 50 * more;
   const wh = useWarehouse();
   const orders = wh.orders || [];
   const needN = wh.need?.length || 0;
-  const list = (parts || []).filter((p) => (tab === 'all' || (tab === 'pos' ? (p.groups || []).length : !(p.groups || []).length)) && includesAny([p.code, p.name, p.spec], q));
+  const list = parts || [];
   const posName = (p: Part) => (p.groups || []).map((g) => positions.find((x) => x.id === g)?.name).filter(Boolean).join(' · ');
   const sync = async () => {
     setSyncing(true);
@@ -66,18 +77,18 @@ export default function Parts() {
           { n: orders.filter((o) => o.status === 'draft').length, unit: '单', label: '待下单' },
           { n: orders.filter(isOpen).length, unit: '单', label: '已下单' },
           { n: orders.filter(isLate).length, unit: '单', label: '逾期未到', tone: orders.some(isLate) ? 'red' : undefined },
-        ]} /> : parts && <GlassStat title="零件概况" items={[
-          { n: parts.length, unit: '项', label: 'AutoCount 零件', onClick: () => setTab('all'), on: tab === 'all' },
-          { n: parts.filter((p) => (p.groups || []).length).length, unit: '项', label: '已设位置', onClick: () => setTab('pos'), on: tab === 'pos' },
-          { n: parts.filter((p) => p.stock === 0).length, unit: '项', label: '库存为 0', tone: parts.some((p) => p.stock === 0) ? 'amber' : undefined },
+        ]} /> : <GlassStat title="零件概况" items={[
+          { n: nAll ?? '—', unit: '项', label: 'AutoCount 零件', onClick: () => { setTab('all'); setMore(1); }, on: tab === 'all' },
+          { n: nPos ?? '—', unit: '项', label: '已设位置', onClick: () => { setTab('pos'); setMore(1); }, on: tab === 'pos' },
+          { n: nZero ?? '—', unit: '项', label: '库存为 0', tone: nZero ? 'amber' : undefined },
         ]} />}
       />
       {view === 'orders' ? <OrdersView data={wh} /> : <section className="card tight">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', padding: '10px 10px 14px' }}>
           <div className="seg" role="tablist">
-            {(['all', 'pos', 'none'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{{ all: '全部', pos: '有位置区分', none: '无位置区分' }[k]}</button>)}
+            {(['all', 'pos', 'none'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setMore(1); }}>{{ all: '全部', pos: '有位置区分', none: '无位置区分' }[k]}</button>)}
           </div>
-          <label className="searchbox" style={{ maxWidth: 320, height: 40 }}><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索零件名称" aria-label="搜索零件" /></label>
+          <label className="searchbox" style={{ maxWidth: 320, height: 40 }}><Icon name="search" /><input value={q} onChange={(e) => { setQ(e.target.value); setMore(1); }} placeholder="搜索零件名称或编号开头" aria-label="搜索零件" /></label>
         </div>
         {!parts ? <Loading /> : (
           <ExpandList rows={list} cols="minmax(0,2fr) minmax(0,1.3fr) minmax(0,0.8fr)" head={['零件', '位置区分', '库存']}
@@ -93,6 +104,7 @@ export default function Parts() {
           />
         )}
         <p className="small muted" style={{ margin: '14px 16px 2px' }}>零件只能从 AutoCount 同步，不在本系统新增。位置区分只存在本系统，不会改动 AutoCount 资料。</p>
+        {canMore && <button className="btn ghost" type="button" style={{ alignSelf: 'center', margin: '10px auto 0' }} onClick={() => setMore(more + 1)}>显示更多零件</button>}
       </section>}
     </>
   );

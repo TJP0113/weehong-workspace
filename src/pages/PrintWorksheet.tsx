@@ -14,7 +14,11 @@ export default function PrintWorksheet() {
   const ws = useDoc<Worksheet>(`worksheets/${id}`);
   const parts = useCollection<WsPart>(`worksheets/${id}/parts`);
   const entries = useCollection<WsEntry>(`worksheets/${id}/entries`, { orderBy: ['at', 'asc'] });
-  const catalog = useCollection<Part>('parts');
+  // only the catalogue entries of the parts on this worksheet (for grouping by category)
+  const codes = [...new Set((parts || []).map((p) => p.code).filter(Boolean))].sort();
+  const cat1 = useCollection<Part>(parts ? (codes.length ? 'parts' : null) : null, { where: [['code', 'in', codes.slice(0, 30)]] });
+  const cat2 = useCollection<Part>(codes.length > 30 ? 'parts' : null, { where: [['code', 'in', codes.slice(30, 60)]] });
+  const catalog = parts && cat1 && cat2 ? [...cat1, ...cat2] : null;
   const ready = ws && parts && entries && catalog;
   useEffect(() => {
     document.documentElement.dataset.theme = 'light';

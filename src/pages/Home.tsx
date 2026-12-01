@@ -5,13 +5,14 @@ import { WsCard } from '../components/glass';
 import { useMyNotifications, useOpenWorksheets } from '../components/Layout';
 import { Empty, Loading, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
-import { type FleetCar } from '../lib/fleet';
+import { NOTIFY_DAYS, type FleetCar } from '../lib/fleet';
+import { qFleetDue, qInspActive } from '../lib/queries';
 import { expiryLeft, stageLabel, stageOf } from '../lib/inspection';
 import { dueCars } from './InspFleet';
 import { useWarehouse } from './WarehouseOrders';
 import { isLate as poLate } from '../lib/purchasing';
 import { enablePush } from '../lib/notify';
-import { store, useCollection } from '../lib/store';
+import { store, useCollection, useCount } from '../lib/store';
 import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
 import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today } from '../lib/utils';
 
@@ -21,17 +22,24 @@ export default function Home() {
   const { staff, role, statuses, general } = useApp();
   const { toast } = useUi();
   const open = useOpenWorksheets();
-  const inspAll = useCollection<Inspection>('inspections');
-  const insp = inspAll?.filter((i) => stageOf(i) !== 'done');
-  const fleet = useCollection<FleetCar>('inspFleet');
-  const wh = useWarehouse();
+  // only what the home page shows: inspections still in progress, roster vehicles due soon
+  const insp = useCollection<Inspection>('inspections', qInspActive);
+  const inspAll = insp;
+  const fleet = useCollection<FleetCar>(role === 'admin' ? 'inspFleet' : null, qFleetDue(NOTIFY_DAYS));
+  const wh = useWarehouse(role === 'warehouse' || role === 'admin');
   const orders = useCollection<RentalOrder>('rentalOrders', { where: [['step', '<=', 3]] });
   const trips = useCollection<Trip>('trips', { where: [['date', '==', today()]] });
-  const machines = useCollection<Machine>('machines');
-  const parts = useCollection<Part>('parts', { where: [['stock', '==', 0]] });
+  const machines = useCollection<Machine>('machines', { where: [['status', '==', 'rented']] });
+  const parts = useCollection<Part>(role === 'warehouse' ? 'parts' : null, { where: [['stock', '==', 0]], limit: 20 });
+  const zeroStock = useCount(role === 'warehouse' ? 'parts' : null, { where: [['stock', '==', 0]] });
   const { rows: notes, unread } = useMyNotifications();
   const [pushMsg, setPushMsg] = useState('');
-  const closedWs = useCollection<Worksheet>('worksheets', { where: [['status', '==', 'closed']] });
+  // charts: this week's closed worksheets, and a count per month (counting is ~1 read, not 1 per worksheet)
+  const t00 = today();
+  const mondayD = (() => { const d = new Date(t00); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10); })();
+  const closedWs = useCollection<Worksheet>('worksheets', { where: [['status', '==', 'closed'], ['statusSince', '>=', mondayD]] });
+  const monthStarts = Array.from({ length: 13 }, (_, i) => { const d = new Date(t00.slice(0, 7) + '-01'); d.setMonth(d.getMonth() - 11 + i); return d.toISOString().slice(0, 7); });
+  const monthCounts = monthStarts.slice(0, 12).map((m, i) => useCount('worksheets', { where: [['status', '==', 'closed'], ['statusSince', '>=', m], ['statusSince', '<', monthStarts[i + 1]]] })); // eslint-disable-line react-hooks/rules-of-hooks
   const [scope, setScope] = useState<'all' | 'mine' | 'late'>('all');
   const [tab, setTab] = useState<'todo' | 'ws' | 'notes' | null>(null);
   const [typeF, setTypeF] = useState('');
@@ -72,7 +80,7 @@ export default function Home() {
       (wh.orders || []).filter(poLate).forEach((o) => todos.push({ tone: 'red', tag: '逾期', title: `${o.no} · ${o.supplier}`, sub: `预计 ${fmtMD(o.eta)} 到货，还没到 · ${o.items.map((i) => i.name).slice(0, 2).join('、')}`, cta: '查看订单', href: '/parts' }));
       waiting.forEach((w) => todos.push(ws(w, '查看待料零件', 'amber')));
       parts.slice(0, 3).forEach((p) => todos.push({ tone: 'amber', tag: '库存', title: `${p.name} 库存为 0`, sub: 'AutoCount', cta: '查看零件', href: '/parts?view=parts' }));
-      stats.push({ n: `${pre.length + unbooked.length} 辆`, label: '等建工作表', tone: pre.length + unbooked.length ? 'amber' : undefined }, { n: `${parts.length} 项`, label: 'AutoCount 库存为 0', tone: parts.length ? 'amber' : undefined, href: '/parts?view=parts' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
+      stats.push({ n: `${pre.length + unbooked.length} 辆`, label: '等建工作表', tone: pre.length + unbooked.length ? 'amber' : undefined }, { n: `${zeroStock ?? parts.length} 项`, label: 'AutoCount 库存为 0', tone: (zeroStock ?? parts.length) ? 'amber' : undefined, href: '/parts?view=parts' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
     } else if (role === 'clerk') {
       const mine = open.filter((w) => ['repaired', 'clerk'].includes(w.status));
       inspToday.forEach((i) => todos.push({ tone: 'amber', tag: '今天验车', title: `${i.plate} · ${i.customer}`, sub: stageLabel(i), cta: '打开验车', href: `/inspections/${i.id}` }));
@@ -87,12 +95,12 @@ export default function Home() {
       const toReview = open.filter((w) => w.status === 'review');
       overdue.forEach((w) => todos.push(ws(w, '查看工作表', 'red', '超时')));
       toReview.forEach((w) => todos.push(ws(w, '开始检查', 'amber')));
-      dueCars(fleet || [], inspAll || []).forEach((c) => { const d = daysBetween(t0, c.expiry); todos.push({ tone: d < 0 ? 'red' : 'amber', tag: '验车到期', title: `${c.plate} · ${c.customer}`, sub: `${fmtMD(c.expiry)} ${d < 0 ? `已过期 ${-d} 天` : `到期，还有 ${d} 天`} · WhatsApp 通知顾客来保养 / 验车`, cta: '通知顾客', href: '/inspections?view=fleet' }); });
+      dueCars(fleet || [], insp || []).forEach((c) => { const d = daysBetween(t0, c.expiry); todos.push({ tone: d < 0 ? 'red' : 'amber', tag: '验车到期', title: `${c.plate} · ${c.customer}`, sub: `${fmtMD(c.expiry)} ${d < 0 ? `已过期 ${-d} 天` : `到期，还有 ${d} 天`} · WhatsApp 通知顾客来保养 / 验车`, cta: '通知顾客', href: '/inspections?view=fleet' }); });
       orders.filter((o) => o.step === 1 && !o.mechanic).forEach((o) => todos.push({ tone: 'blue', tag: '订单', title: `${o.no} · ${o.client}`, sub: '还没委派维修员', cta: '委派', href: `/rentals/${o.machineCode}` }));
       stats.push({ n: `${toReview.length} 张`, label: '等你检查', tone: toReview.length ? 'amber' : undefined }, { n: `${overdue.length} 张`, label: `超过 ${general.overdueDays} 天未推进`, tone: overdue.length ? 'red' : undefined, href: '/board' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
     }
     return { todos, stats, summary: todos.length ? `有 ${todos.length} 件事要处理` : '目前没有待处理的事' };
-  }, [open, insp, inspAll, fleet, wh.need, wh.orders, orders, trips, machines, parts, role, staff, statuses, general.overdueDays]);
+  }, [open, insp, fleet, wh.need, wh.orders, orders, trips, machines, parts, zeroStock, role, staff, statuses, general.overdueDays]);
 
   const markAll = async () => {
     await Promise.all(unread.map((n) => store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] })));
@@ -111,7 +119,7 @@ export default function Home() {
   // closed per weekday this week (Mon..Sat) and per month (last 12)
   const monday = (() => { const d = new Date(t0); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return d.toISOString().slice(0, 10); })();
   const week = Array.from({ length: 6 }, (_, i) => { const d = new Date(monday); d.setDate(d.getDate() + i); const k = d.toISOString().slice(0, 10); return (closedWs || []).filter((w) => w.statusSince?.slice(0, 10) === k).length; });
-  const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(t0.slice(0, 7) + '-01'); d.setMonth(d.getMonth() - 11 + i); const k = d.toISOString().slice(0, 7); return (closedWs || []).filter((w) => w.statusSince?.slice(0, 7) === k).length; });
+  const months = monthCounts.map((n) => n || 0);
   const thisMonth = months[11];
   const lastMonth = months[10];
   const peak = Math.max(1, ...week);

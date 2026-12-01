@@ -1,5 +1,6 @@
 /* 仓库 · 供应商订货：货仓管理员订零件、追踪到货状态。 */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { qPartsByName, qPOActive, qPORecent, useDebounced } from '../lib/queries';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DarkZone, DSearch, DSeg, LimeAdd, usePaged } from '../components/glass';
@@ -13,10 +14,13 @@ import type { Part, POItem, PurchaseOrder, Supplier } from '../lib/types';
 import { addDays, daysBetween, daysSince, fmtDate, fmtMD, includesAny, today } from '../lib/utils';
 
 /** Everything the 仓库 page needs about ordering; shared by the stats and the list. */
-export function useWarehouse() {
-  const orders = useCollection<PurchaseOrder>('purchaseOrders', { orderBy: ['createdAt', 'desc'], limit: 300 });
+export function useWarehouse(enabled = true) {
+  // open orders + those received in the last 30 days; older orders are never loaded
+  const active = useCollection<PurchaseOrder>(enabled ? 'purchaseOrders' : null, qPOActive);
+  const recent = useCollection<PurchaseOrder>(enabled ? 'purchaseOrders' : null, qPORecent(30));
+  const orders = useMemo(() => (active && recent ? [...active, ...recent].sort((a, b) => (a.createdAt > b.createdAt ? -1 : 1)) : null), [active, recent]);
   const open = useOpenWorksheets();
-  const waiting = useWaitingParts(open || undefined);
+  const waiting = useWaitingParts(enabled ? open || undefined : []);
   const need = waiting && orders ? unordered(waiting, orders) : undefined;
   return { orders, waiting, need };
 }
@@ -120,7 +124,10 @@ export function OrdersView({ data }: { data: ReturnType<typeof useWarehouse> }) 
 function NewOrder({ items: init, onClose, onDone }: { items: POItem[]; onClose: () => void; onDone: () => void }) {
   const { staff } = useApp();
   const { toast } = useUi();
-  const parts = useCollection<Part>('parts', { orderBy: ['name', 'asc'] });
+  // part names are suggested from what is being typed (the AutoCount list can be thousands long)
+  const [typing, setTyping] = useState('');
+  const tq = useDebounced(typing);
+  const parts = useCollection<Part>(tq.trim().length >= 2 ? 'parts' : null, qPartsByName(tq));
   const suppliers = useCollection<Supplier>('suppliers');
   const [supplier, setSupplier] = useState('');
   const [phone, setPhone] = useState('');
@@ -130,7 +137,7 @@ function NewOrder({ items: init, onClose, onDone }: { items: POItem[]; onClose: 
   const [msg, setMsg] = useState<string | null>(null); // WhatsApp message being edited before sending
   const setItem = (n: number, patch: Partial<POItem>) => setItems(items.map((x, i) => (i === n ? { ...x, ...patch } : x)));
   const pickSupplier = (v: string) => { setSupplier(v); const s = (suppliers || []).find((x) => x.id === supplierKey(v)); if (s?.phone && !phone) setPhone(s.phone); };
-  const pickPart = (n: number, v: string) => { const p = (parts || []).find((x) => x.name === v); setItem(n, { name: v, ...(p ? { code: p.code, unit: p.unit || items[n].unit } : {}) }); };
+  const pickPart = (n: number, v: string) => { setTyping(v); const p = (parts || []).find((x) => x.name === v); setItem(n, { name: v, ...(p ? { code: p.code, unit: p.unit || items[n].unit } : {}) }); };
   const clean = items.filter((i) => i.name.trim() && i.qty > 0);
   const ok = !!supplier.trim() && clean.length > 0;
   const save = async (sendNow: boolean) => {

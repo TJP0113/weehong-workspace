@@ -37,7 +37,10 @@ export default function NewWorksheet() {
   const [source, setSource] = useState<Worksheet['source']>();
   const [machineCode, setMachineCode] = useState<string>();
 
-  const parts = useCollection<Part>('parts');
+  // only the chosen category's parts (AutoCount can have thousands); categories seen are remembered for the counts
+  const parts = useCollection<Part>(cat ? 'parts' : null, { where: [['category', '==', cat]], limit: 100 });
+  const [catOf, setCatOf] = useState<Record<string, string>>({});
+  useEffect(() => { if (parts?.length) setCatOf((m) => { const n = { ...m }; parts.forEach((p) => { n[p.code] = p.category || ''; }); return n; }); }, [parts]);
   const mechanics = useCollection<Staff>('users', { where: [['role', '==', 'mechanic'], ['active', '==', true]] });
   // searched on 查找 / Enter, not on every keystroke; "jqt5521", "JQT 5521" and "JQT  5521" all match
   const [key, setKey] = useState('');
@@ -106,7 +109,7 @@ export default function NewWorksheet() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchedDone, key, found?.id, mFound?.id]);
 
-  const catParts = useMemo(() => (parts || []).filter((p) => p.category === cat), [parts, cat]);
+  const catParts = useMemo(() => parts || [], [parts]);
   const picked = (code: string) => lines.some((l) => l.code === code);
   const toggle = (p: Part) => {
     if (picked(p.code)) { setLines(lines.filter((l) => l.code !== p.code)); return; }
@@ -185,7 +188,7 @@ export default function NewWorksheet() {
             </div>
             <div className="chips" role="tablist">
               {general.partCategories.map((c) => {
-                const n = lines.filter((l) => (parts || []).find((p) => p.code === l.code)?.category === c).length;
+                const n = lines.filter((l) => catOf[l.code] === c).length;
                 return <button key={c} type="button" role="tab" aria-selected={cat === c} className={`choice ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{c}{n ? `（${n}）` : ''}</button>;
               })}
             </div>

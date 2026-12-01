@@ -1,10 +1,15 @@
 {
   "indexes": [
-    { "collectionGroup": "notifications", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "to", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
-    { "collectionGroup": "worksheets", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "updatedAt", "order": "DESCENDING" }] },
-    { "collectionGroup": "worksheets", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "plate", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
-    { "collectionGroup": "trips", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "date", "order": "DESCENDING" }] },
-    { "collectionGroup": "users", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "role", "order": "ASCENDING" }, { "fieldPath": "active", "order": "ASCENDING" }] }
+    {"collectionGroup": "notifications", "queryScope": "COLLECTION", "fields": [{"fieldPath": "to", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}]},
+    {"collectionGroup": "worksheets", "queryScope": "COLLECTION", "fields": [{"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "updatedAt", "order": "DESCENDING"}]},
+    {"collectionGroup": "worksheets", "queryScope": "COLLECTION", "fields": [{"fieldPath": "plate", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}]},
+    {"collectionGroup": "trips", "queryScope": "COLLECTION", "fields": [{"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "date", "order": "DESCENDING"}]},
+    {"collectionGroup": "users", "queryScope": "COLLECTION", "fields": [{"fieldPath": "role", "order": "ASCENDING"}, {"fieldPath": "active", "order": "ASCENDING"}]},
+    {"collectionGroup": "worksheets", "queryScope": "COLLECTION", "fields": [{"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "statusSince", "order": "ASCENDING"}]},
+    {"collectionGroup": "worksheets", "queryScope": "COLLECTION", "fields": [{"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "updatedAt", "order": "ASCENDING"}]},
+    {"collectionGroup": "inspections", "queryScope": "COLLECTION", "fields": [{"fieldPath": "stage", "order": "ASCENDING"}, {"fieldPath": "invoicedAt", "order": "ASCENDING"}]},
+    {"collectionGroup": "purchaseOrders", "queryScope": "COLLECTION", "fields": [{"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "receivedAt", "order": "ASCENDING"}]},
+    {"collectionGroup": "parts", "queryScope": "COLLECTION", "fields": [{"fieldPath": "hasPos", "order": "ASCENDING"}, {"fieldPath": "nameLower", "order": "ASCENDING"}]}
   ],
   "fieldOverrides": []
 }

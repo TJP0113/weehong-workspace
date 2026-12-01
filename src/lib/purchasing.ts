@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { nextNo } from './actions';
 import { notify } from './notify';
-import { store } from './store';
+import { store, watchShared } from './store';
 import { assigneesOf, type POItem, type POStatus, type PurchaseOrder, type Role, type Staff, type Tone, type Worksheet, type WsPart } from './types';
 import { now, today } from './utils';
 
@@ -26,7 +26,7 @@ export function useWaitingParts(open: Worksheet[] | undefined) {
   const [map, setMap] = useState<Record<string, WsPart[]>>({});
   useEffect(() => {
     const list = ids.split(',').filter(Boolean);
-    const offs = list.map((id) => store.watch<WsPart>(`worksheets/${id}/parts`, { where: [['state', '==', 'waiting']] }, (rows) => setMap((m) => ({ ...m, [id]: rows as WsPart[] }))));
+    const offs = list.map((id) => watchShared<WsPart>(`worksheets/${id}/parts`, { where: [['state', '==', 'waiting']] }, (rows) => setMap((m) => ({ ...m, [id]: rows as WsPart[] }))));
     return () => offs.forEach((off) => off());
   }, [ids]);
   return useMemo<WaitingLine[] | undefined>(() => {

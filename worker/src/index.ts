@@ -80,7 +80,8 @@ export default {
     } else if (event.cron === '*/15 * * * *') {
       ctx.waitUntil((async () => {
         await syncAutoCount(env).catch((e) => console.error('autocount', e));
-        await googleStep(env, '日历同步', () => syncCalendar(env));
+        // the calendar reads every machine, so it runs once an hour (on the hour's first 15-minute tick)
+        if (new Date(event.scheduledTime).getUTCMinutes() < 15) await googleStep(env, '日历同步', () => syncCalendar(env));
         await googleStep(env, 'Drive 存档', () => archiveClosed(env));
       })());
     } else if (event.cron === '0 0 * * *') {

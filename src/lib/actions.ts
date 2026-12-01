@@ -23,7 +23,7 @@ export async function createWorksheet(opts: {
   const t = now();
   const id = await store.add('worksheets', {
     no, type: opts.types[0], types: opts.types, status: 'pending', statusSince: t, fields: values,
-    plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), model: byRole(fields, values, 'model'),
+    plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), customerLower: byRole(fields, values, 'customer').toLowerCase(), model: byRole(fields, values, 'model'),
     serial: byRole(fields, values, 'serial'), mileage: byRole(fields, values, 'mileage'),
     description: opts.description || '', createdBy: staff.id, createdByName: staff.name, createdAt: t, updatedAt: t,
     assignee: opts.assignees?.[0]?.id || null, assignees: (opts.assignees || []).map((a) => a.id), assigneeName: (opts.assignees || []).map((a) => a.name).join('、') || null,
@@ -61,7 +61,7 @@ async function undoStatus(ws: Worksheet, staff: Staff) {
 export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: string) {
   const t = now();
   const to = pass ? 'closed' : 'repairing';
-  await store.update(`worksheets/${ws.id}`, { status: to, statusSince: t, updatedAt: t, review: { result: pass ? 'pass' : 'reject', note, by: staff.name, at: t } });
+  await store.update(`worksheets/${ws.id}`, { status: to, statusSince: t, updatedAt: t, review: { result: pass ? 'pass' : 'reject', note, by: staff.name, at: t }, ...(pass ? { archived: false } : {}) });
   await store.add(`worksheets/${ws.id}/logs`, { from: ws.status, to, by: staff.id, byName: staff.name, at: t, note: pass ? '检查通过，结案' : `退回：${note}` });
   if (pass && ws.type === 'maintenance' && ws.machineCode) {
     const d = new Date(); d.setMonth(d.getMonth() + 1);

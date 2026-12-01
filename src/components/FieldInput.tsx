@@ -1,8 +1,11 @@
-import { useCollection } from '../lib/store';
+import { prefix, useCollection } from '../lib/store';
+import { useDebounced } from '../lib/queries';
 import type { Customer, FieldDef } from '../lib/types';
 
 export function FieldInput({ f, value, onChange, disabled }: { f: FieldDef; value: string; onChange: (v: string) => void; disabled?: boolean }) {
-  const customers = useCollection<Customer>(f.type === 'customer' ? 'customers' : null);
+  // customer names are suggested from what is typed (the AutoCount debtor list can be long)
+  const typed = useDebounced(f.type === 'customer' ? value : '');
+  const customers = useCollection<Customer>(f.type === 'customer' && typed.trim().length >= 1 ? 'customers' : null, { where: prefix('nameLower', typed), orderBy: ['nameLower', 'asc'], limit: 8 });
   const id = `f-${f.id}`;
   return (
     <div className="field">

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { Loading, Modal, useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
-import { store, useCollection } from '../../lib/store';
+import { store, useCollection, useCount } from '../../lib/store';
+import { qPartsByName, useDebounced } from '../../lib/queries';
 import type { Part, PositionGroup } from '../../lib/types';
 import { includesAny, uid } from '../../lib/utils';
 import { ReadOnlyNote } from './Settings';
@@ -11,20 +12,25 @@ export default function Positions() {
   const { positions, general, can } = useApp();
   const { toast } = useUi();
   const edit = can('settings.edit');
-  const parts = useCollection<Part>('parts', { orderBy: ['name', 'asc'] });
   const [q, setQ] = useState('');
+  // parts that already have positions, or what the search finds — never the whole AutoCount list
+  const dq = useDebounced(q.trim());
+  const withPos = useCollection<Part>(dq ? null : 'parts', { where: [['hasPos', '==', true]], orderBy: ['nameLower', 'asc'], limit: 200 });
+  const found = useCollection<Part>(dq ? 'parts' : null, qPartsByName(dq, 40));
+  const parts = dq ? found : withPos;
   const [g, setG] = useState<PositionGroup | null>(null);
   const saveGroups = async (list: PositionGroup[]) => { await store.set('settings/positions', { list }); toast('已保存'); };
   const toggle = (p: Part, gid: string) => {
     const on = (p.groups || []).includes(gid);
-    store.update(`parts/${p.id}`, { groups: on ? (p.groups || []).filter((x) => x !== gid) : [...(p.groups || []), gid] });
+    const groups = on ? (p.groups || []).filter((x) => x !== gid) : [...(p.groups || []), gid];
+    store.update(`parts/${p.id}`, { groups, hasPos: groups.length > 0 });
   };
   const combos = (p: Part) => {
     let c: string[][] = [[]];
     (p.groups || []).forEach((id) => { const gr = positions.find((x) => x.id === id); if (gr) c = c.flatMap((x) => gr.options.map((o) => [...x, o])); });
     return (p.groups || []).length ? c.map((x) => x.join('')).join('、') : '无需选择';
   };
-  const list = (parts || []).filter((p) => includesAny([p.code, p.name], q));
+  const list = parts || [];
   const cols = `minmax(0,1.6fr) repeat(${positions.length}, 72px) minmax(0,1fr)`;
   return (
     <>
@@ -39,7 +45,7 @@ export default function Positions() {
             <div key={x.id} className="sub col" style={{ gap: 10, padding: 16 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b>{x.name}</b>{edit && <button className="iconbtn" style={{ width: 32, height: 32 }} type="button" aria-label={`编辑 ${x.name}`} onClick={() => setG(x)}><Icon name="edit" size={14} /></button>}</div>
               <div className="chips">{x.options.map((o) => <span key={o} className="tag">{o}</span>)}</div>
-              <span className="small muted">{x.en ? `${x.en} · ` : ''}用于 {(parts || []).filter((p) => (p.groups || []).includes(x.id)).length} 个零件</span>
+              <span className="small muted">{x.en ? `${x.en} · ` : ''}用于 <GroupCount id={x.id} /> 个零件</span>
             </div>
           ))}
         </div>
@@ -47,7 +53,7 @@ export default function Positions() {
       <section className="card tight">
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, padding: '12px 12px 14px' }}>
           <div className="col" style={{ gap: 6 }}><h2>为零件设定位置和分类</h2><p className="small muted" style={{ margin: 0 }}>勾选后，加入这个零件时就要选位置。分类用于新建工作表的快速勾选。</p></div>
-          <label className="searchbox" style={{ maxWidth: 280, height: 40 }}><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索 AutoCount 零件" aria-label="搜索零件" /></label>
+          <label className="searchbox" style={{ maxWidth: 280, height: 40 }}><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索零件，设定其他零件的位置" aria-label="搜索零件" /></label>
         </div>
         {!parts ? <Loading /> : (
           <div>
@@ -75,4 +81,10 @@ export default function Positions() {
       )}
     </>
   );
+}
+
+/** How many parts use a position group (a count, not a read of every part). */
+function GroupCount({ id }: { id: string }) {
+  const n = useCount('parts', { where: [['groups', 'array-contains', id]] });
+  return <>{n ?? '…'}</>;
 }

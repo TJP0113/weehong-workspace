@@ -46,7 +46,8 @@ export async function archiveClosed(env: Env) {
   const integ: any = (await getDoc(env, 'settings/integrations')) || {};
   const opt = { drivePdf: true, drivePhotos: true, ...(integ.options || {}) };
   if (!opt.drivePdf && !opt.drivePhotos) return 0;
-  const closed = (await query(env, 'worksheets', [['status', 'EQUAL', 'closed']])).filter((w: any) => !w.archived).slice(0, 5);
+  // closed worksheets carry archived:false until they are saved, so only those few are read
+  const closed = await query(env, 'worksheets', [['archived', 'EQUAL', false]], 5);
   if (!closed.length) return 0;
   const general: any = (await getDoc(env, 'settings/general')) || {};
   const fieldsDef: any[] = ((await getDoc(env, 'settings/fields')) as any)?.list || [];

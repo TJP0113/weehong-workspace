@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../lib/app';
 import { useCollection } from '../lib/store';
+import { qPartsByCode, qPartsByName, useDebounced } from '../lib/queries';
 import type { Part, WsPart } from '../lib/types';
 import { includesAny } from '../lib/utils';
 import { Icon } from './Icon';
@@ -84,13 +85,18 @@ export function PositionPicker({ part, sel, setSel }: { part: Part; sel: Record<
 
 export function AddPartDialog({ title, onClose, onAdd }: { title: string; onClose: () => void; onAdd: (lines: NewLine[]) => Promise<void> | void }) {
   const { positions } = useApp();
-  const parts = useCollection<Part>('parts');
   const [q, setQ] = useState('');
+  // search the server by name or code as the person types (never load the whole AutoCount list)
+  const dq = useDebounced(q);
+  const on = dq.trim().length >= 1;
+  const byName = useCollection<Part>(on ? 'parts' : null, qPartsByName(dq));
+  const byCode = useCollection<Part>(on ? 'parts' : null, qPartsByCode(dq));
+  const parts = on ? (byName && byCode ? [...byName, ...byCode.filter((p) => !byName.some((x) => x.id === p.id))] : null) : [];
   const [pick, setPick] = useState<Part | null>(null);
   const [sel, setSel] = useState<Record<string, string[]>>({});
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
-  const results = useMemo(() => (parts || []).filter((p) => includesAny([p.code, p.name, p.spec], q)).slice(0, 8), [parts, q]);
+  const results = useMemo(() => (parts || []).slice(0, 8), [parts]);
   const lines = pick ? linesFor(pick, positions, sel, qty, note) : null;
   return (
     <Modal title="加入零件" sub={`${title} · 零件来自 AutoCount`} onClose={onClose} wide>
@@ -105,7 +111,8 @@ export function AddPartDialog({ title, onClose, onAdd }: { title: string; onClos
             </button>
           );
         })}
-        {parts && results.length === 0 && <p className="muted">找不到这个零件。零件只能从 AutoCount 同步，请先在 AutoCount 新增。</p>}
+        {!on && <p className="muted small" style={{ margin: 0 }}>输入零件名称的开头，例如 brake</p>}
+        {on && parts && results.length === 0 && <p className="muted">找不到这个零件。零件只能从 AutoCount 同步，请先在 AutoCount 新增。</p>}
       </div>
       {pick && (
         <div className="sub col" style={{ gap: 12, padding: 16 }}>

@@ -51,18 +51,31 @@ export async function syncAutoCount(env: Env) {
       const name = String(pick(it, 'Description', 'description', 'ItemName', 'name') || code);
       if (machineGroups.includes(group)) { machinesIn.push({ it, code, name }); continue; }
       parts.push({ path: `parts/${safeId(code)}`, data: {
-        code, name,
+        code, name, nameLower: name.toLowerCase(),
         spec: String(pick(it, 'Desc2', 'FurtherDescription', 'Specification', 'spec') || ''),
         unit: String(pick(it, 'BaseUOM', 'UOM', 'SalesUOM', 'uom') || ''),
         stock: Number(pick(it, 'BalQty', 'BalanceQty', 'Qty', 'StockBalance', 'balQty') ?? 0),
         syncedAt: t,
       } });
     }
-    await upsertMany(env, parts);
+    // Only items that changed since the last sync are written (a fingerprint per item is kept in KV):
+    // re-writing thousands of unchanged parts every 15 minutes would cost a write each time.
+    const prev: Record<string, string> = JSON.parse((await env.KV.get('autocount_hashes')) || '{}');
+    const next: Record<string, string> = {};
+    const changed = (list: { path: string; data: any }[]) => list.filter(({ path, data }) => {
+      const { syncedAt: _s, ...rest } = data;
+      const h = fingerprint(rest);
+      next[path] = h;
+      return prev[path] !== h;
+    });
+    const partWrites = changed(parts);
+    await upsertMany(env, partWrites);
 
     // Machines: keep the system's own fields (status, location, rental) and set defaults for new ones.
-    const existing = new Set((await listAll(env, 'machines')).map((m: any) => m.id));
-    await upsertMany(env, machinesIn.map(({ it, code, name }) => {
+    // A machine is new if it was never synced before (no fingerprint), so no read of every machine is needed.
+    const known = Object.keys(prev).length > 0;
+    const existing = new Set(known ? Object.keys(prev).filter((p) => p.startsWith('machines/')).map((p) => p.slice(9)) : (await listAll(env, 'machines')).map((m: any) => m.id));
+    const machineWrites = changed(machinesIn.map(({ it, code, name }) => {
       const supplier = String(pick(it, 'MainSupplier', 'SupplierName', 'CreditorName', 'supplier') || '');
       const data: any = {
         code, name,
@@ -73,19 +86,29 @@ export async function syncAutoCount(env: Env) {
       if (!existing.has(safeId(code))) Object.assign(data, { status: 'idle', location: '公司场地', client: '', rentStart: '', rentEnd: '', rate: '', nextMaintenance: '' });
       return { path: `machines/${safeId(code)}`, data };
     }));
+    await upsertMany(env, machineWrites);
 
     let customers = 0;
     if (env.AUTOCOUNT_DEBTORS_PATH) {
       const debtors = await getList(env, env.AUTOCOUNT_DEBTORS_PATH, headers);
       const list = debtors.map((d: any) => ({ code: String(pick(d, 'AccNo', 'DebtorCode', 'code') || ''), name: String(pick(d, 'CompanyName', 'Name', 'name') || '') })).filter((d) => d.code && d.name);
-      await upsertMany(env, list.map((d) => ({ path: `customers/${safeId(d.code)}`, data: { name: d.name, phone: '' } })));
+      await upsertMany(env, changed(list.map((d) => ({ path: `customers/${safeId(d.code)}`, data: { name: d.name, nameLower: d.name.toLowerCase() } }))));
       customers = list.length;
     }
-    const counts = { parts: parts.length, machines: machinesIn.length, customers };
+    await env.KV.put('autocount_hashes', JSON.stringify(next));
+    const counts = { parts: parts.length, machines: machinesIn.length, customers, written: partWrites.length + machineWrites.length };
     await status({ configured: true, lastRun: t, lastSuccess: t, lastError: '', counts });
     return counts;
   } catch (e: any) {
     await status({ configured: true, lastRun: t, lastError: String(e.message || e).slice(0, 200) });
     throw e;
   }
+}
+
+/** Short stable fingerprint of an item's synced fields. */
+function fingerprint(o: Record<string, any>) {
+  const str = JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36) + str.length.toString(36);
 }

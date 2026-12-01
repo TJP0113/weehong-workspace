@@ -1,5 +1,5 @@
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, limit as fbLimit, onSnapshot, orderBy as fbOrderBy, query,
+  addDoc, collection, deleteDoc, doc, getCountFromServer, getDoc, limit as fbLimit, onSnapshot, orderBy as fbOrderBy, query,
   runTransaction, setDoc, updateDoc, where as fbWhere, type QueryConstraint,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
@@ -7,7 +7,7 @@ import { useLayoutEffect, useState } from 'react';
 import { DEMO, db, storage } from './firebase';
 import { demoSeed } from './demo';
 
-export type Op = '==' | '!=' | 'in' | '>=' | '<=' | 'array-contains';
+export type Op = '==' | '!=' | 'in' | '>=' | '<=' | '<' | '>' | 'array-contains';
 export type Where = [string, Op, any];
 export interface Q { where?: Where[]; orderBy?: [string, 'asc' | 'desc']; limit?: number }
 export type Row<T> = T & { id: string };
@@ -22,7 +22,21 @@ export interface Store {
   remove(path: string): Promise<void>;
   nextNumber(counter: string): Promise<number>;
   upload(path: string, file: Blob): Promise<string>;
+  /** Number of matching documents without reading them (Firestore bills 1 read per 1000 counted). */
+  count(path: string, q?: Q): Promise<number>;
 }
+
+/* Read meter: documents delivered by the server, the way Firestore bills them (a listener's first
+   snapshot reads every matching doc; later snapshots only the changed ones; cache hits are free).
+   window.__reads shows it in the browser console, so heavy pages can be spotted. */
+export const reads = { total: 0, byPath: {} as Record<string, number> };
+const meter = (path: string, n: number) => {
+  if (!n) return;
+  reads.total += n;
+  const k = path.split('/').filter((_, i) => i % 2 === 0).join('/'); // worksheets/x/parts -> worksheets/parts
+  reads.byPath[k] = (reads.byPath[k] || 0) + n;
+};
+if (typeof window !== 'undefined') (window as any).__reads = reads;
 
 const clean = (o: any) => JSON.parse(JSON.stringify(o, (_k, v) => (v === undefined ? null : v)));
 
@@ -33,13 +47,24 @@ const firestoreStore: Store = {
     q?.where?.forEach(([f, op, v]) => cons.push(fbWhere(f, op as any, v)));
     if (q?.orderBy) cons.push(fbOrderBy(q.orderBy[0], q.orderBy[1]));
     if (q?.limit) cons.push(fbLimit(q.limit));
-    return onSnapshot(query(collection(db!, path), ...cons), (s) => cb(s.docs.map((d) => ({ id: d.id, ...(d.data() as any) }))), (e) => console.error(path, e));
+    return onSnapshot(query(collection(db!, path), ...cons), (s) => {
+      if (!s.metadata.fromCache) meter(path, Math.max(1, s.docChanges().length));
+      cb(s.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
+    }, (e) => console.error(path, e));
   },
   watchDoc(path, cb) {
-    return onSnapshot(doc(db!, path), (d) => cb(d.exists() ? ({ id: d.id, ...(d.data() as any) }) : null), (e) => console.error(path, e));
+    return onSnapshot(doc(db!, path), (d) => { if (!d.metadata.fromCache) meter(path, 1); cb(d.exists() ? ({ id: d.id, ...(d.data() as any) }) : null); }, (e) => console.error(path, e));
+  },
+  async count(path, q) {
+    const cons: QueryConstraint[] = [];
+    q?.where?.forEach(([f, op, v]) => cons.push(fbWhere(f, op as any, v)));
+    const n = (await getCountFromServer(query(collection(db!, path), ...cons))).data().count;
+    meter(path, Math.max(1, Math.ceil(n / 1000)));
+    return n;
   },
   async get(path) {
     const d = await getDoc(doc(db!, path));
+    meter(path, 1);
     return d.exists() ? ({ id: d.id, ...(d.data() as any) }) : null;
   },
   async add(path, data) {
@@ -89,6 +114,8 @@ const match = (v: any, op: Op, x: any) => {
     case 'in': return (x as any[]).includes(v);
     case '>=': return v >= x;
     case '<=': return v <= x;
+    case '<': return v < x;
+    case '>': return v > x;
     case 'array-contains': return Array.isArray(v) && v.includes(x);
   }
 };
@@ -105,18 +132,35 @@ const runQuery = (path: string, q?: Q) => {
 const rid = () => Math.random().toString(36).slice(2, 12);
 const demoStore: Store = {
   watch(path, q, cb) {
-    const fire = () => cb(runQuery(path, q) as any);
+    let seen = new Map<string, string>();
+    const fire = () => {
+      const rows = runQuery(path, q) as any[];
+      // bill like Firestore: first answer = all docs, later answers = docs that changed
+      const now = new Map(rows.map((r) => [r.id, JSON.stringify(r)]));
+      let n = 0;
+      now.forEach((v, k) => { if (seen.get(k) !== v) n++; });
+      seen.forEach((_, k) => { if (!now.has(k)) n++; });
+      if (n || !seen.size) meter(path, Math.max(n, seen.size ? 0 : 1));
+      seen = now;
+      cb(rows);
+    };
     listeners.add(fire);
     fire();
     return () => listeners.delete(fire);
   },
   watchDoc(path, cb) {
-    const fire = () => cb(docs[path] ? ({ id: idOf(path), ...docs[path] }) : null);
+    let last: string | undefined;
+    const fire = () => {
+      const v = JSON.stringify(docs[path] ?? null);
+      if (v !== last) { meter(path, 1); last = v; }
+      cb(docs[path] ? ({ id: idOf(path), ...docs[path] }) : null);
+    };
     listeners.add(fire);
     fire();
     return () => listeners.delete(fire);
   },
-  async get(path) { return docs[path] ? ({ id: idOf(path), ...docs[path] }) : null; },
+  async get(path) { meter(path, 1); return docs[path] ? ({ id: idOf(path), ...docs[path] }) : null; },
+  async count(path, q) { const n = runQuery(path, { where: q?.where }).length; meter(path, Math.max(1, Math.ceil(n / 1000))); return n; },
   async add(path, data) { const id = rid(); docs[`${path}/${id}`] = clean(data); persist(); return id; },
   async set(path, data, merge = false) { docs[path] = merge ? { ...(docs[path] || {}), ...clean(data) } : clean(data); persist(); },
   async update(path, data) {
@@ -142,34 +186,85 @@ const demoStore: Store = {
 export const store: Store = DEMO ? demoStore : firestoreStore;
 export const resetDemo = () => { docs = demoSeed(); persist(); };
 
-/* ---------------- React hooks ---------------- */
-/* Last result of every query/doc this session. Revisiting a page shows it at once instead of a blank
-   loading frame (which made the page height collapse and the layout jump), then live updates take over. */
-const lastRows = new Map<string, unknown>();
-const lastDoc = new Map<string, unknown>();
+/* ---------------- Shared listeners ----------------
+   One listener per distinct query, however many components use it (the nav badges and the page often
+   ask the same thing). After the last user leaves, the listener stays open for KEEP_MS so going back
+   to a page within a few minutes costs no new reads. */
+const KEEP_MS = 5 * 60 * 1000;
+interface Shared { value: unknown; has: boolean; subs: Set<(v: any) => void>; off: () => void; timer?: ReturnType<typeof setTimeout> }
+const shared = new Map<string, Shared>();
+function subscribe(key: string, open: (push: (v: unknown) => void) => () => void, cb: (v: any) => void) {
+  let e = shared.get(key);
+  if (!e) {
+    const entry: Shared = { value: undefined, has: false, subs: new Set(), off: () => {} };
+    shared.set(key, entry);
+    entry.off = open((v) => { entry.value = v; entry.has = true; entry.subs.forEach((f) => f(v)); });
+    e = entry;
+  }
+  if (e.timer) { clearTimeout(e.timer); e.timer = undefined; }
+  e.subs.add(cb);
+  if (e.has) cb(e.value);
+  const entry = e;
+  return () => {
+    entry.subs.delete(cb);
+    if (entry.subs.size) return;
+    entry.timer = setTimeout(() => { if (!entry.subs.size) { entry.off(); shared.delete(key); } }, KEEP_MS);
+  };
+}
+const qKey = (path: string, q?: Q) => `${path}|${JSON.stringify(q || {})}`;
+/** store.watch, shared and kept alive. Use this instead of store.watch in components. */
+export const watchShared = <T,>(path: string, q: Q | undefined, cb: (rows: Row<T>[]) => void) => subscribe(qKey(path, q), (push) => store.watch<T>(path, q, push), cb);
+const peek = (key: string) => { const e = shared.get(key); return e?.has ? e.value : undefined; };
 
+/* ---------------- React hooks ---------------- */
+/* Rows are kept with the query they answer, so a changed query never shows the old answer; a query
+   that is still open (or kept alive) answers on the first frame, so pages don't flash empty. */
 export function useCollection<T>(path: string | null, q?: Q): Row<T>[] | null {
-  const key = path + JSON.stringify(q || {});
-  // rows are kept together with the query they answer, so a changed query never shows the old answer
-  const [st, setSt] = useState<{ k: string; rows: Row<T>[] | null }>(() => ({ k: key, rows: path ? ((lastRows.get(key) as Row<T>[]) ?? null) : [] }));
+  const key = path ? qKey(path, q) : '';
+  const [st, setSt] = useState<{ k: string; rows: Row<T>[] | null }>(() => ({ k: key, rows: path ? ((peek(key) as Row<T>[]) ?? null) : [] }));
   // subscribe before paint: the demo store answers synchronously, so the first frame already has data
   useLayoutEffect(() => {
     if (!path) { setSt({ k: key, rows: [] }); return; }
-    setSt({ k: key, rows: (lastRows.get(key) as Row<T>[]) ?? null });
-    return store.watch<T>(path, q, (r) => { lastRows.set(key, r); setSt({ k: key, rows: r }); });
+    setSt({ k: key, rows: (peek(key) as Row<T>[]) ?? null });
+    return subscribe(key, (push) => store.watch<T>(path, q, push), (r) => setSt({ k: key, rows: r }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  if (st.k !== key) return path ? ((lastRows.get(key) as Row<T>[]) ?? null) : [];
+  if (st.k !== key) return path ? ((peek(key) as Row<T>[]) ?? null) : [];
   return st.rows;
 }
 
 export function useDoc<T>(path: string | null): Row<T> | null | undefined {
-  const [st, setSt] = useState<{ p: string | null; d: Row<T> | null | undefined }>(() => ({ p: path, d: path ? (lastDoc.get(path) as Row<T> | null | undefined) : null }));
+  const key = path ? `doc|${path}` : '';
+  const [st, setSt] = useState<{ k: string; d: Row<T> | null | undefined }>(() => ({ k: key, d: path ? (peek(key) as Row<T> | null | undefined) : null }));
   useLayoutEffect(() => {
-    if (!path) { setSt({ p: path, d: null }); return; }
-    setSt({ p: path, d: lastDoc.get(path) as Row<T> | null | undefined });
-    return store.watchDoc<T>(path, (r) => { lastDoc.set(path, r); setSt({ p: path, d: r }); });
-  }, [path]);
-  if (st.p !== path) return path ? (lastDoc.get(path) as Row<T> | null | undefined) : null;
+    if (!path) { setSt({ k: key, d: null }); return; }
+    setSt({ k: key, d: peek(key) as Row<T> | null | undefined });
+    return subscribe(key, (push) => store.watchDoc<T>(path, push), (d) => setSt({ k: key, d }));
+  }, [key]);
+  if (st.k !== key) return path ? (peek(key) as Row<T> | null | undefined) : null;
   return st.d;
 }
+
+/** Document count, refreshed at most once a minute per query (counts are cheap but not live). */
+const counts = new Map<string, { n: number; at: number }>();
+export function useCount(path: string | null, q?: Q, refresh: unknown = 0): number | null {
+  const key = path ? qKey(path, q) : '';
+  const [n, setN] = useState<number | null>(() => counts.get(key)?.n ?? null);
+  useLayoutEffect(() => {
+    if (!path) { setN(0); return; }
+    const c = counts.get(key);
+    setN(c?.n ?? null);
+    if (c && Date.now() - c.at < 60_000 && !refresh) return;
+    let live = true;
+    store.count(path, q).then((v) => { counts.set(key, { n: v, at: Date.now() }); if (live) setN(v); }).catch(() => {});
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, refresh]);
+  return n;
+}
+
+/** Firestore prefix search on a lower-case field: matches values starting with `text`. */
+export const prefix = (field: string, text: string): Where[] => {
+  const t = text.trim().toLowerCase();
+  return [[field, '>=', t], [field, '<=', `${t}\uf8ff`]];
+};

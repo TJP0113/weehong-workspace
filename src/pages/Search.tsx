@@ -5,7 +5,8 @@ import { PageHero } from '../components/glass';
 import { Loading, Pill } from '../components/ui';
 import { useApp } from '../lib/app';
 import { stageLabel, stageOf } from '../lib/inspection';
-import { useCollection } from '../lib/store';
+import { prefix, useCollection } from '../lib/store';
+import { qPartsByCode, qPartsByName, upperPrefix } from '../lib/queries';
 import type { Inspection, Machine, Part, Tone, Trip, Worksheet } from '../lib/types';
 import { fmtDate, includesAny, statusOf } from '../lib/utils';
 import { M_STATUS } from './Rentals';
@@ -17,12 +18,22 @@ export default function Search() {
   const [q, setQ] = useState(params.get('q') || '');
   useEffect(() => { setQ(params.get('q') || ''); }, [params]);
   const { statuses } = useApp();
-  const ws = useCollection<Worksheet>('worksheets', { orderBy: ['updatedAt', 'desc'], limit: 500 });
-  const insp = useCollection<Inspection>('inspections');
-  const machines = useCollection<Machine>('machines');
-  const trips = useCollection<Trip>('trips', { orderBy: ['date', 'desc'], limit: 200 });
-  const parts = useCollection<Part>('parts');
   const term = params.get('q') || '';
+  // ask the server for matches that start with what was typed, at most 10 per kind — never whole collections
+  const t = term.trim();
+  const on = t.length >= 1 ? 1 : 0;
+  const n = 10;
+  const wsPlate = useCollection<Worksheet>(on ? 'worksheets' : null, { where: upperPrefix('plate', t), orderBy: ['plate', 'asc'], limit: n });
+  const wsNo = useCollection<Worksheet>(on ? 'worksheets' : null, { where: upperPrefix('no', t), orderBy: ['no', 'asc'], limit: n });
+  const wsCust = useCollection<Worksheet>(on ? 'worksheets' : null, { where: prefix('customerLower', t), orderBy: ['customerLower', 'asc'], limit: n });
+  const insp = useCollection<Inspection>(on ? 'inspections' : null, { where: upperPrefix('plate', t), orderBy: ['plate', 'asc'], limit: n });
+  const machines = useCollection<Machine>(on ? 'machines' : null);
+  const trips = useCollection<Trip>(on ? 'trips' : null, { orderBy: ['date', 'desc'], limit: 100 });
+  const pName = useCollection<Part>(on ? 'parts' : null, qPartsByName(t, n));
+  const pCode = useCollection<Part>(on ? 'parts' : null, qPartsByCode(t, n));
+  const uniq = <X extends { id: string }>(...l: (X[] | null)[]) => (l.every(Boolean) ? [...new Map((l as X[][]).flat().map((x) => [x.id, x])).values()] : null);
+  const ws = uniq(wsPlate, wsNo, wsCust);
+  const parts = uniq(pName, pCode);
   const ready = ws && insp && machines && trips && parts;
   const groups: { name: string; items: Hit[] }[] = ready && term.trim() ? [
     { name: '工作表', items: ws.filter((w) => includesAny([w.no, w.plate, w.customer, w.model, w.serial], term)).map((w) => { const s = statusOf(statuses, w.status); return { title: `${w.no} · ${w.plate || w.model || ''}`, sub: `${w.customer || ''} · ${fmtDate(w.createdAt)}${w.assigneeName ? ` · ${w.assigneeName}` : ''}`, status: s.label, tone: s.tone, href: `/worksheets/${w.id}` }; }) },

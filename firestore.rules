@@ -32,7 +32,7 @@ service cloud.firestore {
     match /parts/{id} {
       allow read: if staff();
       // 零件由后端从 AutoCount 同步；管理员只可改位置区分和分类
-      allow update: if isAdmin() && only(['groups', 'category']);
+      allow update: if isAdmin() && only(['groups', 'category', 'hasPos']);
       allow create, delete: if false;
     }
     match /machines/{id} {

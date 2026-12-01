@@ -1,5 +1,7 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useOpenWorksheets } from '../components/Layout';
+import { qFleetDue, qInspActive, qInspDone } from '../lib/queries';
 import { Icon } from '../components/Icon';
 import { DarkCard, DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, Ring, usePaged } from '../components/glass';
 import { Loading, Modal, useUi } from '../components/ui';
@@ -57,8 +59,8 @@ export function useInspectionActions() {
     async fail(i: Inspection, o: { note: string; reports: InspFile[]; nextDate: string; place: string }) {
       const history = [...(i.history || []), { date: i.date || today(), result: 'fail' as const, note: o.note, reports: o.reports, by: staff!.name }];
       const patch: Partial<Inspection> = o.nextDate
-        ? { history, attempt: (i.attempt || 1) + 1, date: o.nextDate, place: o.place, result: 'booked', stage: 'service', sentAt: '', note: `不通过：${o.note}` }
-        : { history, attempt: (i.attempt || 1) + 1, date: '', result: 'unbooked', stage: 'book', sentAt: '', note: `不通过：${o.note}` };
+        ? { history, attempt: (i.attempt || 1) + 1, date: o.nextDate, place: o.place, result: 'booked', stage: 'service', sentAt: '', worksheetId: '', note: `不通过：${o.note}` }
+        : { history, attempt: (i.attempt || 1) + 1, date: '', result: 'unbooked', stage: 'book', sentAt: '', worksheetId: '', note: `不通过：${o.note}` };
       await up(i, patch);
       await notify({ role: 'warehouse' }, `${i.plate} 验车不通过`, `${o.note} · 需要开维修工作表${o.nextDate ? ` · 复验 ${o.nextDate}` : ''}`, `/inspections/${i.id}`, 'red');
       await notify({ role: 'admin' }, `${i.plate} 验车不通过`, `${i.customer} · ${o.note}`, `/inspections/${i.id}`, 'red');
@@ -145,15 +147,19 @@ type Tab = 'today' | 'notify' | 'book' | 'service' | 'inspect' | 'after' | 'rete
 
 export default function Inspections() {
   const { can, statuses } = useApp();
-  const rows = useCollection<Inspection>('inspections');
-  const wss = useCollection<Worksheet>('worksheets', { orderBy: ['createdAt', 'desc'], limit: 300 });
+  // in-progress inspections + those finished in the last 3 days; older ones stay on the server
+  const active = useCollection<Inspection>('inspections', qInspActive);
+  const doneRecent = useCollection<Inspection>('inspections', qInspDone(DONE_DAYS));
+  const rows = useMemo(() => (active && doneRecent ? [...active, ...doneRecent] : null), [active, doneRecent]);
+  // worksheets of inspections in progress are open worksheets: reuse that listener (shared with the nav)
+  const wss = useOpenWorksheets();
   const [tab, setTab] = useState<Tab | null>(null); // null = everything still in progress + finished in the last 3 days
   const [q, setQ] = useState('');
   const [add, setAdd] = useState(false);
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'fleet' ? 'fleet' : 'flow';
   const setView = (v: string) => setParams(v === 'fleet' ? { view: 'fleet' } : {}, { replace: true });
-  const fleet = useCollection<FleetCar>('inspFleet');
+  const fleet = useCollection<FleetCar>('inspFleet', qFleetDue(NOTIFY_DAYS));
   const t0 = today();
   // finished vehicles stay on the list for 3 days only
   const doneAt = (x: Inspection) => x.invoicedAt || x.handedAt || x.createdAt;
@@ -173,7 +179,9 @@ export default function Inspections() {
   const list = sorted.filter((x) => inView(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
   const { shown, pager, reset } = usePaged(list, 12);
   // latest worksheet made for this inspection
-  const wsOf = (i: Inspection) => (wss || []).find((w) => w.id === i.worksheetId) || (wss || []).find((w) => w.source?.kind === 'inspection' && w.source.id === i.id);
+  // a linked worksheet that is not among the open ones has been closed, so its work is done
+  const wsOf = (i: Inspection) => (wss || []).find((w) => w.id === i.worksheetId) || (wss || []).find((w) => w.source?.kind === 'inspection' && w.source.id === i.id)
+    || (i.worksheetId ? ({ id: i.worksheetId, no: '', status: 'closed', createdAt: '9999' } as Worksheet) : undefined);
   const pick = (k: Tab) => { setTab(tab === k ? null : k); reset(); }; // press the chosen tab again to see everything
   const switcher = <DSeg value={view} onChange={setView} label="验车页面" tabs={[{ k: 'flow', l: '验车流程', n: all.length }, { k: 'fleet', l: '顾客名单', n: soon, red: true }]} />;
   return (

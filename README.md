@@ -24,7 +24,7 @@
 6. **安全规则**：
    - Firestore → 规则：把本仓库 `firestore.rules` 的全部内容贴上 → 发布。
    - Storage → 规则：贴上 `storage.rules` → 发布（问到是否允许读取 Firestore 时选允许）。
-7. **索引**：Firestore → 索引 → 复合 → 新增以下 5 个（集合 · 字段）：
+7. **索引**：Firestore → 索引 → 复合 → 新增以下 10 个（集合 · 字段）。也可以装 Firebase CLI 后在仓库根目录执行 `firebase deploy --only firestore:indexes` 一次建好：
 
    | 集合 | 字段 1 | 字段 2 |
    | --- | --- | --- |
@@ -33,6 +33,11 @@
    | worksheets | plate 递增 | createdAt 递减 |
    | trips | status 递增 | date 递减 |
    | users | role 递增 | active 递增 |
+   | worksheets | status 递增 | statusSince 递增 |
+   | worksheets | status 递增 | updatedAt 递增 |
+   | inspections | stage 递增 | invoicedAt 递增 |
+   | purchaseOrders | status 递增 | receivedAt 递增 |
+   | parts | hasPos 递增 | nameLower 递增 |
 
 8. 项目设置 → 你的应用 → 网页 `</>` → 注册，记下 `firebaseConfig` 的 6 项。
 9. 项目设置 → 云消息传递 → 网络推送证书 → 生成密钥对，记下密钥（VAPID）。
@@ -59,7 +64,7 @@
    - `FIREBASE_SERVICE_ACCOUNT` = 服务账号 JSON 文件的**全部内容**
 5. 记下后端网址（例如 `https://weehong-api.<你的账号>.workers.dev`），填到网页项目的构建变量 `VITE_API_URL`，重新部署网页。
 
-Worker 的定时任务：每分钟发送通知；每 15 分钟同步 AutoCount、Google 日历、Drive 存档；每天早上 8 点（马来西亚时间）发提醒。
+Worker 的定时任务：每分钟发送通知；每 15 分钟同步 AutoCount（只写入有变动的资料）、Drive 存档；每小时同步 Google 日历；每天早上 8 点（马来西亚时间）发提醒。
 
 ### 4. Google Drive 与 Google 日历
 
@@ -102,3 +107,15 @@ src/components/ 共用组件（版面、对话框、列表、零件位置选择�
 worker/src/     Cloudflare Worker：autocount / push / drive / calendar
 firestore.rules storage.rules firestore.indexes.json   Firebase 规则与索引
 ```
+
+## 读取量（Firestore 费用）
+
+Firestore 按读取的文件数收费。系统的做法：
+
+- 每个页面只向服务器要它显示的资料：进行中的工作表、进行中的验车、14 天内到期的名单、进行中与 30 天内到货的订单。已完成的旧资料不会整批读入。
+- 零件、顾客、旧工作表用「边打字边搜索」（前缀搜索，最多 8–10 项）或分页「显示更多」。
+- 「零件共 3000 项」「本月结案」这类数字用计数查询（每 1000 份只算 1 次读取）。
+- 同一个查询在不同地方共用一个订阅，离开页面后保留 5 分钟，切回来不用重新读。
+- 浏览器主控台输入 `__reads` 可以看到这次打开网页后读了多少份、读了哪些集合。
+
+用正式规模的测试资料（3000 项零件、1500 个顾客、2000 笔旧验车、2500 辆名单、3000 张旧工作表）量过：所有页面各打开一次，从约 40,000 次读取降到约 800 次。

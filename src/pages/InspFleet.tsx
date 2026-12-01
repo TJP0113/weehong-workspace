@@ -7,7 +7,8 @@ import { Loading, Modal, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { NOTIFY_DAYS, plateKey, readSheet, rowsToCars, TEMPLATE_CSV, type FleetCar, type ParsedCar } from '../lib/fleet';
 import { stageLabel, stageOf } from '../lib/inspection';
-import { store, useCollection } from '../lib/store';
+import { store, useCollection, useCount } from '../lib/store';
+import { qFleetDue, upperPrefix, useDebounced } from '../lib/queries';
 import type { Inspection } from '../lib/types';
 import { addDays, daysBetween, fmtDate, fmtMD, includesAny, now, today } from '../lib/utils';
 import { WhatsAppDialog } from './Inspections';
@@ -23,19 +24,29 @@ export function dueCars(cars: FleetCar[], insp: Inspection[]) {
 export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JSX.Element }) {
   const { role, can, staff } = useApp();
   const { toast } = useUi();
-  const cars = useCollection<FleetCar>('inspFleet', { orderBy: ['expiry', 'asc'] });
   const [f, setF] = useState<F>('due');
-  const [q, setQ] = useState('');
   const [upload, setUpload] = useState(false);
+  const [q, setQ] = useState('');
+  const [more, setMore] = useState(1); // 全部名单 loads 30 at a time
+  const dq = useDebounced(q.trim());
+  // three small queries instead of the whole roster:
+  const dueRows = useCollection<FleetCar>('inspFleet', qFleetDue(NOTIFY_DAYS));
+  const flowPlates = [...new Set(insp.filter((i) => stageOf(i) !== 'done').map((i) => i.plate))].sort();
+  const flow1 = useCollection<FleetCar>(f === 'flow' && flowPlates.length ? 'inspFleet' : null, { where: [['plate', 'in', flowPlates.slice(0, 30)]] });
+  const flow2 = useCollection<FleetCar>(f === 'flow' && flowPlates.length > 30 ? 'inspFleet' : null, { where: [['plate', 'in', flowPlates.slice(30, 60)]] });
+  const allRows = useCollection<FleetCar>(f === 'all' ? 'inspFleet' : null, dq ? { where: upperPrefix('plate', dq), orderBy: ['plate', 'asc'], limit: 30 * more } : { orderBy: ['expiry', 'asc'], limit: 30 * more });
+  const total = useCount('inspFleet', undefined, upload);
+  const cars = f === 'due' ? dueRows : f === 'flow' ? (flowPlates.length ? (flow1 && flow2 ? [...flow1, ...flow2] : null) : []) : allRows;
   const [edit, setEdit] = useState<FleetCar | 'new' | null>(null);
   const [wa, setWa] = useState<FleetCar | null>(null);
   const t0 = today();
   const activeOf = (c: FleetCar) => insp.find((i) => plateKey(i.plate) === c.id && stageOf(i) !== 'done');
   const all = cars || [];
-  const due = dueCars(all, insp);
-  const inFlow = all.filter((c) => activeOf(c));
-  const list = (f === 'due' ? due : f === 'flow' ? inFlow : all).filter((c) => includesAny([c.plate, c.customer, c.phone, c.model], q));
-  const { shown, pager, reset } = usePaged(list, 30);
+  const due = dueCars(dueRows || [], insp);
+  const list = (f === 'due' ? due : f === 'flow' ? all.filter((c) => activeOf(c)) : all).filter((c) => f === 'all' || includesAny([c.plate, c.customer, c.phone, c.model], q));
+  const { shown: paged, pager, reset } = usePaged(list, 30);
+  const shown = f === 'all' ? list : paged;
+  const canMore = f === 'all' && (allRows?.length || 0) >= 30 * more;
   const isAdmin = role === 'admin';
 
   const sent = (c: FleetCar) => async (kind: string, phone: string) => {
@@ -56,14 +67,14 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
     <>
       <DarkZone label="验车顾客名单" bar={<>
         {switcher}
-        <DSeg value={f} onChange={(k) => { setF(k); reset(); }} label="名单筛选" tabs={[{ k: 'due', l: `${NOTIFY_DAYS} 天内到期`, n: due.length, red: true }, { k: 'flow', l: '流程中', n: inFlow.length }, { k: 'all', l: '全部名单', n: all.length }]} />
+        <DSeg value={f} onChange={(k) => { setF(k); setMore(1); reset(); }} label="名单筛选" tabs={[{ k: 'due', l: `${NOTIFY_DAYS} 天内到期`, n: due.length, red: true }, { k: 'flow', l: '流程中', n: flowPlates.length }, { k: 'all', l: '全部名单', n: total ?? undefined }]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
         {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setUpload(true)}><Icon name="plus" size={16} />上传 Excel</button>}
         {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setEdit('new')}>加一辆</button>}
-        {pager}
+        {f !== 'all' && pager}
       </>}>
       {!cars ? <Loading /> : shown.length === 0 ? (
-        <p className="kd" style={{ margin: 0 }}>{all.length === 0 ? '名单还是空的。按「上传 Excel」导入车牌和验车到期日。' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>
+        <p className="kd" style={{ margin: 0 }}>{total === 0 ? '名单还是空的。按「上传 Excel」导入车牌和验车到期日。' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>
       ) : (
         <div className="frows" role="table" aria-label="验车顾客名单">
           <div className="frow fhead" role="row">
@@ -96,26 +107,37 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
           })}
         </div>
       )}
+      {canMore && <button className="btn ghost" type="button" style={{ alignSelf: 'center', marginTop: 16, color: '#F1F4F9', borderColor: 'rgba(255,255,255,0.25)' }} onClick={() => setMore(more + 1)}>显示更多</button>}
       </DarkZone>
-      {upload && <UploadDialog existing={all} onClose={() => setUpload(false)} onTemplate={template} />}
+      {upload && <UploadDialog onClose={() => setUpload(false)} onTemplate={template} />}
       {edit && <EditCar car={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
       {wa && <WhatsAppDialog i={{ id: '', plate: wa.plate, customer: wa.customer, model: wa.model, phone: wa.phone, expiry: wa.expiry, result: 'unbooked', stage: 'notify', attempt: 1, createdAt: '' }} kind="expiry" onSent={sent(wa)} onClose={() => setWa(null)} />}
     </>
   );
 }
 
-function UploadDialog({ existing, onClose, onTemplate }: { existing: FleetCar[]; onClose: () => void; onTemplate: () => void }) {
+function UploadDialog({ onClose, onTemplate }: { onClose: () => void; onTemplate: () => void }) {
   const { toast } = useUi();
   const ref = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<{ cars: ParsedCar[]; errors: { row: number; msg: string }[] } | null>(null);
-  const known = new Map(existing.map((c) => [c.id, c]));
+  // only the plates in this file are looked up (1 read each), not the whole roster
+  const [known, setKnown] = useState(new Map<string, FleetCar>());
   const pick = async (file?: File) => {
     if (!file) return;
     setName(file.name);
     setBusy(true);
-    try { setRes(rowsToCars(await readSheet(file))); } catch (e: any) { setRes({ cars: [], errors: [{ row: 0, msg: e.message || '读不到这个文件' }] }); }
+    try {
+      const parsed = rowsToCars(await readSheet(file));
+      const found = new Map<string, FleetCar>();
+      for (let i = 0; i < parsed.cars.length; i += 50) {
+        const got = await Promise.all(parsed.cars.slice(i, i + 50).map((c) => store.get<FleetCar>(`inspFleet/${plateKey(c.plate)}`)));
+        got.forEach((g) => { if (g) found.set(g.id, g); });
+      }
+      setKnown(found);
+      setRes(parsed);
+    } catch (e: any) { setRes({ cars: [], errors: [{ row: 0, msg: e.message || '读不到这个文件' }] }); }
     setBusy(false);
   };
   const fresh = res ? res.cars.filter((c) => !known.has(plateKey(c.plate))) : [];
