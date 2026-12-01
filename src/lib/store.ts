@@ -150,23 +150,26 @@ const lastDoc = new Map<string, unknown>();
 
 export function useCollection<T>(path: string | null, q?: Q): Row<T>[] | null {
   const key = path + JSON.stringify(q || {});
-  const [rows, setRows] = useState<Row<T>[] | null>(() => (path ? ((lastRows.get(key) as Row<T>[]) ?? null) : []));
+  // rows are kept together with the query they answer, so a changed query never shows the old answer
+  const [st, setSt] = useState<{ k: string; rows: Row<T>[] | null }>(() => ({ k: key, rows: path ? ((lastRows.get(key) as Row<T>[]) ?? null) : [] }));
   // subscribe before paint: the demo store answers synchronously, so the first frame already has data
   useLayoutEffect(() => {
-    if (!path) { setRows([]); return; }
-    setRows((lastRows.get(key) as Row<T>[]) ?? null);
-    return store.watch<T>(path, q, (r) => { lastRows.set(key, r); setRows(r); });
+    if (!path) { setSt({ k: key, rows: [] }); return; }
+    setSt({ k: key, rows: (lastRows.get(key) as Row<T>[]) ?? null });
+    return store.watch<T>(path, q, (r) => { lastRows.set(key, r); setSt({ k: key, rows: r }); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return rows;
+  if (st.k !== key) return path ? ((lastRows.get(key) as Row<T>[]) ?? null) : [];
+  return st.rows;
 }
 
 export function useDoc<T>(path: string | null): Row<T> | null | undefined {
-  const [d, setD] = useState<Row<T> | null | undefined>(() => (path ? (lastDoc.get(path) as Row<T> | null | undefined) : null));
+  const [st, setSt] = useState<{ p: string | null; d: Row<T> | null | undefined }>(() => ({ p: path, d: path ? (lastDoc.get(path) as Row<T> | null | undefined) : null }));
   useLayoutEffect(() => {
-    if (!path) { setD(null); return; }
-    setD(lastDoc.get(path) as Row<T> | null | undefined);
-    return store.watchDoc<T>(path, (r) => { lastDoc.set(path, r); setD(r); });
+    if (!path) { setSt({ p: path, d: null }); return; }
+    setSt({ p: path, d: lastDoc.get(path) as Row<T> | null | undefined });
+    return store.watchDoc<T>(path, (r) => { lastDoc.set(path, r); setSt({ p: path, d: r }); });
   }, [path]);
-  return d;
+  if (st.p !== path) return path ? (lastDoc.get(path) as Row<T> | null | undefined) : null;
+  return st.d;
 }

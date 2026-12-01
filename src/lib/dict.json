@@ -382,5 +382,9 @@
   "刷新后就是最新版本，没保存的输入会不见": ["Refresh to get it; anything not saved will be lost", "Muat semula untuk dapatkannya; input yang belum disimpan akan hilang"],
   "稍后": ["Later", "Nanti"],
   "刷新": ["Refresh", "Muat semula"],
-  "查看零件": ["View parts", "Lihat alat ganti"]
+  "查看零件": ["View parts", "Lihat alat ganti"],
+  "查找": ["Find", "Cari"],
+  "找到 {0} 上次的工作表 {1}，已自动带入资料，可修改": ["Found {0}'s last worksheet {1}; details filled in, you can change them", "Jumpa borang terakhir {0} {1}; butiran diisi, boleh diubah"],
+  "找到 机械 {0}，已自动带入资料，可修改": ["Found machine {0}; details filled in, you can change them", "Jumpa mesin {0}; butiran diisi, boleh diubah"],
+  "没有 {0} 的记录，是新车辆。车牌已填入，请填写下面的资料。": ["No record for {0}; it's a new vehicle. The plate is filled in; fill in the rest below.", "Tiada rekod untuk {0}; kenderaan baru. Plat sudah diisi; isi butiran di bawah."]
 }

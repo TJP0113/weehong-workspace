@@ -39,9 +39,19 @@ export default function NewWorksheet() {
 
   const parts = useCollection<Part>('parts');
   const mechanics = useCollection<Staff>('users', { where: [['role', '==', 'mechanic'], ['active', '==', true]] });
-  const key = lookup.trim().toUpperCase();
-  const history = useCollection<Worksheet>(key.length >= 3 ? 'worksheets' : null, { where: [['plate', '==', key]], orderBy: ['createdAt', 'desc'], limit: 5 });
-  const machine = useCollection<Machine>(key.length >= 2 ? 'machines' : null, { where: [['code', '==', key]] });
+  // searched on 查找 / Enter, not on every keystroke; "jqt5521", "JQT 5521" and "JQT  5521" all match
+  const [key, setKey] = useState('');
+  const { variants, plateGuess } = useMemo(() => {
+    const a = key.trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!a) return { variants: [] as string[], plateGuess: '' };
+    const spaced = a.replace(/\s/g, '').replace(/^([A-Z]+)(\d+)([A-Z]*)$/, (_, x, y, z) => [x, y, z].filter(Boolean).join(' '));
+    const dashed = a.replace(/[\s-]/g, '').replace(/^([A-Z]+)(\d+)$/, '$1-$2'); // machine codes like EX-07
+    return { variants: [...new Set([a, spaced, a.replace(/\s/g, ''), dashed])].slice(0, 10), plateGuess: spaced };
+  }, [key]);
+  const history = useCollection<Worksheet>(key.length >= 3 ? 'worksheets' : null, { where: [['plate', 'in', variants]], orderBy: ['createdAt', 'desc'], limit: 5 });
+  const machine = useCollection<Machine>(key.length >= 2 ? 'machines' : null, { where: [['code', 'in', variants]] });
+  const runLookup = () => setKey(lookup.trim());
+  const searchedDone = !!key && history !== null && machine !== null;
 
   // prefill from an inspection or a rental order
   useEffect(() => {
@@ -89,8 +99,12 @@ export default function NewWorksheet() {
     if (found) { setValues((v) => ({ ...v, ...found.fields, ...(enabled.find((f) => f.role === 'date') ? { [enabled.find((f) => f.role === 'date')!.id]: today() } : {}), ...(enabled.find((f) => f.role === 'mileage') ? { [enabled.find((f) => f.role === 'mileage')!.id]: '' } : {}) })); }
     else if (mFound) { fill({ model: mFound.name, serial: mFound.serial || '', customer: mFound.client || '' }); setMachineCode(mFound.code); }
   };
-  useEffect(() => { if (found || mFound) useFound(); else if (plateField && key) setValues((v) => ({ ...v, [plateField.id]: lookup })); // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [found?.id, mFound?.id]);
+  useEffect(() => {
+    if (!searchedDone) return;
+    if (found || mFound) useFound();
+    else if (plateField) setValues((v) => ({ ...v, [plateField.id]: plateGuess }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchedDone, key, found?.id, mFound?.id]);
 
   const catParts = useMemo(() => (parts || []).filter((p) => p.category === cat), [parts, cat]);
   const picked = (code: string) => lines.some((l) => l.code === code);
@@ -125,12 +139,16 @@ export default function NewWorksheet() {
         <div className="col grow" style={{ gap: 20 }}>
           <section className="card">
             <h2><span className="muted" style={{ marginRight: 8 }}>1</span>是哪辆车 / 哪台机械？</h2>
-            <label className="searchbox" style={{ maxWidth: 'none', height: 56, border: '1.5px solid var(--accent)' }}>
-              <Icon name="search" size={18} />
-              <input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="输入车牌或机械代号，例如 JQT 5521 / EX-07" aria-label="车牌或机械代号" style={{ fontSize: '1.15rem', fontWeight: 600, letterSpacing: '0.04em' }} />
-              {(found || mFound) && <span className="small" style={{ color: 'var(--green-ink)' }}>已找到记录</span>}
-            </label>
-            {(found || mFound) && <span className="small" style={{ color: 'var(--green-ink)' }}>已自动带入{found ? '上次工作表' : '机械'}的资料，可修改</span>}
+            <form className="lookup" role="search" onSubmit={(e) => { e.preventDefault(); runLookup(); }}>
+              <label className="searchbox">
+                <Icon name="search" size={18} />
+                <input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="输入车牌或机械代号，例如 JQT 5521 / EX-07" aria-label="车牌或机械代号" enterKeyHint="search" />
+              </label>
+              <button className="btn" type="submit" disabled={lookup.trim().length < 2}><Icon name="search" />查找</button>
+            </form>
+            {searchedDone && (found || mFound
+              ? <span className="small" style={{ color: 'var(--green-ink)' }}>找到 {found ? `${found.plate} 上次的工作表 ${found.no}` : `机械 ${mFound!.code}`}，已自动带入资料，可修改</span>
+              : <span className="small muted">没有 {key.toUpperCase()} 的记录，是新车辆。车牌已填入，请填写下面的资料。</span>)}
             <div className="row" style={{ gap: 16 }}>
               <div className="grid2" style={{ flex: '2 1 360px' }}>
                 {enabled.map((f) => <FieldInput key={f.id} f={f} value={values[f.id] || ''} onChange={(v) => setValues({ ...values, [f.id]: v })} />)}

@@ -710,3 +710,11 @@ html { scrollbar-gutter: stable; }
 @media (max-width: 760px) {
   .updbar { left: 12px; right: 12px; bottom: 12px; max-width: none; }
 }
+
+/* 新建工作表：查找车辆 */
+.lookup { display: flex; gap: 10px; align-items: center; flex: none; }
+.lookup .searchbox { flex: 1 1 auto; max-width: none; height: 52px; border: 1.5px solid var(--accent); }
+.lookup .searchbox input { font-size: 1.05rem; font-weight: 600; letter-spacing: 0.03em; }
+.lookup .btn { flex: none; min-height: 52px; padding: 0 22px; }
+/* 搜索框放在直向排列的卡片里时，不能被拉高 */
+.card > .searchbox, .col > .searchbox { flex: none; }
