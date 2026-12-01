@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { WsSheet } from '../components/WsSheet';
+import { WsRows } from '../components/WsRows';
+import { Dot, Rows } from '../components/Rows';
+import { Sheet } from '../components/Sheet';
 import { useMyNotifications, useOpenWorksheets } from '../components/Layout';
 import { Empty, Loading, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
@@ -13,10 +16,10 @@ import { useWarehouse } from './WarehouseOrders';
 import { isLate as poLate } from '../lib/purchasing';
 import { enablePush } from '../lib/notify';
 import { store, useCollection, useCount } from '../lib/store';
-import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
+import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
 import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today } from '../lib/utils';
 
-interface Todo { tone: Tone; tag: string; title: string; sub: string; cta: string; href: string }
+interface Todo { tone: Tone; tag: string; title: string; sub: string; cta: string; href: string; wsId?: string }
 
 export default function Home() {
   const { staff, role, statuses, general } = useApp();
@@ -47,6 +50,8 @@ export default function Home() {
   const [stF, setStF] = useState('');
   const [page, setPage] = useState(0);
   const [selId, setSelId] = useState<string | null>(null);
+  const [selTodo, setSelTodo] = useState<Todo | null>(null);
+  const [selNote, setSelNote] = useState<string | null>(null);
 
   useEffect(() => { const h = () => { if (location.hash === '#notifications') { setTab('notes'); setTimeout(() => document.getElementById('worklist')?.scrollIntoView({ behavior: 'smooth' }), 50); } }; h(); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
 
@@ -57,7 +62,7 @@ export default function Home() {
     const overdue = open.filter((w) => daysSince(w.statusSince) > general.overdueDays);
     const ws = (w: Worksheet, cta: string, tone: Tone = 'blue', tag?: string): Todo => ({
       tone, tag: tag || st(w.status).label, title: `${w.no} · ${w.plate || w.model || ''}`,
-      sub: `${w.customer || ''} · ${st(w.status).label}第 ${daysSince(w.statusSince) + 1} 天${w.waitingParts ? ' · 有零件待料' : ''}`, cta, href: `/worksheets/${w.id}`,
+      sub: `${w.customer || ''} · ${st(w.status).label}第 ${daysSince(w.statusSince) + 1} 天${w.waitingParts ? ' · 有零件待料' : ''}`, cta, href: `/worksheets/${w.id}`, wsId: w.id,
     });
     const todos: Todo[] = [];
     const stats: { n: string; label: string; tone?: 'amber' | 'red'; href?: string }[] = [];
@@ -218,62 +223,51 @@ export default function Home() {
         </div>
 
         {curTab === 'todo' && (!data ? <Loading /> : todos.length === 0 ? <p className="kd" style={{ margin: 0 }}>都处理完了，新的工作会在这里出现，也会弹窗通知你。</p> : (
-          <div className="wgrid">
-            {todos.map((t, i) => (
-              <article key={i} className="gdark">
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><Pill tone={t.tone}>{t.tag}</Pill></div>
-                <b style={{ fontSize: '1.08rem', lineHeight: 1.35 }}>{t.title}</b>
-                <span className="kd">{t.sub}</span>
-                <Link className="btn" to={t.href}>{t.cta}<Icon name="right" /></Link>
-              </article>
-            ))}
-          </div>
+          <Rows rows={todos.map((t, i) => ({ ...t, id: `${i}|${t.title}` }))} label="要处理" onOpen={(t) => (t.wsId && (open || []).some((w) => w.id === t.wsId) ? setSelId(t.wsId) : setSelTodo(t))}
+            tone={(t) => (t.tone === 'red' ? 'late' : '')}
+            cols={[
+              { h: '类别', w: '120px', m: 'side', c: (t) => <Pill tone={t.tone}>{t.tag}</Pill> },
+              { h: '事项', w: 'minmax(180px, 1.3fr)', m: 'main', cls: 'b', c: (t) => t.title },
+              { h: '说明', w: 'minmax(200px, 2fr)', cls: 'k', c: (t) => t.sub },
+              { h: '下一步', w: 'minmax(96px, 0.6fr)', m: 'none', c: (t) => <span className="xmini green">{t.cta}</span> },
+            ]} />
         ))}
 
         {curTab === 'ws' && (!open ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的工作表</p> : (
-          <div className="hrows" role="table" aria-label="工作表">
-            <div className="hrow hhead" role="row"><span>车牌 / 代号</span><span>顾客</span><span>车型</span><span>类型</span><span>状态</span><span>天数</span><span>维修员</span><span /></div>
-            {shown.map((w) => {
-              const st = statusOf(statuses, w.status);
-              const lt = isLate(w);
-              return (
-                <button key={w.id} type="button" role="row" className={`hrow ${lt ? 'late' : ''}`} onClick={() => setSelId(w.id)} aria-label={`${w.plate || w.machineCode || w.no} ${w.customer || ''}，查看进度`}>
-                  <span><span className="dplate">{w.plate || w.machineCode || w.no}</span></span>
-                  <span className="ell hcust">{w.customer || '—'}</span>
-                  <span className="ell kd hmodel">{w.model || '—'}</span>
-                  <span className="ell kd htype">{wsTypesLabel(w)}</span>
-                  <span className="hstat"><i style={{ background: `var(--${lt ? 'red' : st.tone})` }} />{st.label}{(w.waitingParts || 0) > 0 && <span className="hwait">{w.waitingParts} 待料</span>}</span>
-                  <span className={`num hdays ${lt ? 'red' : ''}`}>{daysSince(w.statusSince) + 1} 天</span>
-                  <span className="ell kd hwho">{w.assigneeName || '未派工'}</span>
-                  <span className="hgo" aria-hidden="true"><Icon name="right" size={16} /></span>
-                </button>
-              );
-            })}
-          </div>
+          <WsRows rows={shown} isLate={isLate} />
         ))}
 
         {curTab === 'notes' && (
-          <div className="wgrid">
-            {!notes ? <Loading n={2} /> : notes.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有通知</p> : notes.map((n) => {
-              const isNew = !(n.readBy || []).includes(staff!.id);
-              return (
-                <Link key={n.id} to={n.href || '/'} className="gdark" onClick={() => isNew && store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] })} style={isNew ? { borderColor: 'rgba(210,244,92,0.5)' } : undefined}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><i style={{ width: 8, height: 8, borderRadius: '50%', background: `var(--${n.tone || 'grey'})` }} /><b style={{ fontWeight: isNew ? 700 : 500 }}>{n.title}</b></span>
-                  {n.body && <span className="kd">{n.body}</span>}
-                  <span className="kd">{fmtTime(n.createdAt)}</span>
-                </Link>
-              );
-            })}
-            <article className="gdark">
-              <b>弹窗通知与提示音</b>
-              <span className="kd">在这台手机或电脑上接收弹窗通知和提示音</span>
+          <div className="col" style={{ gap: 14 }}>
+            {!notes ? <Loading n={2} /> : notes.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有通知</p> : (
+              <Rows rows={notes} label="通知" onOpen={(n) => { setSelNote(n.id); if (!(n.readBy || []).includes(staff!.id)) store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] }); }}
+                tone={(n) => ((n.readBy || []).includes(staff!.id) ? 'dim' : '')}
+                cols={[
+                  { h: '通知', w: 'minmax(200px, 1.4fr)', m: 'main', c: (n) => <Dot tone={n.tone || 'grey'}><b style={{ fontWeight: (n.readBy || []).includes(staff!.id) ? 500 : 700 }}>{n.title}</b></Dot> },
+                  { h: '内容', w: 'minmax(200px, 2fr)', cls: 'k', c: (n) => n.body || '—' },
+                  { h: '时间', w: '110px', m: 'side', cls: 'k', c: (n) => fmtTime(n.createdAt) },
+                ]} />
+            )}
+            <div className="pushbar">
+              <span className="col" style={{ gap: 2, minWidth: 0 }}><b>弹窗通知与提示音</b><span className="kd">在这台手机或电脑上接收弹窗通知和提示音</span>{pushMsg && <span className="kd">{pushMsg}</span>}</span>
               <button className="btn ghost sm" type="button" onClick={async () => setPushMsg(await enablePush(staff!.id).catch((e) => e.message))}><Icon name="bell" />开启弹窗通知</button>
-              {pushMsg && <span className="kd">{pushMsg}</span>}
-            </article>
+            </div>
           </div>
         )}
       </section>
       {selId && (open || []).some((w) => w.id === selId) && <WsSheet w={(open || []).find((w) => w.id === selId)!} onClose={() => setSelId(null)} />}
+      {selTodo && (
+        <Sheet label={selTodo.title} title={selTodo.title} chips={<Pill tone={selTodo.tone}>{selTodo.tag}</Pill>} onClose={() => setSelTodo(null)}
+          foot={<Link className="btn" to={selTodo.href}>{selTodo.cta}<Icon name="right" /></Link>}>
+          <p style={{ margin: 0, lineHeight: 1.6 }}>{selTodo.sub}</p>
+        </Sheet>
+      )}
+      {selNote && (() => { const n = (notes || []).find((x) => x.id === selNote); return n && (
+        <Sheet label={`通知 ${n.title}`} title={n.title} sub={fmtTime(n.createdAt)} onClose={() => setSelNote(null)}
+          foot={n.href ? <Link className="btn" to={n.href}>打开<Icon name="right" /></Link> : undefined}>
+          {n.body && <p style={{ margin: 0, lineHeight: 1.6 }}>{n.body}</p>}
+        </Sheet>
+      ); })()}
     </>
   );
 }

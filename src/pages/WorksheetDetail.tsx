@@ -219,6 +219,7 @@ export default function WorksheetDetail() {
             </div>
             {!parts ? <Loading /> : (
               <ExpandList rows={parts} cols="minmax(0,2.2fr) minmax(0,0.7fr) minmax(0,0.8fr)" head={['零件 · 位置', '数量', '状态']}
+                sheet={(p) => ({ label: `零件 ${p.name}`, badge: p.code, title: p.name, sub: `${p.position ? `${p.position} · ` : ''}${p.qty} ${p.unit || ''}`, chips: <span className={`dchip ${p.state === 'waiting' ? 'hold' : ''}`}>{p.state === 'waiting' ? '待料' : '已领料'}</span> })}
                 empty={<p className="muted" style={{ padding: '0 14px' }}>还没有零件</p>}
                 summary={(p) => <>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}><span className="ell" style={{ fontWeight: 500 }}>{p.name}</span>{p.position && <span className="tag">{p.position}</span>}</span>

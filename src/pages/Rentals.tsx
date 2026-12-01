@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { DarkCard, DarkZone, DSearch, DSeg, FSelect, GlassStat, LimeAdd, PageHero, Ring, usePaged } from '../components/glass';
+import { DarkZone, DSearch, DSeg, FSelect, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
+import { Dot, Rows } from '../components/Rows';
+import { Sheet, SheetRow, Steps } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
 import { nextNo } from '../lib/actions';
 import { useApp } from '../lib/app';
@@ -30,7 +32,7 @@ export default function Rentals() {
   const ending = all.filter((m) => m.status === 'rented' && m.rentEnd && daysBetween(t0, m.rentEnd) >= 0 && daysBetween(t0, m.rentEnd) <= 7).sort((a, b) => (a.rentEnd! > b.rentEnd! ? 1 : -1));
   const list = all.filter((m) => (!tab || m.status === tab) && (!src || m.provider === src) && (!kind || m.kind === kind) && includesAny([m.code, m.name, m.serial, m.client, m.kind], q))
     .sort((a, b) => ((a.status === 'rented' ? a.rentEnd || '9' : '9' + a.code) > (b.status === 'rented' ? b.rentEnd || '9' : '9' + b.code) ? 1 : -1));
-  const { shown, pager, reset } = usePaged(list, 12);
+  const { shown, pager, reset } = usePaged(list, 20);
   const kinds = [...new Set(all.map((m) => m.kind).filter(Boolean))] as string[];
   const thisMonth = due.filter((m) => m.nextMaintenance!.slice(0, 7) === t0.slice(0, 7)).length;
   return (
@@ -82,40 +84,12 @@ export default function Rentals() {
       </>}>
         {!machines || !orders ? <Loading /> : view === 'machines' ? (
           shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的机械</p> : <>
-            <div className="wgrid">
-              {shown.map((m) => {
-                const rented = m.status === 'rented' && m.rentStart && m.rentEnd;
-                const total = rented ? Math.max(1, daysBetween(m.rentStart!, m.rentEnd!)) : 1;
-                const left = rented ? daysBetween(t0, m.rentEnd!) : 0;
-                const soon = rented && left <= 7;
-                const st = M_STATUS[m.status] || ['—', 'grey'];
-                return (
-                  <DarkCard key={m.code} plate={m.code} title={m.name} sub={`${m.kind || ''} · ${m.client || m.location || '公司场地'}`}
-                    chips={[soon ? '快到期' : '', m.provider === 'own' ? '本公司' : `供应商${m.supplierName ? ` · ${m.supplierName}` : ''}`, m.rate && RATE_LABEL[m.rate] ? `按${RATE_LABEL[m.rate]}` : '']}
-                    dot={`var(--${st[1]})`} meta={`${st[0]}${rented ? ` · 到 ${fmtMD(m.rentEnd)}` : m.location ? ` · ${m.location}` : ''}`}
-                    ring={rented ? <Ring pct={(left / total) * 100} big={left} small="天" color={soon ? '#F0A43A' : undefined} /> : <Ring pct={0} big={st[0].replace('在', '')} small="状态" />}
-                    alert={!!soon}>
-                    <div className="chips">
-                      <Link className="btn" style={{ flex: 1 }} to={`/rentals/${m.code}`}>{m.status === 'rented' && can('rent.renew') ? '续租 / 详情' : '查看详情'}</Link>
-                      {m.provider === 'own' && <Link className="btn ghost" to={`/worksheets/new?machine=${m.code}&type=maintenance`}>开保养工作表</Link>}
-                    </div>
-                  </DarkCard>
-                );
-              })}
-            </div>
+            <MachineRows rows={shown} />
             <p className="kd" style={{ margin: 0 }}>机械代号、名称、种类、系列号码、提供方、租赁公司名来自 AutoCount（只读）；状态、地点、租期、性质和保养由本系统记录。</p>
           </>
         ) : (
           orders.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有进行中的订单</p> : (
-            <div className="wgrid">
-              {orders.map((o) => (
-                <DarkCard key={o.id} plate={o.machineCode} title={o.client} sub={`${o.no} · ${o.machineName}`}
-                  chips={[`${fmtMD(o.start)} 起`, `按${RATE_LABEL[o.rate]}`, o.mechanicName ? `检查：${o.mechanicName}` : '未委派维修员']}
-                  dot="var(--blue)" meta={`现在：${ORDER_STEPS[o.step] || ''}`}
-                  ring={<Ring pct={(o.step / (ORDER_STEPS.length - 1)) * 100} big={`${o.step + 1}/${ORDER_STEPS.length}`} small="步骤" />}
-                  to={`/rentals/${o.machineCode}`} />
-              ))}
-            </div>
+            <OrderRows rows={orders} />
           )
         )}
       </DarkZone>
@@ -175,5 +149,89 @@ function NewOrderDialog({ machines, onClose }: { machines: Machine[]; onClose: (
       {idle.length === 0 && <p style={{ color: 'var(--amber-ink)', margin: 0 }}>目前没有在闲置的机械</p>}
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!ok} onClick={save}>建立订单并通知</button></div>
     </Modal>
+  );
+}
+
+/* Machines and rental orders, one row each; a row opens the sheet. */
+function rentInfo(m: Machine) {
+  const t0 = today();
+  const rented = m.status === 'rented' && !!m.rentStart && !!m.rentEnd;
+  const left = rented ? daysBetween(t0, m.rentEnd!) : 0;
+  return { rented, left, soon: rented && left <= 7, st: M_STATUS[m.status] || ['—', 'grey'] as [string, Tone] };
+}
+
+function MachineRows({ rows }: { rows: Machine[] }) {
+  const { can } = useApp();
+  const [sel, setSel] = useState<string | null>(null);
+  const cur = rows.find((m) => m.code === sel);
+  const withId = rows.map((m) => ({ ...m, id: m.code }));
+  return (
+    <>
+      <Rows rows={withId} label="机械" onOpen={(m) => setSel(m.code)} tone={(m) => (rentInfo(m).soon ? 'warn' : '')} rowLabel={(m) => `${m.code} ${m.name}，查看详情`}
+        cols={[
+          { h: '代号', w: '104px', m: 'main', c: (m) => <span className="dplate">{m.code}</span> },
+          { h: '机械', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', c: (m) => m.name },
+          { h: '种类', w: 'minmax(80px, 0.8fr)', m: 'none', cls: 'k', c: (m) => m.kind || '—' },
+          { h: '状态', w: 'minmax(96px, 0.8fr)', c: (m) => { const f = rentInfo(m); return <Dot tone={f.st[1]}>{f.st[0]}</Dot>; } },
+          { h: '租给 / 地点', w: 'minmax(140px, 1.3fr)', cls: 'k', c: (m) => m.client || m.location || '公司场地' },
+          { h: '租期', w: 'minmax(110px, 0.9fr)', m: 'side', c: (m) => { const f = rentInfo(m); return f.rented ? <b className={`num ${f.soon ? 'amber-t' : ''}`}>{f.left < 0 ? `过期 ${-f.left} 天` : `剩 ${f.left} 天`}</b> : <span className="kd">—</span>; } },
+          { h: '来源', w: 'minmax(80px, 0.7fr)', m: 'none', cls: 'k', c: (m) => (m.provider === 'own' ? '本公司' : '供应商') },
+        ]} />
+      {cur && (() => {
+        const f = rentInfo(cur);
+        return (
+          <Sheet label={`机械 ${cur.code}`} badge={cur.code} title={cur.name} sub={[cur.kind, cur.serial].filter(Boolean).join(' · ') || undefined} onClose={() => setSel(null)}
+            chips={<>
+              <span className="dchip">{f.st[0]}</span>
+              {f.soon && <span className="dchip hold">快到期</span>}
+              <span className="dchip">{cur.provider === 'own' ? '本公司' : `供应商${cur.supplierName ? ` · ${cur.supplierName}` : ''}`}</span>
+              {cur.rate && RATE_LABEL[cur.rate] && <span className="dchip">按{RATE_LABEL[cur.rate]}</span>}
+            </>}
+            foot={<>
+              <Link className="btn" to={`/rentals/${cur.code}`}>{cur.status === 'rented' && can('rent.renew') ? '续租 / 详情' : '查看详情'}</Link>
+              {cur.provider === 'own' && <Link className="btn ghost" to={`/worksheets/new?machine=${cur.code}&type=maintenance`}>开保养工作表</Link>}
+            </>}>
+            <div>
+              <SheetRow k="租给">{cur.client || '—'}</SheetRow>
+              <SheetRow k="租期">{f.rented ? `${fmtDate(cur.rentStart)} 至 ${fmtDate(cur.rentEnd)} · ${f.left < 0 ? `已过期 ${-f.left} 天` : `还有 ${f.left} 天`}` : '—'}</SheetRow>
+              <SheetRow k="地点">{cur.location || '公司场地'}</SheetRow>
+              <SheetRow k="下次保养">{cur.provider === 'own' ? (cur.nextMaintenance ? fmtDate(cur.nextMaintenance) : '—') : '由供应商负责'}</SheetRow>
+            </div>
+          </Sheet>
+        );
+      })()}
+    </>
+  );
+}
+
+function OrderRows({ rows }: { rows: RentalOrder[] }) {
+  const [sel, setSel] = useState<string | null>(null);
+  const cur = rows.find((o) => o.id === sel);
+  return (
+    <>
+      <Rows rows={rows} label="租赁订单" onOpen={(o) => setSel(o.id)} rowLabel={(o) => `${o.no} ${o.client}，查看订单`}
+        cols={[
+          { h: '机械', w: '104px', m: 'main', c: (o) => <span className="dplate">{o.machineCode}</span> },
+          { h: '顾客', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', c: (o) => o.client },
+          { h: '单号', w: 'minmax(110px, 0.9fr)', m: 'none', cls: 'k', c: (o) => o.no },
+          { h: '现在', w: 'minmax(120px, 1fr)', c: (o) => <Dot tone="blue">{ORDER_STEPS[o.step] || ''}</Dot> },
+          { h: '开始', w: 'minmax(90px, 0.7fr)', cls: 'k', c: (o) => `${fmtMD(o.start)} 起` },
+          { h: '检查', w: 'minmax(96px, 0.8fr)', cls: 'k', c: (o) => o.mechanicName || '未委派' },
+          { h: '步骤', w: '52px', m: 'side', c: (o) => <b className="num">{o.step + 1}/{ORDER_STEPS.length}</b> },
+        ]} />
+      {cur && (
+        <Sheet label={`租赁订单 ${cur.no}`} badge={cur.machineCode} title={cur.client} sub={`${cur.no} · ${cur.machineName}`} onClose={() => setSel(null)}
+          chips={<><span className="dchip">{ORDER_STEPS[cur.step]}</span><span className="dchip">按{RATE_LABEL[cur.rate]}</span></>}
+          foot={<Link className="btn" to={`/rentals/${cur.machineCode}`}>打开订单流程</Link>}>
+          <Steps labels={ORDER_STEPS} cur={cur.step} />
+          <div>
+            <SheetRow k="租期">{fmtDate(cur.start)}{cur.end ? ` 至 ${fmtDate(cur.end)}` : ''}</SheetRow>
+            <SheetRow k="出租前检查">{cur.mechanicName || '还没委派维修员'}</SheetRow>
+            {cur.location && <SheetRow k="地点">{cur.location}</SheetRow>}
+            {cur.note && <SheetRow k="备注">{cur.note}</SheetRow>}
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }

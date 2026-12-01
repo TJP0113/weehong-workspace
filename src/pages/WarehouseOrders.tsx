@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react';
 import { qPartsByName, qPOActive, qPORecent, useDebounced } from '../lib/queries';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { Dot, Rows } from '../components/Rows';
+import { Sheet, SheetRow } from '../components/Sheet';
 import { DarkZone, DSearch, DSeg, LimeAdd, usePaged } from '../components/glass';
 import { useOpenWorksheets } from '../components/Layout';
 import { Loading, Modal, Pill, useUi } from '../components/ui';
@@ -86,30 +88,15 @@ export function OrdersView({ data }: { data: ReturnType<typeof useWarehouse> }) 
             </>
           )
         ) : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有订单</p> : (
-          <div className="orows" role="table" aria-label="订单">
-            <div className="orow ohead" role="row"><span>单号</span><span>供应商</span><span>零件</span><span>预计到货</span><span>到货</span><span>状态</span><span /></div>
-            {shown.map((o) => {
-              const got = o.items.reduce((s, i) => s + Math.min(i.qty, i.received || 0), 0);
-              const tot = o.items.reduce((s, i) => s + i.qty, 0);
-              const st = PO_STATUS[o.status];
-              return (
-                <div key={o.id} className={`orow ${isLate(o) ? 'late' : ''}`} role="row">
-                  <span><button type="button" className="olink" onClick={() => setDetail(o)}>{o.no}</button></span>
-                  <span className="ell"><b>{o.supplier || '—'}</b></span>
-                  <span className="ell kd">{o.items.map((i) => i.name).slice(0, 2).join('、')}{o.items.length > 2 ? ` 等 ${o.items.length} 项` : ''}</span>
-                  <span className={`num ${isLate(o) ? 'ored' : ''}`}>{o.status === 'received' ? `${fmtMD(o.receivedAt)} 到` : o.eta ? `${fmtMD(o.eta)}${isLate(o) ? ` · 逾期 ${daysBetween(o.eta, today())} 天` : ''}` : isOpen(o) ? <span className="kd">等供应商回复</span> : '—'}</span>
-                  <span className="num">{got} / {tot}</span>
-                  <span><Pill tone={isLate(o) ? 'red' : st.tone}>{isLate(o) ? '逾期未到' : st.label}</Pill></span>
-                  <span className="oact">
-                    {edit && o.status === 'draft' && <button className="btn sm" type="button" onClick={() => setSend(o)}>下单</button>}
-                    {edit && isOpen(o) && !o.eta && <button className="btn sm ghost" type="button" onClick={() => setEtaFor(o)}>填预计到货</button>}
-                    {edit && isOpen(o) && <button className="btn sm" type="button" onClick={() => setRecv(o)}>到货</button>}
-                    <button className="iconbtn sm" type="button" aria-label={`查看 ${o.no}`} title="查看" onClick={() => setDetail(o)}><Icon name="right" size={15} /></button>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+          <Rows rows={shown} label="订单" onOpen={(o) => setDetail(o)} tone={(o) => (isLate(o) ? 'late' : o.status === 'received' || o.status === 'cancelled' ? 'dim' : '')} rowLabel={(o) => `${o.no} ${o.supplier}，查看订单`}
+            cols={[
+              { h: '单号', w: '118px', m: 'side', cls: 'k', c: (o) => o.no },
+              { h: '供应商', w: 'minmax(130px, 1.2fr)', m: 'main', cls: 'b', c: (o) => o.supplier || '—' },
+              { h: '零件', w: 'minmax(160px, 1.6fr)', cls: 'k', c: (o) => `${o.items.map((i) => i.name).slice(0, 2).join('、')}${o.items.length > 2 ? ` 等 ${o.items.length} 项` : ''}` },
+              { h: '预计到货', w: 'minmax(120px, 1fr)', c: (o) => <span className={`num ${isLate(o) ? 'red' : ''}`}>{o.status === 'received' ? `${fmtMD(o.receivedAt)} 到` : o.eta ? `${fmtMD(o.eta)}${isLate(o) ? ` · 逾期 ${daysBetween(o.eta, today())} 天` : ''}` : isOpen(o) ? '等供应商回复' : '—'}</span> },
+              { h: '到货', w: '70px', m: 'none', cls: 'k', c: (o) => `${o.items.reduce((x, i) => x + Math.min(i.qty, i.received || 0), 0)} / ${o.items.reduce((x, i) => x + i.qty, 0)}` },
+              { h: '状态', w: 'minmax(96px, 0.8fr)', c: (o) => <Dot tone={isLate(o) ? 'red' : PO_STATUS[o.status].tone}>{isLate(o) ? '逾期未到' : PO_STATUS[o.status].label}</Dot> },
+            ]} />
         )}
       </DarkZone>
       {newFor && <NewOrder items={newFor} onClose={() => setNewFor(null)} onDone={() => { setPick(new Set()); setNewFor(null); }} />}
@@ -267,29 +254,33 @@ function OrderDetail({ o, onClose, onSend, onReceive, onEta }: { o: PurchaseOrde
   const { toast, confirm } = useUi();
   const edit = can('parts.order');
   const st = PO_STATUS[o.status];
+  const canCancel = edit && (o.status === 'draft' || isOpen(o)) && !o.items.some((i) => i.received);
   return (
-    <Modal title={`${o.no} · ${o.supplier}`} sub={`${o.createdBy} 建立 · ${fmtDate(o.createdAt)}`} onClose={onClose} wide>
-      <div className="chips">
-        <Pill tone={isLate(o) ? 'red' : st.tone}>{isLate(o) ? '逾期未到' : st.label}</Pill>
-        {o.eta ? <span className="tag">预计 {fmtDate(o.eta)}</span> : isOpen(o) && <span className="tag amber">等供应商回复到货日期</span>}
-        {o.orderedAt && <span className="tag">下单 {fmtDate(o.orderedAt)}</span>}
-        {o.receivedAt && <span className="tag green">到货 {fmtDate(o.receivedAt)}</span>}
-        {o.phone && <span className="tag">WhatsApp {o.phone}</span>}
+    <Sheet label={`订单 ${o.no}`} badge={o.no} title={o.supplier || '—'} sub={`${o.createdBy} 建立 · ${fmtDate(o.createdAt)}`} onClose={onClose}
+      chips={<>
+        <span className={`dchip ${isLate(o) ? 'red' : ''}`}>{isLate(o) ? '逾期未到' : st.label}</span>
+        {o.eta ? <span className="dchip">预计 {fmtDate(o.eta)}</span> : isOpen(o) && <span className="dchip hold">等供应商回复到货日期</span>}
+      </>}
+      foot={<>
+        {edit && o.status === 'draft' && <button className="btn" type="button" onClick={onSend}>下单</button>}
+        {edit && isOpen(o) && <button className="btn" type="button" onClick={onReceive}>到货入库</button>}
+        {edit && isOpen(o) && <button className="btn ghost" type="button" onClick={onEta}>{o.eta ? '修改预计到货' : '填预计到货'}</button>}
+        {o.phone && <a className="btn ghost" href={waLink(o.phone, supplierText(o))} target="_blank" rel="noreferrer"><Icon name="bell" />WhatsApp 供应商</a>}
+        {canCancel && <button className="btn ghost" type="button" style={{ color: '#FF8A8F' }} onClick={async () => { if (await confirm({ title: `取消 ${o.no}？`, body: '订单里的待料零件会回到「需要订货」。', ok: '取消订单', danger: true })) { await cancelOrder(o); toast(`${o.no} 已取消`); onClose(); } }}>取消订单</button>}
+      </>}>
+      <div className="qsec">
+        <h3>零件 · {o.items.length} 项</h3>
+        <table className="mini">
+          <thead><tr><th>零件</th><th>工作表</th><th>订</th><th>已到</th></tr></thead>
+          <tbody>{o.items.map((it, n) => <tr key={n}><td><b>{it.name}</b>{it.position ? <span className="muted"> · {it.position}</span> : null}</td><td className="small">{it.wsId ? <Link to={`/worksheets/${it.wsId}`} onClick={onClose}>{it.wsNo}</Link> : '—'}</td><td className="num">{it.qty} {it.unit}</td><td className="num">{it.received || 0}</td></tr>)}</tbody>
+        </table>
       </div>
-      <table className="mini">
-        <thead><tr><th>零件</th><th>工作表</th><th>订</th><th>已到</th></tr></thead>
-        <tbody>{o.items.map((it, n) => <tr key={n}><td><b>{it.name}</b>{it.position ? <span className="muted"> · {it.position}</span> : null}</td><td className="small">{it.wsId ? <Link to={`/worksheets/${it.wsId}`} onClick={onClose}>{it.wsNo}</Link> : '—'}</td><td className="num">{it.qty} {it.unit}</td><td className="num">{it.received || 0}</td></tr>)}</tbody>
-      </table>
-      {o.note && <span className="small muted">备注：{o.note}</span>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        {edit && (o.status === 'draft' || isOpen(o)) && !o.items.some((i) => i.received) ? <button className="btn ghost" type="button" style={{ color: 'var(--red-ink)' }} onClick={async () => { if (await confirm({ title: `取消 ${o.no}？`, body: '订单里的待料零件会回到「需要订货」。', ok: '取消订单', danger: true })) { await cancelOrder(o); toast(`${o.no} 已取消`); onClose(); } }}>取消订单</button> : <span />}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {o.phone && <a className="btn ghost" href={waLink(o.phone, supplierText(o))} target="_blank" rel="noreferrer"><Icon name="bell" />WhatsApp 供应商</a>}
-          {edit && o.status === 'draft' && <button className="btn" type="button" onClick={onSend}>下单</button>}
-          {edit && isOpen(o) && <button className="btn ghost" type="button" onClick={onEta}>{o.eta ? '修改预计到货' : '填预计到货'}</button>}
-          {edit && isOpen(o) && <button className="btn" type="button" onClick={onReceive}>到货入库</button>}
-        </div>
+      <div>
+        {o.orderedAt && <SheetRow k="下单">{fmtDate(o.orderedAt)}</SheetRow>}
+        {o.receivedAt && <SheetRow k="到货">{fmtDate(o.receivedAt)}</SheetRow>}
+        {o.phone && <SheetRow k="WhatsApp">{o.phone}</SheetRow>}
+        {o.note && <SheetRow k="备注">{o.note}</SheetRow>}
       </div>
-    </Modal>
+    </Sheet>
   );
 }

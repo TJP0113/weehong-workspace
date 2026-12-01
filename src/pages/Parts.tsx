@@ -92,6 +92,7 @@ export default function Parts() {
         </div>
         {!parts ? <Loading /> : (
           <ExpandList rows={list} cols="minmax(0,2fr) minmax(0,1.3fr) minmax(0,0.8fr)" head={['零件', '位置区分', '库存']}
+            sheet={(p) => ({ label: `零件 ${p.name}`, badge: p.code, title: p.name, sub: `库存 ${p.stock ?? '—'} ${p.unit || ''}` })}
             summary={(p) => <>
               <Two a={p.name} />
               <span className="ell">{posName(p) ? <span className="tag">{posName(p)}</span> : <span className="muted small">无</span>}</span>

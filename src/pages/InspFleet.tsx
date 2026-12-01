@@ -3,6 +3,8 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DarkZone, DSearch, DSeg, usePaged } from '../components/glass';
+import { Rows } from '../components/Rows';
+import { Sheet, SheetRow } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { NOTIFY_DAYS, plateKey, readSheet, rowsToCars, TEMPLATE_CSV, type FleetCar, type ParsedCar } from '../lib/fleet';
@@ -48,6 +50,14 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const shown = f === 'all' ? list : paged;
   const canMore = f === 'all' && (allRows?.length || 0) >= 30 * more;
   const isAdmin = role === 'admin';
+  const [sel, setSel] = useState<string | null>(null);
+  const selCar = [...shown, ...all].find((c) => c.id === sel);
+  const statusText = (c: FleetCar) => {
+    const left = daysBetween(t0, c.expiry);
+    const act = activeOf(c);
+    const last = c.notified?.length ? c.notified[c.notified.length - 1] : null;
+    return act ? `流程中 · ${stageLabel(act)}` : last ? `已通知 ${fmtMD(last.at)}` : left <= NOTIFY_DAYS ? (isAdmin ? '待通知' : '等管理员通知') : `${fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可通知`;
+  };
 
   const sent = (c: FleetCar) => async (kind: string, phone: string) => {
     const mark = { at: now(), by: staff!.name, kind };
@@ -76,39 +86,47 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
       {!cars ? <Loading /> : shown.length === 0 ? (
         <p className="kd" style={{ margin: 0 }}>{total === 0 ? '名单还是空的。按「上传 Excel」导入车牌和验车到期日。' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>
       ) : (
-        <div className="frows" role="table" aria-label="验车顾客名单">
-          <div className="frow fhead" role="row">
-            <span role="columnheader">车牌</span><span role="columnheader">顾客</span><span role="columnheader">车型</span><span role="columnheader">WhatsApp</span>
-            <span role="columnheader">到期日</span><span role="columnheader">剩余</span><span role="columnheader">状态</span><span role="columnheader" />
-          </div>
-          {shown.map((c) => {
-            const left = daysBetween(t0, c.expiry);
-            const act = activeOf(c);
-            const open = left <= NOTIFY_DAYS;
-            const last = c.notified?.length ? c.notified[c.notified.length - 1] : null;
-            const tone = act ? 'flow' : left < 0 ? 'red' : open ? 'amber' : '';
-            return (
-              <div key={c.id} className={`frow ${tone}`} role="row">
-                <span role="cell"><span className="dplate">{c.plate}</span></span>
-                <span role="cell" className="ell fcust">{c.customer || '—'}</span>
-                <span role="cell" className="ell kd fmodel">{c.model || '—'}</span>
-                <span role="cell" className="num kd fphone">{c.phone || '—'}</span>
-                <span role="cell" className="num fdate">{fmtDate(c.expiry)}</span>
-                <span role="cell" className={`num fleft ${tone}`}>{left < 0 ? `过期 ${-left} 天` : left === 0 ? '今天' : `${left} 天`}</span>
-                <span role="cell" className="kd small fstat">{act ? `流程中 · ${stageLabel(act)}` : last ? `已通知 ${fmtMD(last.at)}` : open ? '待通知' : `${fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可通知`}</span>
-                <span role="cell" className="fact">
-                  {act ? <Link className="btn ghost sm" to={`/inspections/${act.id}`}>查看流程</Link>
-                    : open && isAdmin ? <button className="btn sm" type="button" onClick={() => setWa(c)}><Icon name="bell" size={14} />WhatsApp</button>
-                      : open ? <span className="kd small">等管理员通知</span> : null}
-                  {can('inspection.edit') && <button className="iconbtn sm" type="button" aria-label={`修改 ${c.plate}`} title="修改" onClick={() => setEdit(c)}><Icon name="edit" size={15} /></button>}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+        <Rows rows={shown} label="验车顾客名单" onOpen={(c) => setSel(c.id)} rowLabel={(c) => `${c.plate} ${c.customer || ''}，查看`}
+          tone={(c) => { const left = daysBetween(t0, c.expiry); return activeOf(c) ? '' : left < 0 ? 'late' : left <= NOTIFY_DAYS ? 'warn' : ''; }}
+          cols={[
+            { h: '车牌', w: '112px', m: 'main', c: (c) => <span className="dplate">{c.plate}</span> },
+            { h: '顾客', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', c: (c) => c.customer || '—' },
+            { h: '车型', w: 'minmax(90px, 0.9fr)', m: 'none', cls: 'k', c: (c) => c.model || '—' },
+            { h: 'WhatsApp', w: 'minmax(110px, 0.9fr)', m: 'none', cls: 'k', c: (c) => c.phone || '—' },
+            { h: '到期日', w: '104px', c: (c) => fmtDate(c.expiry) },
+            { h: '剩余', w: '88px', m: 'side', c: (c) => { const left = daysBetween(t0, c.expiry); return <b className={`num ${left < 0 ? 'red' : left <= NOTIFY_DAYS && !activeOf(c) ? 'amber-t' : ''}`}>{left < 0 ? `过期 ${-left} 天` : left === 0 ? '今天' : `${left} 天`}</b>; } },
+            { h: '状态', w: 'minmax(140px, 1.2fr)', cls: 'k', c: (c) => statusText(c) },
+          ]} />
       )}
       {canMore && <button className="btn ghost" type="button" style={{ alignSelf: 'center', marginTop: 16, color: '#F1F4F9', borderColor: 'rgba(255,255,255,0.25)' }} onClick={() => setMore(more + 1)}>显示更多</button>}
       </DarkZone>
+      {selCar && (() => {
+        const c = selCar;
+        const left = daysBetween(t0, c.expiry);
+        const act = activeOf(c);
+        const open = left <= NOTIFY_DAYS;
+        return (
+          <Sheet label={`验车名单 ${c.plate}`} badge={c.plate} title={c.customer || '—'} sub={[c.model, c.phone].filter(Boolean).join(' · ') || undefined} onClose={() => setSel(null)}
+            chips={<>
+              <span className={`dchip ${left < 0 ? 'red' : open && !act ? 'hold' : ''}`}>{left < 0 ? `已过期 ${-left} 天` : left === 0 ? '今天到期' : `还有 ${left} 天到期`}</span>
+              <span className="dchip">{statusText(c)}</span>
+            </>}
+            foot={<>
+              {act ? <Link className="btn" to={`/inspections/${act.id}`}>查看验车流程</Link>
+                : open && isAdmin ? <button className="btn" type="button" onClick={() => { setSel(null); setWa(c); }}><Icon name="bell" size={16} />WhatsApp 通知顾客</button>
+                  : open ? <span className="qnote">到期前 {NOTIFY_DAYS} 天内由管理员 WhatsApp 通知</span> : <span className="qnote">{fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可以通知顾客</span>}
+              {can('inspection.edit') && <button className="btn ghost" type="button" onClick={() => { setSel(null); setEdit(c); }}><Icon name="edit" size={16} />修改资料</button>}
+            </>}>
+            <div>
+              <SheetRow k="验车到期">{fmtDate(c.expiry)}</SheetRow>
+              <SheetRow k="WhatsApp">{c.phone || '—'}</SheetRow>
+              <SheetRow k="车型">{c.model || '—'}</SheetRow>
+              <SheetRow k="通知记录">{c.notified?.length ? c.notified.map((n) => `${fmtMD(n.at)} ${n.by || ''}`).join('、') : '还没通知过'}</SheetRow>
+              {act && <SheetRow k="验车流程">{stageLabel(act)}</SheetRow>}
+            </div>
+          </Sheet>
+        );
+      })()}
       {upload && <UploadDialog onClose={() => setUpload(false)} onTemplate={template} />}
       {edit && <EditCar car={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
       {wa && <WhatsAppDialog i={{ id: '', plate: wa.plate, customer: wa.customer, model: wa.model, phone: wa.phone, expiry: wa.expiry, result: 'unbooked', stage: 'notify', attempt: 1, createdAt: '' }} kind="expiry" onSent={sent(wa)} onClose={() => setWa(null)} />}

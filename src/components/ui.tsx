@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
+import { Sheet } from './Sheet';
 import type { StatusDef, Tone } from '../lib/types';
 import { TONES } from '../lib/utils';
 
@@ -53,26 +54,28 @@ export function Fold({ id }: { id?: string }) {
 }
 
 /* ---------- expandable one-line list ---------- */
-export function ExpandList<T extends { id: string }>({ rows, cols, head, summary, detail, empty, initialOpen }: {
+/** Rows that open the slide-out sheet with more detail (formerly expanded in place). */
+export function ExpandList<T extends { id: string }>({ rows, cols, head, summary, detail, empty, initialOpen, sheet, foot }: {
   rows: T[]; cols: string; head: ReactNode[]; summary: (r: T) => ReactNode; detail: (r: T) => ReactNode; empty?: ReactNode; initialOpen?: string;
+  /** Title of the sheet for a row. */
+  sheet: (r: T) => { title: ReactNode; sub?: ReactNode; badge?: ReactNode; chips?: ReactNode; label: string };
+  foot?: (r: T) => ReactNode;
 }) {
   const [open, setOpen] = useState<string | undefined>(initialOpen);
+  const cur = rows.find((r) => r.id === open);
   if (!rows.length) return <>{empty ?? <Empty title="没有资料" />}</>;
   return (
     <div role="list">
       <div className="lhead" aria-hidden="true" style={{ gridTemplateColumns: `${cols} 24px` }}>{head.map((h, i) => <span key={i}>{h}</span>)}<span /></div>
-      {rows.map((r) => {
-        const on = open === r.id;
-        return (
-          <div key={r.id} className={`lrow ${on ? 'open' : ''}`} role="listitem">
-            <button className="lsum" type="button" aria-expanded={on} onClick={() => setOpen(on ? undefined : r.id)} style={{ gridTemplateColumns: `${cols} 24px` }}>
-              {summary(r)}
-              <span className="chev"><Icon name="chev" /></span>
-            </button>
-            {on && <div className="ldet">{detail(r)}</div>}
-          </div>
-        );
-      })}
+      {rows.map((r) => (
+        <div key={r.id} className={`lrow ${open === r.id ? 'open' : ''}`} role="listitem">
+          <button className="lsum" type="button" aria-haspopup="dialog" onClick={() => setOpen(r.id)} style={{ gridTemplateColumns: `${cols} 24px` }}>
+            {summary(r)}
+            <span className="chev"><Icon name="right" size={16} /></span>
+          </button>
+        </div>
+      ))}
+      {cur && (() => { const h = sheet(cur); return <Sheet {...h} onClose={() => setOpen(undefined)} foot={foot?.(cur)}>{detail(cur)}</Sheet>; })()}
     </div>
   );
 }
@@ -148,8 +151,21 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
 export function Modal({ title, sub, onClose, children, wide }: { title: string; sub?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   // rendered on <body> so a dialog opened from inside a glass card is not trapped by the card's blur layer
+  const ov = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    // Esc closes the top-most dialog only
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const all = document.querySelectorAll('.overlay');
+      if (all[all.length - 1] === ov.current) { e.stopImmediatePropagation(); closeRef.current(); }
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, []);
   return createPortal(
-    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div ref={ov} className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`dialog ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
           <div className="col" style={{ gap: 4 }}><h2>{title}</h2>{sub && <span className="k">{sub}</span>}</div>

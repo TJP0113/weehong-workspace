@@ -47,6 +47,7 @@ export default function Users() {
             <div className="seg" role="tablist">{([['all', '全部'], ...ROLES.map((r) => [r.key, r.label])] as [string, string][]).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={roleTab === k} className={roleTab === k ? 'on' : ''} onClick={() => setRoleTab(k as any)}>{l}</button>)}</div>
           </div>
           <ExpandList rows={list} cols="minmax(0,1.6fr) minmax(0,1fr) minmax(0,0.7fr)" head={['姓名', '角色', '状态']}
+            sheet={(u) => ({ label: `员工 ${u.name}`, title: u.name, sub: `${roleLabel(u.role)}${u.email ? ` · ${u.email}` : ''}`, chips: <span className={`dchip ${u.active ? '' : 'red'}`}>{u.active ? '启用中' : '已停用'}</span> })}
             summary={(u) => <>
               <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, opacity: u.active ? 1 : 0.55 }}><span className="avatar notranslate sm">{initial(u.name)}</span><b className="ell">{u.name}</b></span>
               <span><span className="tag">{roleLabel(u.role)}</span></span>

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { GlassStat, PageHero } from '../components/glass';
-import { Empty, Loading, Modal, Pill, useUi } from '../components/ui';
+import { DarkZone, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glass';
+import { Dot, Rows } from '../components/Rows';
+import { Sheet } from '../components/Sheet';
+import { Loading, Modal, useUi } from '../components/ui';
 import { nextNo } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { notify } from '../lib/notify';
@@ -33,7 +35,7 @@ export default function Transport() {
   }, []);
 
   const list = (trips || []).filter((x) => tab === 'done' || x.status !== 'done').sort((a, b) => (a.date + (a.time || '') > b.date + (b.time || '') ? 1 : -1));
-  const cur = list.find((x) => x.id === sel) || list[0];
+  const cur = list.find((x) => x.id === sel);
   const edit = can('transport.edit');
   const save = (stops: TripStop[]) => store.update(`trips/${cur!.id}`, { stops });
   const move = (i: number, d: number) => {
@@ -59,70 +61,60 @@ export default function Transport() {
           { n: list.reduce((a, x) => a + x.stops.length, 0), unit: '个', label: '地点' },
         ]} />}
       />
-      <div className="row">
-        <section className="card aside" style={{ padding: 14, flexBasis: 300 }}>
-          <div className="seg" role="tablist">{(['week', 'today', 'done'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} style={{ flex: 1 }} onClick={() => { setTab(k); setSel(null); }}>{{ week: '本周', today: '今天', done: '已完成' }[k]}</button>)}</div>
-          {!trips ? <Loading /> : list.length === 0 ? <p className="muted">没有行程</p> : list.map((x) => {
-            const on = x.id === cur?.id;
-            return (
-              <button key={x.id} type="button" aria-pressed={on} onClick={() => setSel(x.id)} className="col" style={{ gap: 8, padding: 14, borderRadius: 16, border: `1.5px solid ${on ? 'var(--accent)' : 'var(--line2)'}`, background: on ? 'var(--accent-soft)' : 'var(--card)', textAlign: 'left', cursor: 'pointer' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="small muted num">{x.no} · {fmtMD(x.date)} {x.date === t0 ? '今天' : fmtWeekday(x.date)}</span><Pill tone={ST[x.status][1]}>{ST[x.status][0]}</Pill></div>
-                <b>{x.title}</b>
-                <span className="small muted">{x.driverName || '未指派'} · {x.vehicle || '—'} · {x.stops.length} 个地点</span>
-              </button>
-            );
-          })}
-        </section>
+      <DarkZone label="行程" bar={<>
+        <DSeg value={tab} onChange={(k) => { setTab(k); setSel(null); }} tabs={[{ k: 'week', l: '本周' }, { k: 'today', l: '今天' }, { k: 'done', l: '已完成' }]} />
+        {edit && <LimeAdd onClick={() => setNewTrip(null)} label="新增行程" />}
+      </>}>
+        {!trips ? <Loading /> : list.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有行程。按“新增行程”安排员工去取货或送货。</p> : (
+          <Rows rows={list} label="行程" onOpen={(x) => setSel(x.id)} tone={(x) => (x.status === 'done' ? 'dim' : '')} rowLabel={(x) => `${x.no} ${x.title}，查看路线`}
+            cols={[
+              { h: '日期', w: '112px', m: 'side', cls: 'k', c: (x) => `${fmtMD(x.date)} ${x.date === t0 ? '今天' : fmtWeekday(x.date)}${x.time ? ` ${x.time}` : ''}` },
+              { h: '行程', w: 'minmax(180px, 1.8fr)', m: 'main', cls: 'b', c: (x) => x.title },
+              { h: '状态', w: 'minmax(90px, 0.7fr)', c: (x) => <Dot tone={ST[x.status][1]}>{ST[x.status][0]}</Dot> },
+              { h: '负责员工', w: 'minmax(90px, 0.8fr)', cls: 'k', c: (x) => x.driverName || '未指派' },
+              { h: '车辆', w: 'minmax(90px, 0.8fr)', m: 'none', cls: 'k', c: (x) => x.vehicle || '—' },
+              { h: '地点', w: 'minmax(80px, 0.6fr)', cls: 'k', c: (x) => `${x.stops.filter((st) => st.done).length}/${x.stops.length} 个地点` },
+            ]} />
+        )}
+      </DarkZone>
 
-        {cur ? (
-          <section className="card grow">
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
-              <div className="col" style={{ gap: 4 }}><span className="small muted num">{cur.no} · {fmtMD(cur.date)} {fmtWeekday(cur.date)}{cur.time ? ` · ${cur.time} 出发` : ''}</span><h2 style={{ fontSize: '1.4rem' }}>{cur.title}</h2></div>
-              <Pill tone={ST[cur.status][1]}>{ST[cur.status][0]}</Pill>
-            </div>
-            <div className="stats">
-              <div className="sub col" style={{ flex: '1 1 160px', gap: 4 }}><span className="k">负责员工</span><b>{cur.driverName || '未指派'}</b></div>
-              <div className="sub col" style={{ flex: '1 1 160px', gap: 4 }}><span className="k">车辆</span><b>{cur.vehicle || '—'}</b></div>
-              <div className="sub col" style={{ flex: '1 1 160px', gap: 4 }}><span className="k">起点 / 终点</span><b className="ell">{general.depotAddress}</b></div>
-            </div>
-            <div className="row">
-              <div className="col" style={{ flex: '1 1 360px', gap: 10 }}>
-                <h3>路线 · {cur.stops.length} 个地点</h3>
-                <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {cur.stops.map((s, i) => (
-                    <li key={i} className="sub" style={{ display: 'flex', gap: 12, opacity: s.done ? 0.6 : 1 }}>
-                      <span style={{ width: 28, height: 28, borderRadius: '50%', background: s.done ? 'var(--green)' : 'var(--accent)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: '0.87rem', fontWeight: 700, flex: 'none' }}>{s.done ? <Icon name="check" size={14} stroke={3} /> : i + 1}</span>
-                      <div className="col" style={{ flex: 1, gap: 4 }}>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><span className="tag">{s.kind}</span><b>{s.place}</b></div>
-                        {s.task && <span className="small" style={{ color: 'var(--ink3)' }}>{s.task}</span>}
-                        <span className="small muted">{s.address}{s.contact ? ` · ${s.contact}` : ''}</span>
-                        {(isDriver || edit) && cur.status !== 'done' && <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} type="button" onClick={() => save(cur.stops.map((x, j) => (j === i ? { ...x, done: !x.done } : x)))}>{s.done ? '改回未完成' : '这一站完成'}</button>}
-                      </div>
-                      {edit && cur.status !== 'done' && (
-                        <div className="col" style={{ gap: 4 }}>
-                          <button className="iconbtn" style={{ width: 36, height: 36, borderRadius: 8 }} type="button" aria-label={`上移 ${s.place}`} onClick={() => move(i, -1)}><Icon name="up" /></button>
-                          <button className="iconbtn" style={{ width: 36, height: 36, borderRadius: 8 }} type="button" aria-label={`下移 ${s.place}`} onClick={() => move(i, 1)}><Icon name="down" /></button>
-                          <button className="iconbtn" style={{ width: 36, height: 36, borderRadius: 8 }} type="button" aria-label={`移除 ${s.place}`} onClick={() => { const prev = cur.stops; save(cur.stops.filter((_, j) => j !== i)); toast(`已移除 ${s.place}`, () => save(prev)); }}><Icon name="trash" /></button>
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-                {edit && cur.status !== 'done' && <button className="btn ghost" style={{ borderStyle: 'dashed', minHeight: 48 }} type="button" onClick={() => setAddStop(true)}><Icon name="plus" />新增地点</button>}
-                {cur.stops.length > 9 && <span className="small" style={{ color: 'var(--amber-ink)' }}>Google Maps 一次最多导航 9 个中途地点，超过的请分成两趟。</span>}
-              </div>
-              <div className="col" style={{ flex: '1 1 280px', gap: 10 }}>
-                <div className="sub col" style={{ gap: 6, padding: 16 }}><b>路线按左边的顺序走</b><span className="small muted" style={{ lineHeight: 1.6 }}>用箭头调整地点顺序。打开 Google Maps 后会按这个顺序导航，距离、车程和路况都在 Google Maps 里看。</span></div>
-                <a className="btn big" href={mapsDirUrl(general.depotAddress, cur.stops.filter((s) => !s.done).map((s) => s.address))} target="_blank" rel="noreferrer"><Icon name="ext" />在 Google Maps 打开路线</a>
-                {edit && cur.driver && <button className="btn ghost" type="button" onClick={async () => { await notify(cur.driver!, `行程 ${cur.no}：${cur.title}`, `${fmtMD(cur.date)} ${cur.time || ''} · ${cur.stops.length} 个地点 · 点开看路线`, '/transport', 'blue', 'trip'); toast(`已发送给 ${cur.driverName}`); }}>发送给 {cur.driverName}</button>}
-                {(isDriver || edit) && cur.status === 'planned' && <button className="btn ghost" type="button" onClick={() => store.update(`trips/${cur.id}`, { status: 'active' })}>出发</button>}
-                {(isDriver || edit) && cur.status === 'active' && <button className="btn ghost" type="button" onClick={async () => { await store.update(`trips/${cur.id}`, { status: 'done' }); toast('行程已完成', () => store.update(`trips/${cur.id}`, { status: 'active' })); }}>整趟完成</button>}
-                <span className="small muted">行程会自动加入 Google 日历</span>
-              </div>
-            </div>
-          </section>
-        ) : trips && <div className="grow"><Empty title="没有行程" sub="按“新增行程”安排员工去取货或送货" /></div>}
-      </div>
+      {cur && (
+        <Sheet label={`行程 ${cur.no}`} badge={cur.no} title={cur.title} sub={`${fmtMD(cur.date)} ${fmtWeekday(cur.date)}${cur.time ? ` · ${cur.time} 出发` : ''}`} onClose={() => setSel(null)}
+          chips={<><span className="dchip">{ST[cur.status][0]}</span><span className="dchip">{cur.driverName || '未指派'}</span>{cur.vehicle && <span className="dchip">{cur.vehicle}</span>}</>}
+          foot={<>
+            <a className="btn" href={mapsDirUrl(general.depotAddress, cur.stops.filter((st) => !st.done).map((st) => st.address))} target="_blank" rel="noreferrer"><Icon name="ext" />Google Maps 路线</a>
+            {(isDriver || edit) && cur.status === 'planned' && <button className="btn ghost" type="button" onClick={() => store.update(`trips/${cur.id}`, { status: 'active' })}>出发</button>}
+            {(isDriver || edit) && cur.status === 'active' && <button className="btn ghost" type="button" onClick={async () => { await store.update(`trips/${cur.id}`, { status: 'done' }); toast('行程已完成', () => store.update(`trips/${cur.id}`, { status: 'active' })); }}>整趟完成</button>}
+            {edit && cur.driver && <button className="btn ghost" type="button" onClick={async () => { await notify(cur.driver!, `行程 ${cur.no}：${cur.title}`, `${fmtMD(cur.date)} ${cur.time || ''} · ${cur.stops.length} 个地点 · 点开看路线`, '/transport', 'blue', 'trip'); toast(`已发送给 ${cur.driverName}`); }}>发送给 {cur.driverName}</button>}
+          </>}>
+          <div className="qsec">
+            <h3>路线 · {cur.stops.length} 个地点 · 从 {general.depotAddress} 出发</h3>
+            <ol className="qstops">
+              {cur.stops.map((st, i) => (
+                <li key={i} className={st.done ? 'done' : ''}>
+                  <span className="qn">{st.done ? <Icon name="check" size={14} stroke={3} /> : i + 1}</span>
+                  <div className="col" style={{ flex: 1, gap: 4, minWidth: 0 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><span className="tag">{st.kind}</span><b>{st.place}</b></div>
+                    {st.task && <span className="small">{st.task}</span>}
+                    <span className="small muted">{st.address}{st.contact ? ` · ${st.contact}` : ''}</span>
+                    {(isDriver || edit) && cur.status !== 'done' && <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} type="button" onClick={() => save(cur.stops.map((x, j) => (j === i ? { ...x, done: !x.done } : x)))}>{st.done ? '改回未完成' : '这一站完成'}</button>}
+                  </div>
+                  {edit && cur.status !== 'done' && (
+                    <div className="col" style={{ gap: 4 }}>
+                      <button className="iconbtn sm" type="button" aria-label={`上移 ${st.place}`} onClick={() => move(i, -1)}><Icon name="up" /></button>
+                      <button className="iconbtn sm" type="button" aria-label={`下移 ${st.place}`} onClick={() => move(i, 1)}><Icon name="down" /></button>
+                      <button className="iconbtn sm" type="button" aria-label={`移除 ${st.place}`} onClick={() => { const prev = cur.stops; save(cur.stops.filter((_, j) => j !== i)); toast(`已移除 ${st.place}`, () => save(prev)); }}><Icon name="trash" /></button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {edit && cur.status !== 'done' && <button className="btn ghost" style={{ borderStyle: 'dashed' }} type="button" onClick={() => setAddStop(true)}><Icon name="plus" />新增地点</button>}
+            {cur.stops.length > 9 && <span className="small" style={{ color: '#FFD27A' }}>Google Maps 一次最多导航 9 个中途地点，超过的请分成两趟。</span>}
+            <span className="qnote">用箭头调整顺序，Google Maps 会按这个顺序导航。行程会自动加入 Google 日历。</span>
+          </div>
+        </Sheet>
+      )}
       {newTrip !== false && <TripDialog first={newTrip} onClose={() => setNewTrip(false)} onCreated={(id) => { setTab('week'); setSel(id); }} />}
       {addStop && cur && <StopDialog onClose={() => setAddStop(false)} onAdd={(s) => save([...cur.stops, s])} />}
     </>

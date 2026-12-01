@@ -3,7 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useOpenWorksheets } from '../components/Layout';
 import { qFleetDue, qInspActive, qInspDone } from '../lib/queries';
 import { Icon } from '../components/Icon';
-import { DarkCard, DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, Ring, usePaged } from '../components/glass';
+import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
+import { Dot, Rows } from '../components/Rows';
+import { Sheet, SheetRow, Steps } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, type WaKind } from '../lib/inspection';
@@ -209,33 +211,7 @@ export default function Inspections() {
         {pager}
       </>}>
         {!rows || !wss ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的车辆</p> : (
-          <div className="wgrid">
-            {shown.map((i) => {
-              const w = wsOf(i);
-              const s = stageOf(i);
-              const idx = stageIdx(s);
-              const pct = Math.round((idx / (STAGES.length - 1)) * 100);
-              const left = expiryLeft(i);
-              const dateLeft = i.date ? daysBetween(t0, i.date) : null;
-              const red = needsRetest(i);
-              const when = ['notify', 'book'].includes(s)
-                ? (i.expiry ? `到期 ${fmtMD(i.expiry)}${left !== null ? (left < 0 ? ` · 已过期 ${-left} 天` : ` · 还有 ${left} 天`) : ''}` : '没有到期日')
-                : i.date && s !== 'done' && !['renew', 'handover', 'invoice'].includes(s) ? `${fmtMD(i.date)} 验车${dateLeft === 0 ? ' · 今天' : dateLeft !== null && dateLeft > 0 ? ` · 还有 ${dateLeft} 天` : ''}` : '';
-              return (
-                <DarkCard key={i.id} plate={i.plate} title={i.customer} sub={[i.model, i.phone].filter(Boolean).join(' · ')}
-                  chips={[stageLabel(i), when, (i.attempt || 1) > 1 ? `第 ${i.attempt} 次` : '', s === 'done' && i.invoiceNo ? `开单 ${i.invoiceNo}` : '']}
-                  dot={red ? 'var(--red)' : s === 'done' ? 'var(--green)' : (left !== null && left <= 7 && idx < 2) ? 'var(--amber)' : 'var(--blue)'}
-                  meta={s === 'done' ? `${fmtMD(i.invoicedAt || i.handedAt)} 完成` : w && ['service', 'inspect'].includes(s) ? `${w.no} · ${statusOf(statuses, w.status).label}` : (i.notified?.length ? `已 WhatsApp 通知 ${i.notified.length} 次 · ${fmtMD(i.notified[i.notified.length - 1].at)}` : '还没通知顾客')}
-                  ring={<Ring pct={pct} big={s === 'done' ? '完成' : `${idx + 1}/${STAGES.length - 1}`} small="流程" color={red ? '#FF8A8F' : undefined} />}
-                  alert={red}>
-                  <div className="chips">
-                    <InspActions i={i} ws={w} />
-                    <Link className="btn ghost" to={`/inspections/${i.id}`}>流程详情</Link>
-                  </div>
-                </DarkCard>
-              );
-            })}
-          </div>
+          <InspRows rows={shown} wsOf={wsOf} />
         )}
       </DarkZone>}
       {add && <AddInspection onClose={() => setAdd(false)} />}
@@ -410,5 +386,66 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
       <div className="field"><label htmlFor="iv-no">开单号码</label><input id="iv-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：INV-2026-0123" onKeyDown={async (e) => { if (e.key === 'Enter' && no.trim()) { await invoice(i, no.trim()); onClose(); } }} /></div>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!no.trim()} onClick={async () => { await invoice(i, no.trim()); onClose(); }}>完成开单</button></div>
     </Modal>
+  );
+}
+
+/* Inspections as one row each; a row opens the sheet with the flow, the details and the current step's button. */
+function inspInfo(i: Inspection, w: Worksheet | undefined, statuses: ReturnType<typeof useApp>['statuses']) {
+  const t0 = today();
+  const s = stageOf(i);
+  const idx = stageIdx(s);
+  const left = expiryLeft(i);
+  const dateLeft = i.date ? daysBetween(t0, i.date) : null;
+  const red = needsRetest(i);
+  const when = ['notify', 'book'].includes(s)
+    ? (i.expiry ? `到期 ${fmtMD(i.expiry)}${left !== null ? (left < 0 ? ` · 已过期 ${-left} 天` : ` · 还有 ${left} 天`) : ''}` : '没有到期日')
+    : i.date && s !== 'done' && !['renew', 'handover', 'invoice'].includes(s) ? `${fmtMD(i.date)} 验车${dateLeft === 0 ? ' · 今天' : dateLeft !== null && dateLeft > 0 ? ` · 还有 ${dateLeft} 天` : ''}` : '';
+  const meta = s === 'done' ? `${fmtMD(i.invoicedAt || i.handedAt)} 完成` : w && ['service', 'inspect'].includes(s) ? `${w.no} · ${statusOf(statuses, w.status).label}` : (i.notified?.length ? `已 WhatsApp 通知 ${i.notified.length} 次 · ${fmtMD(i.notified[i.notified.length - 1].at)}` : '还没通知顾客');
+  const tone = red ? 'red' : s === 'done' ? 'green' : (left !== null && left <= 7 && idx < 2) ? 'amber' : 'blue';
+  return { s, idx, left, red, when, meta, tone };
+}
+
+function InspRows({ rows, wsOf }: { rows: Inspection[]; wsOf: (i: Inspection) => Worksheet | undefined }) {
+  const { statuses } = useApp();
+  const [sel, setSel] = useState<string | null>(null);
+  const cur = rows.find((i) => i.id === sel);
+  const steps = STAGES.filter((x) => x.k !== 'done');
+  return (
+    <>
+      <Rows rows={rows} label="验车车辆" onOpen={(i) => setSel(i.id)}
+        tone={(i) => (needsRetest(i) ? 'late' : '')}
+        rowLabel={(i) => `${i.plate} ${i.customer}，查看验车流程`}
+        cols={[
+          { h: '车牌', w: '112px', m: 'main', c: (i) => <span className="dplate">{i.plate}</span> },
+          { h: '顾客', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', c: (i) => i.customer || '—' },
+          { h: '阶段', w: 'minmax(130px, 1.1fr)', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <Dot tone={f.tone}>{stageLabel(i)}{(i.attempt || 1) > 1 ? ` · 第 ${i.attempt} 次` : ''}</Dot>; } },
+          { h: '日期', w: 'minmax(150px, 1.3fr)', cls: 'k', c: (i) => inspInfo(i, wsOf(i), statuses).when || '—' },
+          { h: '进度', w: 'minmax(170px, 1.5fr)', m: 'none', cls: 'k', c: (i) => inspInfo(i, wsOf(i), statuses).meta },
+          { h: '流程', w: '56px', m: 'side', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <b className={`num ${f.red ? 'red' : ''}`}>{f.s === 'done' ? '完成' : `${f.idx + 1}/${steps.length}`}</b>; } },
+        ]} />
+      {cur && (() => {
+        const w = wsOf(cur);
+        const f = inspInfo(cur, w, statuses);
+        return (
+          <Sheet label={`验车 ${cur.plate}`} badge={cur.plate} title={cur.customer || '—'} sub={[cur.model, cur.phone].filter(Boolean).join(' · ') || undefined} onClose={() => setSel(null)}
+            chips={<>
+              <span className={`dchip ${f.red ? 'red' : ''}`}>{stageLabel(cur)}</span>
+              {f.when && <span className="dchip">{f.when}</span>}
+              {(cur.attempt || 1) > 1 && <span className="dchip">第 {cur.attempt} 次</span>}
+              {f.s === 'done' && cur.invoiceNo && <span className="dchip">开单 {cur.invoiceNo}</span>}
+            </>}
+            foot={<><InspActions i={cur} ws={w} /><Link className="btn ghost" to={`/inspections/${cur.id}`}>流程详情</Link></>}>
+            <Steps labels={steps.map((x) => x.short)} cur={f.s === 'done' ? steps.length : f.idx} red={f.red} />
+            <div>
+              <SheetRow k="到期日">{cur.expiry ? `${fmtDate(cur.expiry)}${f.left !== null ? (f.left < 0 ? ` · 已过期 ${-f.left} 天` : ` · 还有 ${f.left} 天`) : ''}` : '—'}</SheetRow>
+              <SheetRow k="验车日期">{cur.date ? `${fmtDate(cur.date)}${cur.place ? ` · ${cur.place}` : ''}` : '还没预定'}</SheetRow>
+              <SheetRow k="维修 / 保养">{w ? <Link to={`/worksheets/${w.id}`}>{w.no} · {statusOf(statuses, w.status).label}</Link> : '还没开工作表'}</SheetRow>
+              <SheetRow k="WhatsApp">{cur.notified?.length ? `已通知 ${cur.notified.length} 次 · 最近 ${fmtMD(cur.notified[cur.notified.length - 1].at)}` : '还没通知顾客'}</SheetRow>
+              {cur.note && <SheetRow k="备注">{cur.note}</SheetRow>}
+            </div>
+          </Sheet>
+        );
+      })()}
+    </>
   );
 }
