@@ -4,7 +4,7 @@ import { nextNo } from './actions';
 import { notify } from './notify';
 import { store } from './store';
 import { assigneesOf, type POItem, type POStatus, type PurchaseOrder, type Role, type Staff, type Tone, type Worksheet, type WsPart } from './types';
-import { fmtDate, now, today } from './utils';
+import { now, today } from './utils';
 
 export const PO_STATUS: Record<POStatus, { label: string; tone: Tone }> = {
   draft: { label: '待下单', tone: 'amber' },
@@ -43,15 +43,17 @@ export function unordered(lines: WaitingLine[], orders: PurchaseOrder[]) {
 /** The order a waiting line is on, if any. */
 export const orderFor = (l: WaitingLine, orders: PurchaseOrder[]) => orders.find((o) => o.status !== 'cancelled' && o.items.some((i) => i.wsId === l.ws.id && i.partId === l.part.id));
 
-export async function createOrder(staff: Staff, o: { supplier: string; phone: string; items: POItem[]; eta: string; note: string; send: boolean }) {
+export async function createOrder(staff: Staff, o: { supplier: string; phone: string; items: POItem[]; note: string; send: boolean }) {
   const no = await nextNo('PO');
   const t = now();
-  const id = await store.add('purchaseOrders', { no, supplier: o.supplier.trim(), phone: o.phone.trim(), items: o.items, eta: o.eta, note: o.note, status: o.send ? 'ordered' : 'draft', createdAt: t, createdBy: staff.name, ...(o.send ? { orderedAt: t } : {}) });
+  const id = await store.add('purchaseOrders', { no, supplier: o.supplier.trim(), phone: o.phone.trim(), items: o.items, eta: '', note: o.note, status: o.send ? 'ordered' : 'draft', createdAt: t, createdBy: staff.name, ...(o.send ? { orderedAt: t } : {}) });
   if (o.supplier.trim()) await store.set(`suppliers/${supplierKey(o.supplier)}`, { name: o.supplier.trim(), ...(o.phone.trim() ? { phone: o.phone.trim() } : {}) }, true);
   return { id, no };
 }
 
-export const markOrdered = (o: PurchaseOrder, eta: string) => store.update(`purchaseOrders/${o.id}`, { status: 'ordered', orderedAt: now(), eta });
+export const markOrdered = (o: PurchaseOrder) => store.update(`purchaseOrders/${o.id}`, { status: 'ordered', orderedAt: now() });
+/** 预计到货日期, filled in after the supplier replies. */
+export const setEta = (o: PurchaseOrder, eta: string) => store.update(`purchaseOrders/${o.id}`, { eta });
 export const cancelOrder = (o: PurchaseOrder) => store.update(`purchaseOrders/${o.id}`, { status: 'cancelled' });
 
 /** Records arrivals. Fully arrived lines that belong to a worksheet become 已领料 there, and its mechanics are told. */
@@ -76,7 +78,7 @@ export async function receive(o: PurchaseOrder, got: number[], staff: Staff) {
   return { done, arrived: arrived.length, by: staff.name };
 }
 
-export function supplierText(o: { no?: string; supplier: string; items: POItem[]; eta?: string; note?: string }) {
-  const lines = o.items.map((it, n) => `${n + 1}. ${it.name}${it.code ? ` (${it.code})` : ''}${it.position ? ` ${it.position}` : ''} × ${it.qty}${it.unit ? ` ${it.unit}` : ''}`);
-  return `您好 ${o.supplier}，这里是 WEE HONG。${o.no ? `订单 ${o.no}：` : '想订以下零件：'}\n${lines.join('\n')}${o.note ? `\n备注：${o.note}` : ''}\n${o.eta ? `希望 ${fmtDate(o.eta)} 前送到，` : ''}请确认价钱和交货日期，谢谢！`;
+export function supplierText(o: { no?: string; supplier: string; items: POItem[]; note?: string }) {
+  const lines = o.items.map((it, n) => `${n + 1}. ${it.name}${it.position ? ` ${it.position}` : ''} × ${it.qty}${it.unit ? ` ${it.unit}` : ''}`);
+  return `您好 ${o.supplier}，这里是 WEE HONG。${o.no ? `订单 ${o.no}：` : '想订以下零件：'}\n${lines.join('\n')}${o.note ? `\n备注：${o.note}` : ''}\n请确认价钱和交货日期，谢谢！`;
 }

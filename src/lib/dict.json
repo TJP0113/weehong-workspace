@@ -361,5 +361,21 @@
   "预计 {0} 到货，还没到": ["Expected {0}, not arrived", "Dijangka {0}, belum sampai"],
   "{0} 零件到了": ["{0} parts arrived", "Alat ganti {0} sampai"],
   "零件都齐了，可以继续维修": ["All parts here, repair can continue", "Semua alat ganti ada, pembaikan boleh diteruskan"],
-  "向供应商订零件、记录到货": ["Order parts from suppliers, record deliveries", "Pesan alat ganti, rekod penerimaan"]
+  "向供应商订零件、记录到货": ["Order parts from suppliers, record deliveries", "Pesan alat ganti, rekod penerimaan"],
+  "WhatsApp 讯息": ["WhatsApp message", "Mesej WhatsApp"],
+  "按下后会打开 WhatsApp，讯息已经填好，你再按发送。订单同时记为「已下单」。": ["This opens WhatsApp with the message filled in; press send there. The order is marked as ordered.", "Ini membuka WhatsApp dengan mesej sedia diisi; tekan hantar. Pesanan ditanda sebagai dipesan."],
+  "上一步": ["Back", "Kembali"],
+  "打开 WhatsApp 发送": ["Open WhatsApp to send", "Buka WhatsApp untuk hantar"],
+  "预计到货日期等供应商回复后，再在订单上填。": ["Fill in the expected arrival date on the order after the supplier replies.", "Isi tarikh jangkaan sampai selepas pembekal membalas."],
+  "已下单 {0}，供应商回复后再填预计到货日期": ["Ordered {0}; add the expected date when the supplier replies", "Dipesan {0}; isi tarikh jangkaan bila pembekal membalas"],
+  "{0} 已下单，供应商回复后再填预计到货日期": ["{0} ordered; add the expected date when the supplier replies", "{0} dipesan; isi tarikh jangkaan bila pembekal membalas"],
+  "这个供应商没有 WhatsApp 电话。用电话下单后按确认。": ["This supplier has no WhatsApp number. Order by phone, then confirm.", "Pembekal ini tiada WhatsApp. Pesan melalui telefon, kemudian sahkan."],
+  "预计到货日期 · {0}": ["Expected arrival · {0}", "Jangkaan sampai · {0}"],
+  "供应商说什么时候到": ["When the supplier says it will arrive", "Bila pembekal kata akan sampai"],
+  "过了这个日期还没到货，订单会标为「逾期未到」。": ["If nothing arrives by this date, the order is marked overdue.", "Jika tidak sampai pada tarikh ini, pesanan ditanda lewat."],
+  "{0} 预计 {1} 到货": ["{0} expected {1}", "{0} dijangka {1}"],
+  "等供应商回复": ["Waiting for supplier", "Menunggu pembekal"],
+  "填预计到货": ["Add expected date", "Isi tarikh jangkaan"],
+  "修改预计到货": ["Change expected date", "Ubah tarikh jangkaan"],
+  "等供应商回复到货日期": ["Waiting for supplier's date", "Menunggu tarikh pembekal"]
 }

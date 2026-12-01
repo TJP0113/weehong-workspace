@@ -7,7 +7,7 @@ import { useOpenWorksheets } from '../components/Layout';
 import { Loading, Modal, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { waLink } from '../lib/inspection';
-import { cancelOrder, createOrder, isLate, isOpen, markOrdered, PO_STATUS, receive, supplierKey, supplierText, unordered, useWaitingParts, type WaitingLine } from '../lib/purchasing';
+import { cancelOrder, createOrder, isLate, isOpen, markOrdered, PO_STATUS, setEta, receive, supplierKey, supplierText, unordered, useWaitingParts, type WaitingLine } from '../lib/purchasing';
 import { useCollection } from '../lib/store';
 import type { Part, POItem, PurchaseOrder, Supplier } from '../lib/types';
 import { addDays, daysBetween, daysSince, fmtDate, fmtMD, includesAny, today } from '../lib/utils';
@@ -33,6 +33,7 @@ export function OrdersView({ data }: { data: ReturnType<typeof useWarehouse> }) 
   const [detail, setDetail] = useState<PurchaseOrder | null>(null);
   const [recv, setRecv] = useState<PurchaseOrder | null>(null);
   const [send, setSend] = useState<PurchaseOrder | null>(null);
+  const [etaFor, setEtaFor] = useState<PurchaseOrder | null>(null);
   const edit = can('parts.order');
   const all = orders || [];
   const n = { need: need?.length || 0, draft: all.filter((o) => o.status === 'draft').length, open: all.filter(isOpen).length, received: all.filter((o) => o.status === 'received' && daysSince(o.receivedAt) <= 30).length };
@@ -92,11 +93,12 @@ export function OrdersView({ data }: { data: ReturnType<typeof useWarehouse> }) 
                   <span><button type="button" className="olink" onClick={() => setDetail(o)}>{o.no}</button></span>
                   <span className="ell"><b>{o.supplier || '—'}</b></span>
                   <span className="ell kd">{o.items.map((i) => i.name).slice(0, 2).join('、')}{o.items.length > 2 ? ` 等 ${o.items.length} 项` : ''}</span>
-                  <span className={`num ${isLate(o) ? 'ored' : ''}`}>{o.status === 'received' ? `${fmtMD(o.receivedAt)} 到` : o.eta ? `${fmtMD(o.eta)}${isLate(o) ? ` · 逾期 ${daysBetween(o.eta, today())} 天` : ''}` : '—'}</span>
+                  <span className={`num ${isLate(o) ? 'ored' : ''}`}>{o.status === 'received' ? `${fmtMD(o.receivedAt)} 到` : o.eta ? `${fmtMD(o.eta)}${isLate(o) ? ` · 逾期 ${daysBetween(o.eta, today())} 天` : ''}` : isOpen(o) ? <span className="kd">等供应商回复</span> : '—'}</span>
                   <span className="num">{got} / {tot}</span>
                   <span><Pill tone={isLate(o) ? 'red' : st.tone}>{isLate(o) ? '逾期未到' : st.label}</Pill></span>
                   <span className="oact">
                     {edit && o.status === 'draft' && <button className="btn sm" type="button" onClick={() => setSend(o)}>下单</button>}
+                    {edit && isOpen(o) && !o.eta && <button className="btn sm ghost" type="button" onClick={() => setEtaFor(o)}>填预计到货</button>}
                     {edit && isOpen(o) && <button className="btn sm" type="button" onClick={() => setRecv(o)}>到货</button>}
                     <button className="iconbtn sm" type="button" aria-label={`查看 ${o.no}`} title="查看" onClick={() => setDetail(o)}><Icon name="right" size={15} /></button>
                   </span>
@@ -109,7 +111,8 @@ export function OrdersView({ data }: { data: ReturnType<typeof useWarehouse> }) 
       {newFor && <NewOrder items={newFor} onClose={() => setNewFor(null)} onDone={() => { setPick(new Set()); setNewFor(null); }} />}
       {send && <SendDialog o={send} onClose={() => setSend(null)} />}
       {recv && <ReceiveDialog o={recv} onClose={() => setRecv(null)} />}
-      {detail && <OrderDetail o={all.find((x) => x.id === detail.id) || detail} onClose={() => setDetail(null)} onSend={() => { setSend(detail); setDetail(null); }} onReceive={() => { setRecv(detail); setDetail(null); }} />}
+      {etaFor && <EtaDialog o={etaFor} onClose={() => setEtaFor(null)} />}
+      {detail && <OrderDetail o={all.find((x) => x.id === detail.id) || detail} onClose={() => setDetail(null)} onSend={() => { setSend(detail); setDetail(null); }} onReceive={() => { setRecv(detail); setDetail(null); }} onEta={() => { setEtaFor(detail); setDetail(null); }} />}
     </>
   );
 }
@@ -121,24 +124,33 @@ function NewOrder({ items: init, onClose, onDone }: { items: POItem[]; onClose: 
   const suppliers = useCollection<Supplier>('suppliers');
   const [supplier, setSupplier] = useState('');
   const [phone, setPhone] = useState('');
-  const [eta, setEta] = useState(addDays(today(), 3));
   const [note, setNote] = useState('');
   const [items, setItems] = useState<POItem[]>(init.length ? init : [{ name: '', qty: 1, unit: '' }]);
   const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null); // WhatsApp message being edited before sending
   const setItem = (n: number, patch: Partial<POItem>) => setItems(items.map((x, i) => (i === n ? { ...x, ...patch } : x)));
   const pickSupplier = (v: string) => { setSupplier(v); const s = (suppliers || []).find((x) => x.id === supplierKey(v)); if (s?.phone && !phone) setPhone(s.phone); };
   const pickPart = (n: number, v: string) => { const p = (parts || []).find((x) => x.name === v); setItem(n, { name: v, ...(p ? { code: p.code, unit: p.unit || items[n].unit } : {}) }); };
   const clean = items.filter((i) => i.name.trim() && i.qty > 0);
-  const ok = supplier.trim() && clean.length > 0;
+  const ok = !!supplier.trim() && clean.length > 0;
   const save = async (sendNow: boolean) => {
     setBusy(true);
-    const r = await createOrder(staff!, { supplier, phone, items: clean, eta, note, send: sendNow });
-    toast(sendNow ? `已下单 ${r.no}` : `已存为待下单 ${r.no}`);
+    const r = await createOrder(staff!, { supplier, phone, items: clean, note, send: sendNow });
+    toast(sendNow ? `已下单 ${r.no}，供应商回复后再填预计到货日期` : `已存为待下单 ${r.no}`);
     setBusy(false);
     onDone();
   };
-  const text = supplierText({ supplier: supplier || '供应商', items: clean, eta, note });
   const canWa = phone.replace(/\D/g, '').length >= 9;
+  if (msg !== null) return (
+    <Modal title="WhatsApp 讯息" sub={`${supplier} · ${phone}`} onClose={onClose}>
+      <div className="field"><label htmlFor="po-msg">讯息（可以修改）</label><textarea id="po-msg" className="input" rows={9} value={msg} onChange={(e) => setMsg(e.target.value)} autoFocus /></div>
+      <span className="small muted">按下后会打开 WhatsApp，讯息已经填好，你再按发送。订单同时记为「已下单」。</span>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+        <button className="btn ghost" type="button" onClick={() => setMsg(null)}>上一步</button>
+        <a className={`btn ${msg.trim() && !busy ? '' : 'disabled'}`} href={waLink(phone, msg)} target="_blank" rel="noreferrer" onClick={(e) => { if (!msg.trim() || busy) { e.preventDefault(); return; } save(true); }}><Icon name="bell" />打开 WhatsApp 发送</a>
+      </div>
+    </Modal>
+  );
   return (
     <Modal title="向供应商订货" sub={init.length ? `${init.length} 项待料零件` : '新订单'} onClose={onClose} wide>
       <div className="grid2">
@@ -160,37 +172,47 @@ function NewOrder({ items: init, onClose, onDone }: { items: POItem[]; onClose: 
           <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} type="button" onClick={() => setItems([...items, { name: '', qty: 1, unit: '' }])}><Icon name="plus" size={14} />加一项</button>
         </div>
       </div>
-      <div className="grid2">
-        <div className="field"><label htmlFor="po-eta">希望到货日期</label><input id="po-eta" type="date" className="input" value={eta} onChange={(e) => setEta(e.target.value)} /></div>
-        <div className="field"><label htmlFor="po-n">备注（选填）</label><input id="po-n" className="input" value={note} onChange={(e) => setNote(e.target.value)} /></div>
-      </div>
+      <div className="field"><label htmlFor="po-n">备注（选填）</label><input id="po-n" className="input" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+      <span className="small muted">预计到货日期等供应商回复后，再在订单上填。</span>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
         <button className="btn ghost" type="button" disabled={!ok || busy} onClick={() => save(false)}>先存为待下单</button>
         {canWa
-          ? <a className={`btn ${ok && !busy ? '' : 'disabled'}`} href={ok ? waLink(phone, text) : undefined} target="_blank" rel="noreferrer" onClick={(e) => { if (!ok || busy) { e.preventDefault(); return; } save(true); }}><Icon name="bell" />用 WhatsApp 下单</a>
+          ? <button className="btn" type="button" disabled={!ok || busy} onClick={() => setMsg(supplierText({ supplier, items: clean, note }))}><Icon name="bell" />用 WhatsApp 下单</button>
           : <button className="btn" type="button" disabled={!ok || busy} onClick={() => save(true)}>确认已下单</button>}
       </div>
     </Modal>
   );
 }
 
-/** Draft → ordered, optionally sending the order on WhatsApp. */
+/** Draft → ordered, optionally sending the order on WhatsApp (message editable first). */
 function SendDialog({ o, onClose }: { o: PurchaseOrder; onClose: () => void }) {
   const { toast } = useUi();
-  const [eta, setEta] = useState(o.eta || addDays(today(), 3));
-  const [text, setText] = useState(supplierText({ ...o, eta }));
+  const [text, setText] = useState(supplierText(o));
   const canWa = (o.phone || '').replace(/\D/g, '').length >= 9;
-  const go = async () => { await markOrdered(o, eta); toast(`${o.no} 已下单`); onClose(); };
+  const go = async () => { await markOrdered(o); toast(`${o.no} 已下单，供应商回复后再填预计到货日期`); onClose(); };
   return (
     <Modal title={`下单 · ${o.no}`} sub={o.supplier} onClose={onClose}>
-      <div className="field"><label htmlFor="sd-eta">希望到货日期</label><input id="sd-eta" type="date" className="input" value={eta} onChange={(e) => { setEta(e.target.value); setText(supplierText({ ...o, eta: e.target.value })); }} /></div>
-      {canWa && <div className="field"><label htmlFor="sd-t">WhatsApp 讯息（可以修改）</label><textarea id="sd-t" className="input" rows={6} value={text} onChange={(e) => setText(e.target.value)} /></div>}
+      {canWa && <div className="field"><label htmlFor="sd-t">WhatsApp 讯息（可以修改）</label><textarea id="sd-t" className="input" rows={8} value={text} onChange={(e) => setText(e.target.value)} /></div>}
+      {!canWa && <p className="small muted" style={{ margin: 0 }}>这个供应商没有 WhatsApp 电话。用电话下单后按确认。</p>}
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
         {canWa && <button className="btn ghost" type="button" onClick={go}>已用电话下单</button>}
-        {canWa ? <a className="btn" href={waLink(o.phone!, text)} target="_blank" rel="noreferrer" onClick={go}><Icon name="bell" />用 WhatsApp 下单</a> : <button className="btn" type="button" onClick={go}>确认已下单</button>}
+        {canWa ? <a className={`btn ${text.trim() ? '' : 'disabled'}`} href={waLink(o.phone!, text)} target="_blank" rel="noreferrer" onClick={go}><Icon name="bell" />打开 WhatsApp 发送</a> : <button className="btn" type="button" onClick={go}>确认已下单</button>}
       </div>
+    </Modal>
+  );
+}
+
+/** 预计到货日期 from the supplier's reply. */
+function EtaDialog({ o, onClose }: { o: PurchaseOrder; onClose: () => void }) {
+  const { toast } = useUi();
+  const [eta, setV] = useState(o.eta || '');
+  return (
+    <Modal title={`预计到货日期 · ${o.no}`} sub={`${o.supplier} · ${o.items.map((i) => i.name).slice(0, 2).join('、')}${o.items.length > 2 ? ` 等 ${o.items.length} 项` : ''}`} onClose={onClose}>
+      <div className="field"><label htmlFor="eta-d">供应商说什么时候到</label><input id="eta-d" type="date" className="input" value={eta} onChange={(e) => setV(e.target.value)} autoFocus /></div>
+      <span className="small muted">过了这个日期还没到货，订单会标为「逾期未到」。</span>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!eta} onClick={async () => { await setEta(o, eta); toast(`${o.no} 预计 ${eta} 到货`); onClose(); }}>保存</button></div>
     </Modal>
   );
 }
@@ -233,7 +255,7 @@ function ReceiveDialog({ o, onClose }: { o: PurchaseOrder; onClose: () => void }
   );
 }
 
-function OrderDetail({ o, onClose, onSend, onReceive }: { o: PurchaseOrder; onClose: () => void; onSend: () => void; onReceive: () => void }) {
+function OrderDetail({ o, onClose, onSend, onReceive, onEta }: { o: PurchaseOrder; onClose: () => void; onSend: () => void; onReceive: () => void; onEta: () => void }) {
   const { can } = useApp();
   const { toast, confirm } = useUi();
   const edit = can('parts.order');
@@ -242,7 +264,7 @@ function OrderDetail({ o, onClose, onSend, onReceive }: { o: PurchaseOrder; onCl
     <Modal title={`${o.no} · ${o.supplier}`} sub={`${o.createdBy} 建立 · ${fmtDate(o.createdAt)}`} onClose={onClose} wide>
       <div className="chips">
         <Pill tone={isLate(o) ? 'red' : st.tone}>{isLate(o) ? '逾期未到' : st.label}</Pill>
-        {o.eta && <span className="tag">预计 {fmtDate(o.eta)}</span>}
+        {o.eta ? <span className="tag">预计 {fmtDate(o.eta)}</span> : isOpen(o) && <span className="tag amber">等供应商回复到货日期</span>}
         {o.orderedAt && <span className="tag">下单 {fmtDate(o.orderedAt)}</span>}
         {o.receivedAt && <span className="tag green">到货 {fmtDate(o.receivedAt)}</span>}
         {o.phone && <span className="tag">WhatsApp {o.phone}</span>}
@@ -257,6 +279,7 @@ function OrderDetail({ o, onClose, onSend, onReceive }: { o: PurchaseOrder; onCl
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {o.phone && <a className="btn ghost" href={waLink(o.phone, supplierText(o))} target="_blank" rel="noreferrer"><Icon name="bell" />WhatsApp 供应商</a>}
           {edit && o.status === 'draft' && <button className="btn" type="button" onClick={onSend}>下单</button>}
+          {edit && isOpen(o) && <button className="btn ghost" type="button" onClick={onEta}>{o.eta ? '修改预计到货' : '填预计到货'}</button>}
           {edit && isOpen(o) && <button className="btn" type="button" onClick={onReceive}>到货入库</button>}
         </div>
       </div>
