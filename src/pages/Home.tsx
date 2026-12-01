@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { WsCard } from '../components/glass';
+import { WsSheet } from '../components/WsSheet';
 import { useMyNotifications, useOpenWorksheets } from '../components/Layout';
 import { Empty, Loading, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
@@ -13,7 +13,7 @@ import { useWarehouse } from './WarehouseOrders';
 import { isLate as poLate } from '../lib/purchasing';
 import { enablePush } from '../lib/notify';
 import { store, useCollection, useCount } from '../lib/store';
-import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
+import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
 import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today } from '../lib/utils';
 
 interface Todo { tone: Tone; tag: string; title: string; sub: string; cta: string; href: string }
@@ -46,6 +46,7 @@ export default function Home() {
   const [whoF, setWhoF] = useState('');
   const [stF, setStF] = useState('');
   const [page, setPage] = useState(0);
+  const [selId, setSelId] = useState<string | null>(null);
 
   useEffect(() => { const h = () => { if (location.hash === '#notifications') { setTab('notes'); setTimeout(() => document.getElementById('worklist')?.scrollIntoView({ behavior: 'smooth' }), 50); } }; h(); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
 
@@ -230,8 +231,24 @@ export default function Home() {
         ))}
 
         {curTab === 'ws' && (!open ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的工作表</p> : (
-          <div className="wgrid">
-            {shown.map((w) => <WsCard key={w.id} w={w} late={isLate(w)} />)}
+          <div className="hrows" role="table" aria-label="工作表">
+            <div className="hrow hhead" role="row"><span>车牌 / 代号</span><span>顾客</span><span>车型</span><span>类型</span><span>状态</span><span>天数</span><span>维修员</span><span /></div>
+            {shown.map((w) => {
+              const st = statusOf(statuses, w.status);
+              const lt = isLate(w);
+              return (
+                <button key={w.id} type="button" role="row" className={`hrow ${lt ? 'late' : ''}`} onClick={() => setSelId(w.id)} aria-label={`${w.plate || w.machineCode || w.no} ${w.customer || ''}，查看进度`}>
+                  <span><span className="dplate">{w.plate || w.machineCode || '—'}</span></span>
+                  <span className="ell hcust">{w.customer || '—'}</span>
+                  <span className="ell kd hmodel">{w.model || '—'}</span>
+                  <span className="ell kd htype">{wsTypesLabel(w)}</span>
+                  <span className="hstat"><i style={{ background: `var(--${lt ? 'red' : st.tone})` }} />{st.label}{(w.waitingParts || 0) > 0 && <span className="hwait">{w.waitingParts} 待料</span>}</span>
+                  <span className={`num hdays ${lt ? 'red' : ''}`}>{daysSince(w.statusSince) + 1} 天</span>
+                  <span className="ell kd hwho">{w.assigneeName || '未派工'}</span>
+                  <span className="hgo" aria-hidden="true"><Icon name="right" size={16} /></span>
+                </button>
+              );
+            })}
           </div>
         ))}
 
@@ -256,6 +273,7 @@ export default function Home() {
           </div>
         )}
       </section>
+      {selId && (open || []).some((w) => w.id === selId) && <WsSheet w={(open || []).find((w) => w.id === selId)!} onClose={() => setSelId(null)} />}
     </>
   );
 }

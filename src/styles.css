@@ -718,3 +718,38 @@ html { scrollbar-gutter: stable; }
 .lookup .btn { flex: none; min-height: 52px; padding: 0 22px; }
 /* 搜索框放在直向排列的卡片里时，不能被拉高 */
 .card > .searchbox, .col > .searchbox { flex: none; }
+
+/* 我的工作：工作表一行一张；点开从右侧滑出详情 */
+.hrows { display: flex; flex-direction: column; gap: 6px; }
+.hrow { display: grid; grid-template-columns: 120px minmax(150px, 1.6fr) minmax(110px, 1.1fr) minmax(90px, 0.9fr) minmax(150px, 1.2fr) 70px minmax(90px, 0.9fr) 24px; align-items: center; gap: 12px; padding: 10px 14px; min-height: 56px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); color: #F1F4F9; font: inherit; font-size: 0.9rem; text-align: left; width: 100%; cursor: pointer; transition: background-color 0.18s ease, border-color 0.18s ease; }
+.hrow:not(.hhead):hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(210, 244, 92, 0.35); }
+.hrow:focus-visible { outline: 2px solid #D2F45C; outline-offset: 2px; }
+.hrow.hhead { background: transparent; border: 0; min-height: 0; padding: 0 14px 2px; color: rgba(241, 244, 249, 0.55); font-size: 0.76rem; font-weight: 600; cursor: default; }
+.hrow.late { border-color: rgba(255, 138, 143, 0.45); }
+.hrow .hcust { font-weight: 600; }
+.hrow .hstat { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.hrow .hstat i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.hrow .hwait { font-size: 0.74rem; color: #FFD27A; border: 1px solid rgba(255, 196, 92, 0.45); border-radius: 999px; padding: 1px 8px; }
+.hrow .hdays { font-weight: 700; color: rgba(241, 244, 249, 0.75); }
+.hrow .hdays.red { color: #FF8A8F; }
+.hrow .hgo { color: rgba(241, 244, 249, 0.5); display: grid; place-items: center; }
+@media (max-width: 1240px) { .hrow { grid-template-columns: 110px minmax(130px, 1.5fr) minmax(80px, 0.9fr) minmax(140px, 1.2fr) 64px minmax(80px, 0.8fr) 24px; } .hrow .hmodel { display: none; } }
+@media (max-width: 760px) {
+  .hrow.hhead { display: none; }
+  .hrow { grid-template-columns: auto 1fr auto; grid-template-areas: 'plate cust days' 'stat stat who'; row-gap: 6px; }
+  .hrow > :first-child { grid-area: plate; }
+  .hrow .hcust { grid-area: cust; }
+  .hrow .hdays { grid-area: days; text-align: right; }
+  .hrow .hstat { grid-area: stat; }
+  .hrow .hwho { grid-area: who; text-align: right; }
+  .hrow .hmodel, .hrow .htype, .hrow .hgo { display: none; }
+}
+
+/* 滑出面板里的流程进度 */
+.qflow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.qflow > div { display: flex; flex-direction: column; gap: 6px; font-size: 0.74rem; color: rgba(241, 244, 249, 0.5); }
+.qflow i { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+.qflow .done i { background: #F1F4F9; }
+.qflow .cur i { background: #D2F45C; }
+.qflow .done, .qflow .cur { color: #F1F4F9; }
+.qflow .cur span { font-weight: 700; }

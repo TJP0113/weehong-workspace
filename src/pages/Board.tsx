@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon';
 import { DarkZone, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glass';
 import { useOpenWorksheets } from '../components/Layout';
 import { Loading, useUi } from '../components/ui';
+import { useWsActions, WsSheet } from '../components/WsSheet';
 import { changeStatus } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
@@ -31,18 +32,10 @@ export default function Board() {
   const dragged = all.find((w) => w.id === dragId) || null;
 
   // Same rule as the worksheet page: only the next workflow step, and only by the role that owns it.
-  const canMove = (w: Worksheet) => {
-    const s = statusOf(statuses, w.status);
-    return !!NEXT_STEP[w.status] && can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(w.status) && role === 'mechanic'));
-  };
+  const { canMove, move } = useWsActions();
   // a paused card already sits in 维修中, so only the column after it counts as "next"
   const isNextOf = (w: Worksheet | null, key: string) => !!w && !HOLD_STATES.includes(w.status) && NEXT_STEP[w.status]?.[0] === key;
-  const canHold = (w: Worksheet, to: string) => w.status === 'repairing' && can('ws.status') && (role === 'admin' || role === 'mechanic' || (to === 'waiting_parts' ? role === 'warehouse' : role === 'clerk'));
 
-  const move = async (w: Worksheet, to: string) => {
-    const undo = await changeStatus(w, to, staff!, statuses);
-    toast(`已改为「${statusOf(statuses, to).label}」，已通知${roleLabel(statusOf(statuses, to).owner)}`, undo);
-  };
   const dropOn = (key: string) => {
     const w = dragged;
     setDragId(null);
@@ -127,55 +120,7 @@ export default function Board() {
           </div>
         )}
       </DarkZone>
-      {sel && <QuickSheet w={sel} statuses={statuses} late={isLate(daysSince(sel.statusSince))} canMove={canMove(sel)} holds={HOLD_STATES.filter((k) => canHold(sel, k))} onMove={move} onClose={() => setSelId(null)} />}
+      {sel && <WsSheet w={sel} onClose={() => setSelId(null)} />}
     </>
-  );
-}
-
-/** Right-side detail sheet opened from a card: the worksheet's key facts and its next step. */
-function QuickSheet({ w, statuses, late, canMove, holds, onMove, onClose }: {
-  w: Worksheet; statuses: StatusDef[]; late: boolean; canMove: boolean; holds: string[]; onMove: (w: Worksheet, to: string) => void; onClose: () => void;
-}) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
-  const s = statusOf(statuses, w.status);
-  const d = daysSince(w.statusSince);
-  const next = NEXT_STEP[w.status];
-  const nextOwner = next ? statusOf(statuses, next[0]).owner : '';
-  return (
-    createPortal(<div className="qov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <aside className="qsheet" role="dialog" aria-modal="true" aria-label={`工作表 ${w.no}`}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-          <span className="dplate">{w.plate || w.machineCode || w.no}</span>
-          <button className="iconbtn" type="button" aria-label="关闭" onClick={onClose}><Icon name="x" /></button>
-        </div>
-        <div className="col" style={{ gap: 4 }}>
-          <b style={{ fontSize: '1.35rem', lineHeight: 1.25 }}>{w.customer || '—'}</b>
-          <span className="kd">{w.no}{w.model ? ` · ${w.model}` : ''}</span>
-        </div>
-        <div className="chips" style={{ gap: 6 }}>
-          <span className="dchip">{s.label}</span>
-          <span className={`dchip ${late ? 'red' : ''}`}>第 {d + 1} 天{late ? ' · 超时' : ''}</span>
-          <span className="dchip">{wsTypesLabel(w)}</span>
-          {(w.waitingParts || 0) > 0 && w.status !== 'closed' && <span className="dchip">{w.waitingParts} 项待料</span>}
-        </div>
-        <div>
-          <div className="qrow"><span>负责人</span><span>{w.assigneeName || '未派工'}</span></div>
-          <div className="qrow"><span>创建人</span><span>{w.createdByName || '—'}</span></div>
-          <div className="qrow"><span>说明</span><span>{w.description || '—'}</span></div>
-        </div>
-        <div className="qfoot">
-          {next && canMove && <button className="btn" type="button" onClick={() => onMove(w, next[0])}><Icon name="check" />{next[1]}</button>}
-          {holds.map((k) => <button key={k} className="btn ghost" type="button" onClick={() => onMove(w, k)}>{statusOf(statuses, k).label}</button>)}
-          {next && !canMove && <span className="qnote">这一步由{roleLabel(nextOwner)}处理</span>}
-          {!next && <span className="qnote">这张工作表目前没有可以直接推进的步骤</span>}
-          <Link className="btn ghost" to={`/worksheets/${w.id}`}>打开完整工作表</Link>
-        </div>
-      </aside>
-    </div>,
-    document.body)
   );
 }
