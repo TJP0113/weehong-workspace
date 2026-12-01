@@ -18,12 +18,12 @@ import { isLate as poLate } from '../lib/purchasing';
 import { enablePush } from '../lib/notify';
 import { store, useCollection, useCount } from '../lib/store';
 import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
-import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today } from '../lib/utils';
+import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today, inShopDays } from '../lib/utils';
 
 interface Todo { tone: Tone; tag: string; title: string; sub: string; cta: string; href: string; wsId?: string }
 
 export default function Home() {
-  const { staff, role, statuses, general } = useApp();
+  const { staff, role, statuses, general, fields } = useApp();
   const { toast } = useUi();
   const open = useOpenWorksheets();
   // only what the home page shows: inspections still in progress, roster vehicles due soon
@@ -62,7 +62,7 @@ export default function Home() {
     const st = (k: string) => statusOf(statuses, k);
     const ws = (w: Worksheet, cta: string, tone: Tone = 'blue', tag?: string): Todo => ({
       tone, tag: tag || st(w.status).label, title: `${w.no} · ${w.plate || w.model || ''}`,
-      sub: `${w.customer || ''} · ${st(w.status).label}第 ${daysSince(w.statusSince) + 1} 天${w.waitingParts ? ' · 有零件待料' : ''}`, cta, href: `/worksheets/${w.id}`, wsId: w.id,
+      sub: `${w.customer || ''} · ${st(w.status).label} · 进厂第 ${inShopDays(w, fields)} 天${w.waitingParts ? ' · 有零件待料' : ''}`, cta, href: `/worksheets/${w.id}`, wsId: w.id,
     });
     const todos: Todo[] = [];
     const stats: { n: string; label: string; tone?: 'amber' | 'red'; href?: string }[] = [];
@@ -105,7 +105,7 @@ export default function Home() {
       stats.push({ n: `${toReview.length} 张`, label: '等你检查', tone: toReview.length ? 'amber' : undefined }, { n: `${open.filter((w) => (w.waitingParts || 0) > 0).length} 张`, label: '有零件待料', tone: open.some((w) => (w.waitingParts || 0) > 0) ? 'amber' : undefined, href: '/board' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
     }
     return { todos, stats, summary: todos.length ? `有 ${todos.length} 件事要处理` : '目前没有待处理的事' };
-  }, [open, insp, fleet, wh.need, wh.orders, orders, trips, machines, parts, zeroStock, role, staff, statuses]);
+  }, [open, insp, fleet, wh.need, wh.orders, orders, trips, machines, parts, zeroStock, role, staff, statuses, fields]);
 
   const markAll = async () => {
     await Promise.all(unread.map((n) => store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] })));

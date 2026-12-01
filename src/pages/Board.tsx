@@ -10,10 +10,10 @@ import { changeStatus } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
 import { isAssignedTo, roleLabel, wsTypesLabel, type StatusDef, type Worksheet } from '../lib/types';
-import { daysSince, statusOf, TONES } from '../lib/utils';
+import { daysSince, statusOf, TONES, inShopDays } from '../lib/utils';
 
 export default function Board() {
-  const { statuses, general, staff, role, can } = useApp();
+  const { statuses, staff, role, can, fields } = useApp();
   const { toast } = useUi();
   const open = useOpenWorksheets();
   const [filter, setFilter] = useState<'all' | 'mine'>('all');
@@ -91,7 +91,7 @@ export default function Board() {
                   )}
                   {list.length === 0 && <span className="kd" style={{ padding: '6px 4px' }}>—</span>}
                   {list.map((w) => {
-                    const d = daysSince(w.statusSince);
+                    const d = inShopDays(w, fields);
                     return (
                       <button key={w.id} type="button"
                         className={`dkcard ${dragId === w.id ? 'dragging' : ''}`}
@@ -101,7 +101,7 @@ export default function Board() {
                         onClick={() => setSelId(w.id)}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                           <span className="dplate">{w.plate || w.machineCode || w.no}</span>
-                          <span className="num" style={{ fontWeight: 700, fontSize: '0.87rem', color: 'rgba(241,244,249,0.7)' }}>{d} 天</span>
+                          <span className="num" style={{ fontWeight: 700, fontSize: '0.87rem', color: 'rgba(241,244,249,0.7)' }}>进厂 {d} 天</span>
                         </div>
                         <b style={{ fontSize: '0.93rem', lineHeight: 1.35 }}>{w.customer}</b>
                         <span className="kd ell">{w.model}{w.assigneeName ? ` · ${w.assigneeName}` : ''}</span>

@@ -439,5 +439,10 @@
   "{0} 建立 · {1}": ["Created by {0} · {1}", "Dicipta oleh {0} · {1}"],
   "{0} 至 {1}": ["{0} to {1}", "{0} hingga {1}"],
   "有待料": ["Short of parts", "Kurang alat ganti"],
-  "{0} 项零件": ["{0} parts", "{0} alat ganti"]
+  "{0} 项零件": ["{0} parts", "{0} alat ganti"],
+  "进厂": ["In shop", "Di bengkel"],
+  "在厂": ["In shop", "Di bengkel"],
+  "进厂第 {0} 天": ["Day {0} in shop", "Hari ke-{0} di bengkel"],
+  "进厂 {0} 天": ["{0} days in shop", "{0} hari di bengkel"],
+  "{0} · 进厂第 {1} 天": ["{0} · day {1} in shop", "{0} · hari ke-{1} di bengkel"]
 }

@@ -5,7 +5,7 @@ import { changeStatus } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
 import { roleLabel, wsTypesLabel, type Worksheet } from '../lib/types';
-import { daysSince, fmtDate, statusOf } from '../lib/utils';
+import { daysSince, fmtDate, statusOf, inShopDays } from '../lib/utils';
 import { Icon } from './Icon';
 import { Sheet, SheetRow, Steps } from './Sheet';
 import { useUi } from './ui';
@@ -30,10 +30,9 @@ export function useWsActions() {
 }
 
 export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
-  const { statuses } = useApp();
+  const { statuses, fields } = useApp();
   const { canMove, canHold, move } = useWsActions();
   const s = statusOf(statuses, w.status);
-  const d = daysSince(w.statusSince);
   const next = NEXT_STEP[w.status];
   const nextOwner = next ? statusOf(statuses, next[0]).owner : '';
   const holds = HOLD_STATES.filter((k) => canHold(w, k));
@@ -42,7 +41,7 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
     <Sheet label={`工作表 ${w.no}`} onClose={onClose} badge={w.plate || w.machineCode || w.no} title={w.customer || '—'} sub={`${w.no}${w.model ? ` · ${w.model}` : ''}`}
       chips={<>
         <span className="dchip">{s.label}</span>
-        <span className="dchip">第 {d + 1} 天</span>
+        <span className="dchip">进厂第 {inShopDays(w, fields)} 天</span>
         <span className="dchip">{wsTypesLabel(w)}</span>
         {(w.waitingParts || 0) > 0 && w.status !== 'closed' && <span className="dchip hold">{w.waitingParts} 项待料</span>}
       </>}

@@ -14,7 +14,7 @@ import { qPOActive } from '../lib/queries';
 import { notifyArrived, notifyShort } from '../lib/purchasing';
 import type { PurchaseOrder } from '../lib/types';
 import { roleLabel, wsTypesLabel, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
-import { daysSince, fmtDate, fmtMD, fmtTime, initial, statusOf } from '../lib/utils';
+import { daysSince, fmtDate, fmtMD, fmtTime, initial, statusOf, inShopDays } from '../lib/utils';
 
 type EntryPhoto = { url: string; path: string };
 
@@ -191,7 +191,7 @@ export default function WorksheetDetail() {
           <h1 className="plate-big">{ws.plate ? ws.plate.split(/\s+/).map((x, i) => <span key={i} style={{ display: 'block' }}>{x}</span>) : (ws.model || ws.no)}</h1>
           <div className="chips">
             <div className="infochip"><span>维修员</span><b>{ws.assigneeName || '未派工'}</b></div>
-            <div className={`infochip ${daysSince(ws.statusSince) > 5 && !closed ? 'red' : ''}`}><span>{s.label}</span><b>第 {daysSince(ws.statusSince) + 1} 天</b></div>
+            <div className="infochip"><span>{closed ? '在厂' : '进厂'}</span><b>{closed ? '' : '第 '}{inShopDays(ws, fields)} 天</b></div>
             <div className={`infochip ${ws.waitingParts ? 'amber' : ''}`}><span>零件</span><b>{parts?.length ?? 0} 项{ws.waitingParts ? ` · ${ws.waitingParts} 待料` : ''}</b></div>
             <div className="infochip"><span>维修事项</span><b>{entries?.length ?? 0} 条</b></div>
           </div>

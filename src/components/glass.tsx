@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { wsTypesLabel, type Worksheet } from '../lib/types';
-import { daysSince, statusOf } from '../lib/utils';
+import { daysSince, statusOf, inShopDays } from '../lib/utils';
 import { Icon } from './Icon';
 import { useSlider } from './motion';
 
@@ -149,14 +149,14 @@ export function DGrid({ rows }: { rows: [string, ReactNode][] }) {
 export const PROGRESS: Record<string, number> = { pending: 0, repairing: 40, waiting_parts: 30, waiting_customer: 30, repaired: 60, clerk: 75, review: 90, closed: 100 };
 
 export function WsCard({ w, late }: { w: Worksheet; late?: boolean }) {
-  const { statuses } = useApp();
+  const { statuses, fields } = useApp();
   const st = statusOf(statuses, w.status);
   const pct = PROGRESS[w.status] ?? 0;
   const closed = w.status === 'closed';
   return (
     <DarkCard to={`/worksheets/${w.id}`}
       plate={w.plate || w.machineCode || '—'} title={w.model || w.no}
-      sub={`${w.customer || ''} · ${closed ? `已结案 ${w.statusSince?.slice(0, 10) || ''}` : `${st.label}第 ${daysSince(w.statusSince) + 1} 天`}`}
+      sub={`${w.customer || ''} · ${closed ? `已结案 ${w.statusSince?.slice(0, 10) || ''}` : `${st.label} · 进厂第 ${inShopDays(w, fields)} 天`}`}
       chips={[wsTypesLabel(w), w.waitingParts && !closed ? `${w.waitingParts} 项待料` : '', w.source?.kind === 'inspection' ? w.source.label.replace(/^验车服务 · /, '') : '']}
       dot={late ? 'var(--red)' : `var(--${st.tone})`} meta={`${st.label} · ${w.assigneeName || '未派工'}`}
       ring={<Ring pct={pct} big={`${pct}%`} small="进度" />} alert={late}

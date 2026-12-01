@@ -54,3 +54,13 @@ export const includesAny = (hay: (string | undefined)[], q: string) => {
   if (!s) return true;
   return hay.some((h) => (h || '').toLowerCase().replace(/\s+/g, '').includes(s));
 };
+
+/** 进厂天数: from the worksheet's 送修日期 (the field marked as "date" in settings; the day it was
+ *  created if empty) to today, or to the day it was closed. The first day counts as day 1. */
+export function inShopDays(w: { fields?: Record<string, string>; createdAt?: string; status?: string; statusSince?: string }, fields: { id: string; role?: string }[]) {
+  const f = fields.find((x) => x.role === 'date');
+  const start = (f && w.fields?.[f.id]) || w.createdAt;
+  if (!start) return 1;
+  const end = w.status === 'closed' && w.statusSince ? w.statusSince.slice(0, 10) : today();
+  return Math.max(0, daysBetween(start.slice(0, 10), end)) + 1;
+}
