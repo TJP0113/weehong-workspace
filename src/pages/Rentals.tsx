@@ -41,7 +41,6 @@ export default function Rentals() {
       <PageHero label="机械租赁"
         kicker={<span className="datechip">共 {all.length} 台机械 · 资料来自 AutoCount</span>}
         title={<>租出<br /><b>{n('rented')}</b> 台</>}
-        actions={can('rent.order') && <button className="btn" type="button" onClick={() => setNewOrder(true)}><Icon name="plus" />新租赁订单</button>}
         left={<>
           <AutoCountBanner />
           <GlassStat title="机队状况" items={[
