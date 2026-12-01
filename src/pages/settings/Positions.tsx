@@ -36,7 +36,7 @@ export default function Positions() {
     <>
       <section className="card">
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
-          <div className="col" style={{ gap: 6 }}><h2>位置选项组</h2><p className="small muted" style={{ margin: 0 }}>AutoCount 没有区分前后左右，在这里补上。只存在本系统，不会改动 AutoCount 资料。</p></div>
+          <div className="col" style={{ gap: 6 }}><h2>位置选项组</h2><p className="small muted" style={{ margin: 0 }}>零件要区分前后、左右时在这里设定选项组，再到仓库给零件选用。</p></div>
           {edit && <button className="btn" type="button" onClick={() => setG({ id: uid(), name: '', options: [] })}><Icon name="plus" />新增选项组</button>}
         </div>
         {!edit && <ReadOnlyNote />}

@@ -73,7 +73,7 @@ export default function Integrations() {
           </div>
           <span className="small muted">连接 Google 账号后会自动建立日历，可在 Google 日历里再共享给员工。</span>
         </>)}
-        {card('AutoCount', '同步零件、机械、顾客资料', 'sync', <Pill tone={!ac?.configured ? 'grey' : ac.lastError && (!ac.lastSuccess || ac.lastRun! > ac.lastSuccess) ? 'amber' : 'green'}>{!ac?.configured ? '未设定' : ac.lastError && (!ac.lastSuccess || ac.lastRun! > ac.lastSuccess) ? '同步失败' : '已连接'}</Pill>, <>
+        {card('AutoCount', '同步机械、顾客资料（零件在本系统管理）', 'sync', <Pill tone={!ac?.configured ? 'grey' : ac.lastError && (!ac.lastSuccess || ac.lastRun! > ac.lastSuccess) ? 'amber' : 'green'}>{!ac?.configured ? '未设定' : ac.lastError && (!ac.lastSuccess || ac.lastRun! > ac.lastSuccess) ? '同步失败' : '已连接'}</Pill>, <>
           {row('连接方式', 'AOTG API（经 Cloudflare Worker）')}
           {row('同步频率', '每 15 分钟')}
           {row('最近成功同步', ac?.lastSuccess ? fmtTime(ac.lastSuccess) : '—')}

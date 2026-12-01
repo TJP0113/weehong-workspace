@@ -38,7 +38,7 @@ export default function NewWorksheet() {
   const [source, setSource] = useState<Worksheet['source']>();
   const [machineCode, setMachineCode] = useState<string>();
 
-  // only the chosen category's parts (AutoCount can have thousands); categories seen are remembered for the counts
+  // only the chosen category's parts (the list can be long); categories seen are remembered for the counts
   const parts = useCollection<Part>(cat ? 'parts' : null, { where: [['category', '==', cat]], limit: 100 });
   const [catOf, setCatOf] = useState<Record<string, string>>({});
   useEffect(() => { if (parts?.length) setCatOf((m) => { const n = { ...m }; parts.forEach((p) => { n[p.code] = p.category || ''; }); return n; }); }, [parts]);
@@ -201,12 +201,11 @@ export default function NewWorksheet() {
                     <span className={`check ${on ? 'on' : ''}`}>{on && <Icon name="check" size={13} stroke={3.5} />}</span>
                     <span className="col" style={{ gap: 2, minWidth: 0 }}><span className="ell">{p.name}</span>
                       {(p.groups || []).length > 0 && <span className="small muted">选位置：{p.groups!.map((g) => positions.find((x) => x.id === g)?.name).join(' · ')}</span>}
-                      {(p.stock ?? 1) === 0 && <span className="small" style={{ color: 'var(--amber-ink)' }}>库存为 0</span>}
                     </span>
                   </button>
                 );
               })}
-              {parts && catParts.length === 0 && <p className="muted small">这个分类还没有零件。到“设置 · 零件位置区分”给零件指定分类。</p>}
+              {parts && catParts.length === 0 && <p className="muted small">这个分类还没有零件。到仓库新增零件，或给零件选这个分类。</p>}
             </div>
           </section>
         </div>
@@ -221,11 +220,15 @@ export default function NewWorksheet() {
               {source && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">来源</span><b style={{ textAlign: 'right' }}>{source.label}</b></div>}
             </div>
             {lines.map((l, i) => (
-              <div key={i} className="sub small" style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '8px 10px' }}>
-                <span>{l.name}{l.position ? `（${l.position}）` : ''} × {l.qty}</span>
+              <div key={i} className="sub small" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 6px 6px 10px' }}>
+                <span style={{ flex: 1, minWidth: 0 }}>{l.name}{l.position ? `（${l.position}）` : ''} × {l.qty}</span>
+                {/* 有货 / 缺货: a short part is 待料 and the warehouse is told */}
+                <button type="button" className={`stockbtn ${l.state === 'waiting' ? 'short' : ''}`} aria-pressed={l.state === 'waiting'} aria-label={`${l.name} ${l.state === 'waiting' ? '缺货，待料' : '有货'}，点一下切换`}
+                  onClick={() => setLines(lines.map((x, j) => (j === i ? { ...x, state: x.state === 'waiting' ? 'issued' : 'waiting' } : x)))}>{l.state === 'waiting' ? '待料' : '有货'}</button>
                 <button type="button" aria-label="移除" onClick={() => setLines(lines.filter((_, j) => j !== i))} style={{ border: 0, background: 'transparent', color: 'var(--muted)', cursor: 'pointer' }}><Icon name="x" size={14} /></button>
               </div>
             ))}
+            {lines.length > 0 && <span className="small muted">点「有货 / 待料」切换；待料的零件会通知仓库管理员</span>}
             <div className="field"><span className="lbl">派给维修员（选填，可多选）</span>
               <div className="chips" role="group" aria-label="派给维修员，可多选">
                 {(mechanics || []).map((m) => { const on = assignees.includes(m.id); return <button key={m.id} type="button" aria-pressed={on} className={`choice ${on ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setAssignees(on ? assignees.filter((x) => x !== m.id) : [...assignees, m.id])}>{on && <Icon name="check" size={13} stroke={3} />}{m.name}</button>; })}

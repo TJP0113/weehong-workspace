@@ -31,8 +31,6 @@ export default function Home() {
   const orders = useCollection<RentalOrder>('rentalOrders', { where: [['step', '<=', 3]] });
   const trips = useCollection<Trip>('trips', { where: [['date', '==', today()]] });
   const machines = useCollection<Machine>('machines', { where: [['status', '==', 'rented']] });
-  const parts = useCollection<Part>(role === 'warehouse' ? 'parts' : null, { where: [['stock', '==', 0]], limit: 20 });
-  const zeroStock = useCount(role === 'warehouse' ? 'parts' : null, { where: [['stock', '==', 0]] });
   const { rows: notes, unread } = useMyNotifications();
   const [pushMsg, setPushMsg] = useState('');
   // charts: this week's closed worksheets, and a count per month (counting is ~1 read, not 1 per worksheet)
@@ -54,7 +52,7 @@ export default function Home() {
   useEffect(() => { const h = () => { if (location.hash === '#notifications') { setTab('notes'); setTimeout(() => document.getElementById('worklist')?.scrollIntoView({ behavior: 'smooth' }), 50); } }; h(); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
 
   const data = useMemo(() => {
-    if (!open || !insp || !orders || !trips || !machines || !parts) return null;
+    if (!open || !insp || !orders || !trips || !machines) return null;
     const t0 = today();
     const st = (k: string) => statusOf(statuses, k);
     const ws = (w: Worksheet, cta: string, tone: Tone = 'blue', tag?: string): Todo => ({
@@ -81,8 +79,7 @@ export default function Home() {
       pre.forEach((o) => todos.push({ tone: 'amber', tag: '新', title: `${o.machineCode} 出租前检查`, sub: `${o.no} · ${o.client} · 需要开工作表`, cta: '新建工作表', href: `/worksheets/new?rental=${o.id}` }));
       unbooked.forEach((i) => todos.push({ tone: 'amber', tag: '新', title: `${i.plate} · ${i.customer}`, sub: `${fmtMD(i.date)} 验车 · 还没安排维修 / 保养`, cta: '新建工作表', href: `/worksheets/new?inspection=${i.id}` }));
       waiting.forEach((w) => todos.push(ws(w, '查看待料零件', 'amber', '待料')));
-      parts.slice(0, 3).forEach((p) => todos.push({ tone: 'amber', tag: '库存', title: `${p.name} 库存为 0`, sub: 'AutoCount', cta: '查看零件', href: '/parts' }));
-      stats.push({ n: `${pre.length + unbooked.length} 辆`, label: '等建工作表', tone: pre.length + unbooked.length ? 'amber' : undefined }, { n: `${zeroStock ?? parts.length} 项`, label: 'AutoCount 库存为 0', tone: (zeroStock ?? parts.length) ? 'amber' : undefined, href: '/parts' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
+      stats.push({ n: `${pre.length + unbooked.length} 辆`, label: '等建工作表', tone: pre.length + unbooked.length ? 'amber' : undefined }, { n: `${waiting.reduce((a, w) => a + (w.waitingParts || 0), 0)} 项`, label: '待料零件', tone: waiting.length ? 'amber' : undefined }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
     } else if (role === 'clerk') {
       const mine = open.filter((w) => ['repaired', 'clerk'].includes(w.status));
       inspToday.forEach((i) => todos.push({ tone: 'amber', tag: '今天验车', title: `${i.plate} · ${i.customer}`, sub: stageLabel(i), cta: '打开验车', href: `/inspections/${i.id}` }));
@@ -101,7 +98,7 @@ export default function Home() {
       stats.push({ n: `${toReview.length} 张`, label: '等你检查', tone: toReview.length ? 'amber' : undefined }, { n: `${open.filter((w) => (w.waitingParts || 0) > 0).length} 张`, label: '有零件待料', tone: open.some((w) => (w.waitingParts || 0) > 0) ? 'amber' : undefined, href: '/board' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
     }
     return { todos, stats, summary: todos.length ? `有 ${todos.length} 件事要处理` : '目前没有待处理的事' };
-  }, [open, insp, fleet, orders, trips, machines, parts, zeroStock, role, staff, statuses, fields]);
+  }, [open, insp, fleet, orders, trips, machines, role, staff, statuses, fields]);
 
   const markAll = async () => {
     await Promise.all(unread.map((n) => store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] })));

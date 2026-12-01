@@ -5,6 +5,7 @@ import { qPartsByCode, qPartsByName, useDebounced } from '../lib/queries';
 import type { Part, WsPart } from '../lib/types';
 import { includesAny } from '../lib/utils';
 import { Icon } from './Icon';
+import { PartForm } from './PartForm';
 import { Modal } from './ui';
 
 export type NewLine = Omit<WsPart, 'id'>;
@@ -26,9 +27,9 @@ const comboLabel = (gs: Group[], c: string[]) => ({ zh: c.join(''), en: c.map((o
 
 /** Builds the lines for one part. One group: every chosen option is a line. Two or more groups
     (e.g. 前/后 + 左/右): each chosen combination such as 前左 FRONT LH is a line. */
-export function linesFor(part: Part, groups: Group[], sel: Record<string, string[]>, qty: number, note = ''): NewLine[] | null {
+export function linesFor(part: Part, groups: Group[], sel: Record<string, string[]>, qty: number, note = '', state: NewLine['state'] = 'issued'): NewLine[] | null {
   const gs = groupsOf(part, groups);
-  const line = (position: string): NewLine => ({ code: part.code, name: part.name, position, qty, unit: part.unit, note, state: (part.stock ?? 1) > 0 ? 'issued' : 'waiting' });
+  const line = (position: string): NewLine => ({ code: part.code, name: part.name, position, qty, unit: part.unit, note, state });
   if (gs.length >= 2) {
     const picked = combosOf(gs).filter((c) => (sel[COMBO] || []).includes(comboKey(c)));
     if (!picked.length) return null;
@@ -84,9 +85,11 @@ export function PositionPicker({ part, sel, setSel }: { part: Part; sel: Record<
 }
 
 export function AddPartDialog({ title, onClose, onAdd }: { title: string; onClose: () => void; onAdd: (lines: NewLine[]) => Promise<void> | void }) {
-  const { positions } = useApp();
+  const { positions, can } = useApp();
+  const [state, setState] = useState<NewLine['state']>('issued');
+  const [adding, setAdding] = useState(false);
   const [q, setQ] = useState('');
-  // search the server by name or code as the person types (never load the whole AutoCount list)
+  // search the server by name or code as the person types (never load the whole parts list)
   const dq = useDebounced(q);
   const on = dq.trim().length >= 1;
   const byName = useCollection<Part>(on ? 'parts' : null, qPartsByName(dq));
@@ -97,22 +100,26 @@ export function AddPartDialog({ title, onClose, onAdd }: { title: string; onClos
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
   const results = useMemo(() => (parts || []).slice(0, 8), [parts]);
-  const lines = pick ? linesFor(pick, positions, sel, qty, note) : null;
+  const lines = pick ? linesFor(pick, positions, sel, qty, note, state) : null;
   return (
-    <Modal title="加入零件" sub={`${title} · 零件来自 AutoCount`} onClose={onClose} wide>
-      <label className="searchbox" style={{ maxWidth: 'none', height: 48 }}><Icon name="search" /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索零件名称" aria-label="搜索 AutoCount 零件" /></label>
+    <Modal title="加入零件" sub={title} onClose={onClose} wide>
+      <label className="searchbox" style={{ maxWidth: 'none', height: 48 }}><Icon name="search" /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索零件名称" aria-label="搜索零件" /></label>
       <div className="col" style={{ gap: 6 }}>
         {results.map((p) => {
           const on = pick?.id === p.id;
           return (
             <button key={p.id} type="button" aria-pressed={on} onClick={() => { setPick(p); setSel({}); }} className="choice" style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 56, textAlign: 'left', ...(on ? { borderColor: 'var(--accent)', background: 'var(--accent-soft)' } : {}) }}>
               <span className="col" style={{ gap: 2, flex: 1 }}><b>{p.name}</b><span className="small muted">{p.spec}{(p.groups || []).length ? `${p.spec ? ' · ' : ''}位置：${(p.groups || []).map((g) => positions.find((x) => x.id === g)?.name).join(' · ')}` : ''}</span></span>
-              <span className="small" style={{ color: (p.stock ?? 0) > 0 ? 'var(--muted)' : 'var(--amber-ink)' }}>库存 {p.stock ?? '—'}</span>
             </button>
           );
         })}
         {!on && <p className="muted small" style={{ margin: 0 }}>输入零件名称的开头，例如 brake</p>}
-        {on && parts && results.length === 0 && <p className="muted">找不到这个零件。零件只能从 AutoCount 同步，请先在 AutoCount 新增。</p>}
+        {on && parts && results.length === 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+            <span className="muted">零件库里没有「{q.trim()}」。</span>
+            {can('parts.edit') ? <button className="btn ghost sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />新增这个零件</button> : <span className="small muted">请仓库管理员先在仓库新增。</span>}
+          </div>
+        )}
       </div>
       {pick && (
         <div className="sub col" style={{ gap: 12, padding: 16 }}>
@@ -128,13 +135,21 @@ export function AddPartDialog({ title, onClose, onAdd }: { title: string; onClos
             </div>
             <div className="field" style={{ flex: '1 1 220px' }}><label htmlFor="pnote">备注（选填）</label><input id="pnote" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：原厂件 / 顾客自备" /></div>
           </div>
-          {lines ? <div className="col" style={{ gap: 4 }}>{lines.map((l, i) => <span key={i} className="small">· {l.name}{l.position ? `（${l.position}）` : ''} × {l.qty}{l.state === 'waiting' ? ' · 库存为 0，标为待料' : ''}</span>)}</div> : <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一个位置</span>}
+          <div className="field"><span className="lbl">仓库有没有货</span>
+            <div className="seg" role="radiogroup" aria-label="仓库有没有货" style={{ alignSelf: 'flex-start' }}>
+              <button type="button" role="radio" aria-checked={state === 'issued'} className={state === 'issued' ? 'on' : ''} onClick={() => setState('issued')}>有货 · 已领料</button>
+              <button type="button" role="radio" aria-checked={state === 'waiting'} className={state === 'waiting' ? 'on' : ''} onClick={() => setState('waiting')}>缺货 · 待料</button>
+            </div>
+            {state === 'waiting' && <span className="small" style={{ color: 'var(--amber-ink)' }}>加入后会通知仓库管理员订货；到货后在工作表标为已领料</span>}
+          </div>
+          {lines ? <div className="col" style={{ gap: 4 }}>{lines.map((l, i) => <span key={i} className="small">· {l.name}{l.position ? `（${l.position}）` : ''} × {l.qty}{l.state === 'waiting' ? ' · 待料' : ''}</span>)}</div> : <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一个位置</span>}
         </div>
       )}
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
         <button className="btn" type="button" disabled={!lines} onClick={async () => { await onAdd(lines!); onClose(); }}>加入 {lines?.length || 0} 行</button>
       </div>
+      {adding && <PartForm initialName={q.trim()} onClose={() => setAdding(false)} onSaved={(p) => { setPick(p); setSel({}); setQ(p.name); }} />}
     </Modal>
   );
 }

@@ -55,11 +55,14 @@ export interface Part {
   name: string;
   spec?: string;
   unit?: string;
-  stock?: number;
   groups?: string[]; // position group ids
   category?: string;
   lastUsedIn?: string;
-  syncedAt?: string;
+  /** lower-case name, for search */
+  nameLower?: string;
+  hasPos?: boolean;
+  updatedAt?: string;
+  updatedBy?: string;
 }
 
 export type WorksheetType = 'repair' | 'service' | 'inspection' | 'prerental' | 'maintenance';
@@ -315,6 +318,7 @@ export type Perm =
   | 'rent.renew'
   | 'inspection.edit'
   | 'transport.edit'
+  | 'parts.edit'
   | 'settings.edit'
   | 'users.edit';
 
@@ -342,6 +346,7 @@ export const PERM_GROUPS: { group: string; items: { key: Perm; label: string }[]
   {
     group: '仓库',
     items: [
+      { key: 'parts.edit', label: '新增、修改、删除零件资料' },
     ],
   },
   {

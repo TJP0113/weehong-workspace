@@ -31,9 +31,8 @@ service cloud.firestore {
     }
     match /parts/{id} {
       allow read: if staff();
-      // 零件由后端从 AutoCount 同步；管理员只可改位置区分和分类
-      allow update: if isAdmin() && only(['groups', 'category', 'hasPos']);
-      allow create, delete: if false;
+      // 零件在本系统管理（不从 AutoCount 同步）：管理员与货仓管理员可新增、修改、删除
+      allow create, update, delete: if roleIn(['admin', 'warehouse']);
     }
     match /machines/{id} {
       allow read: if staff();

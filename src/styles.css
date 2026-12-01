@@ -784,3 +784,6 @@ html { scrollbar-gutter: stable; }
 .qstops .qn { width: 28px; height: 28px; border-radius: 50%; background: #D2F45C; color: #0B1A30; display: grid; place-items: center; font-size: 0.87rem; font-weight: 700; flex: none; }
 .qstops > li.done .qn { background: #5BC489; }
 .qsheet .iconbtn.sm { width: 36px; height: 36px; border-radius: 10px; }
+/* 新建工作表：每行零件有货 / 待料 */
+.stockbtn { flex: none; border: 1px solid var(--line); background: var(--input); color: var(--green-ink); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.stockbtn.short { color: var(--amber-ink); border-color: color-mix(in srgb, var(--amber-ink) 45%, transparent); background: color-mix(in srgb, var(--amber-ink) 10%, transparent); }

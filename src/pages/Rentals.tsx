@@ -12,7 +12,7 @@ import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
 import { RATE_LABEL, type Machine, type RentRate, type RentalOrder, type Staff, type Tone } from '../lib/types';
 import { daysBetween, fmtDate, fmtMD, includesAny, now, today } from '../lib/utils';
-import { AutoCountBanner } from './Parts';
+import { AutoCountBanner } from '../components/AutoCountBanner';
 
 export const M_STATUS: Record<string, [string, Tone]> = { rented: ['在出租', 'blue'], idle: ['在闲置', 'grey'], repair: ['在维修', 'amber'] };
 

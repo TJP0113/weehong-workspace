@@ -223,7 +223,7 @@ export default function WorksheetDetail() {
                   <span>{p.state === 'waiting' ? <Pill tone="amber">待料</Pill> : <Pill tone="green">已领料</Pill>}</span>
                 </>}
                 detail={(p) => <>
-                  <dl className="dgrid"><div><dt>来源</dt><dd>AutoCount</dd></div>{p.note && <div><dt>备注</dt><dd>{p.note}</dd></div>}{p.state === 'waiting' && <div><dt>到货</dt><dd>已通知仓库管理员；到货后由仓库标为已领料，会通知维修员和管理员</dd></div>}</dl>
+                  <dl className="dgrid"><div><dt>编号</dt><dd>{p.code || '—'}</dd></div>{p.note && <div><dt>备注</dt><dd>{p.note}</dd></div>}{p.state === 'waiting' && <div><dt>到货</dt><dd>已通知仓库管理员；到货后由仓库标为已领料，会通知维修员和管理员</dd></div>}</dl>
                   {can('ws.parts') && !closed && (
                     <div className="chips">
                       <button className="btn ghost sm" type="button" onClick={async () => { const q = prompt('数量', String(p.qty)); if (q && Number(q) > 0) await store.update(`worksheets/${ws.id}/parts/${p.id}`, { qty: Number(q) }); }}>修改数量</button>
@@ -362,7 +362,7 @@ export default function WorksheetDetail() {
         await recountParts(ws.id, [...parts, ...ls.map((l, i) => ({ ...l, id: `n${i}` }))]);
         const short = ls.filter((l) => l.state === 'waiting');
         await notifyShort(ws, short);
-        toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行库存不足，已通知仓库订货` : ''}`);
+        toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行缺货，已通知仓库订货` : ''}`);
       }} />}
     </>
   );

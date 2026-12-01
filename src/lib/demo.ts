@@ -66,8 +66,8 @@ export function demoSeed(): Record<string, any> {
     ['OF-4471', 'Oil Filter', '通用型 M20', '个', 36, [], 'Repair'],
     ['EO-1540', 'Engine Oil 15W-40', '18 公升装', '公升', 216, [], 'Repair'],
   ];
-  parts.forEach(([code, name, spec, unit, stock, groups, category]) => {
-    D[`parts/${code}`] = { code, name, spec, unit, stock, groups, category, syncedAt: at(0, 8, 30) };
+  parts.forEach(([code, name, spec, unit, _stock, groups, category]) => {
+    D[`parts/${code}`] = { code, name, spec, unit, groups, category, updatedAt: at(-30, 9, 0), updatedBy: '陈文杰' };
   });
 
   const machines: any[] = [
@@ -185,13 +185,13 @@ export function demoSeed(): Record<string, any> {
   n('n1', 'clerk@role', 'WS-2026-0138 轮到你处理', '黄志明已完成维修 · 顺通货运 · JTA 1182', '/worksheets/w138', 'blue', -1);
   n('n2', 'mechanic@role', 'JQT 1408 明天复验', '今天要完成 WS-2026-0151', '/worksheets/w151', 'amber', 0);
   n('n3', 'admin@role', '2 张工作表等你检查', 'WS-2026-0133', '/worksheets/w133', 'amber', 0);
-  n('n4', 'warehouse@role', '2 项零件库存为 0', 'Leaf Spring、Brake Master Pump', '/parts', 'amber', 0);
+  n('n4', 'warehouse@role', 'WS-2026-0136 零件不足，需要订货', '液压油管 · 南方机械租赁 · 到货后在工作表标为已领料', '/worksheets/w136', 'amber', 0);
   addSearchFields(D);
   if (typeof localStorage !== 'undefined' && localStorage.getItem('weehong-demo-big') === '1') addBigData(D);
   return D;
 }
 
-/** Lower-case copies used for prefix search (the AutoCount sync writes the same fields). */
+/** Lower-case copies used for prefix search (the system writes the same fields when saving). */
 function addSearchFields(D: Record<string, any>) {
   Object.entries(D).forEach(([p, d]) => {
     if (/^(parts|customers)\/[^/]+$/.test(p)) d.nameLower = String(d.name || '').toLowerCase();
@@ -207,7 +207,7 @@ function addBigData(D: Record<string, any>) {
   const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   for (let i = 0; i < 3000; i++) {
     const name = `${words[i % 20]} ${words[(i * 7) % 20]} ${100 + (i % 900)}`;
-    D[`parts/BIG-${i}`] = { code: `BIG-${i}`, name, nameLower: name.toLowerCase(), spec: '', unit: '个', stock: i % 13 === 0 ? 0 : (i % 40) + 1, groups: [], hasPos: false, category: cats[i % 3] };
+    D[`parts/BIG-${i}`] = { code: `BIG-${i}`, name, nameLower: name.toLowerCase(), spec: '', unit: '个', groups: [], hasPos: false, category: cats[i % 3] };
   }
   for (let i = 0; i < 1500; i++) { const n = `Customer ${i} Sdn Bhd`; D[`customers/BC${i}`] = { name: n, nameLower: n.toLowerCase() }; }
   for (let i = 0; i < 2000; i++) D[`inspections/old${i}`] = { plate: `JZ${String(1000 + i)}`, customer: `Customer ${i % 1500} Sdn Bhd`, result: 'pass', stage: 'done', attempt: 1, history: [{ date: day(-30 - i), result: 'pass' }], invoicedAt: `${day(-30 - (i % 700))}T10:00:00.000Z`, createdAt: `${day(-40 - i)}T10:00:00.000Z` };

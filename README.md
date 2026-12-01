@@ -1,6 +1,6 @@
 # 维修工作表系统（weehong-workspace）
 
-器械维修公司的网页管理系统：工作表（维修流程）、零件库（AutoCount）、机械租赁、验车服务、交通运输、日历、通知。
+器械维修公司的网页管理系统：工作表（维修流程）、零件库（本系统管理）、机械租赁、验车服务、交通运输、日历、通知。
 
 - 网页：React + TypeScript（Vite），部署在 **Cloudflare Pages**
 - 登录、数据库、照片：**Firebase**（Google 登录、Firestore、Storage、Cloud Messaging）

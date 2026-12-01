@@ -42,24 +42,17 @@ export async function syncAutoCount(env: Env) {
     const headers = await login(env);
     const machineGroups = (env.AUTOCOUNT_MACHINE_GROUPS || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
     const items = await getList(env, env.AUTOCOUNT_ITEMS_PATH!, headers);
-    const parts: { path: string; data: any }[] = [];
+    // Parts are kept in the system itself (not synced); only machines and customers come from AutoCount.
     const machinesIn: any[] = [];
     for (const it of items) {
       const code = String(pick(it, 'ItemCode', 'itemCode', 'code') || '').trim();
       if (!code) continue;
       const group = String(pick(it, 'ItemGroup', 'itemGroup', 'GroupCode') || '').toUpperCase();
       const name = String(pick(it, 'Description', 'description', 'ItemName', 'name') || code);
-      if (machineGroups.includes(group)) { machinesIn.push({ it, code, name }); continue; }
-      parts.push({ path: `parts/${safeId(code)}`, data: {
-        code, name, nameLower: name.toLowerCase(),
-        spec: String(pick(it, 'Desc2', 'FurtherDescription', 'Specification', 'spec') || ''),
-        unit: String(pick(it, 'BaseUOM', 'UOM', 'SalesUOM', 'uom') || ''),
-        stock: Number(pick(it, 'BalQty', 'BalanceQty', 'Qty', 'StockBalance', 'balQty') ?? 0),
-        syncedAt: t,
-      } });
+      if (machineGroups.includes(group)) machinesIn.push({ it, code, name });
     }
     // Only items that changed since the last sync are written (a fingerprint per item is kept in KV):
-    // re-writing thousands of unchanged parts every 15 minutes would cost a write each time.
+    // re-writing every unchanged machine every 15 minutes would cost a write each time.
     const prev: Record<string, string> = JSON.parse((await env.KV.get('autocount_hashes')) || '{}');
     const next: Record<string, string> = {};
     const changed = (list: { path: string; data: any }[]) => list.filter(({ path, data }) => {
@@ -68,8 +61,6 @@ export async function syncAutoCount(env: Env) {
       next[path] = h;
       return prev[path] !== h;
     });
-    const partWrites = changed(parts);
-    await upsertMany(env, partWrites);
 
     // Machines: keep the system's own fields (status, location, rental) and set defaults for new ones.
     // A machine is new if it was never synced before (no fingerprint), so no read of every machine is needed.
@@ -96,7 +87,7 @@ export async function syncAutoCount(env: Env) {
       customers = list.length;
     }
     await env.KV.put('autocount_hashes', JSON.stringify(next));
-    const counts = { parts: parts.length, machines: machinesIn.length, customers, written: partWrites.length + machineWrites.length };
+    const counts = { machines: machinesIn.length, customers, written: machineWrites.length };
     await status({ configured: true, lastRun: t, lastSuccess: t, lastError: '', counts });
     return counts;
   } catch (e: any) {

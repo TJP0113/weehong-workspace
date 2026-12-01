@@ -1,0 +1,74 @@
+/* Add or edit a part. Parts are kept in this system (not synced from AutoCount). */
+import { useState } from 'react';
+import { useApp } from '../lib/app';
+import { store } from '../lib/store';
+import type { Part } from '../lib/types';
+import { now } from '../lib/utils';
+import { Icon } from './Icon';
+import { Modal, useUi } from './ui';
+
+const safeId = (s: string) => s.trim().replace(/[\/\s]+/g, '-');
+
+/** Saves a part and returns it (with its id). A part without a code gets one made up, P-xxxx. */
+export async function savePart(p: Partial<Part> & { name: string }, by: string, id?: string): Promise<Part> {
+  const name = p.name.trim();
+  const groups = p.groups || [];
+  const data = {
+    name, nameLower: name.toLowerCase(), code: (p.code || '').trim(), spec: (p.spec || '').trim(), unit: (p.unit || '').trim(),
+    category: p.category || '', groups, hasPos: groups.length > 0, updatedAt: now(), updatedBy: by,
+  };
+  if (id) { await store.update(`parts/${id}`, data); return { ...data, id } as Part; }
+  const newId = data.code ? safeId(data.code) : `P-${Date.now().toString(36).toUpperCase()}`;
+  if (data.code && (await store.get(`parts/${newId}`))) throw new Error(`编号 ${data.code} 已经有零件在用`);
+  const row = { ...data, code: data.code || newId };
+  await store.set(`parts/${newId}`, row);
+  return { ...row, id: newId } as Part;
+}
+
+export function PartForm({ part, initialName = '', onClose, onSaved }: { part?: Part; initialName?: string; onClose: () => void; onSaved?: (p: Part) => void }) {
+  const { general, positions, staff } = useApp();
+  const { toast } = useUi();
+  const [f, setF] = useState<Partial<Part>>(part ? { ...part } : { name: initialName, category: '', groups: [] });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const set = (k: keyof Part, v: unknown) => setF({ ...f, [k]: v });
+  const groups = f.groups || [];
+  const cats = [...new Set([...general.partCategories, ...(f.category ? [f.category] : [])])];
+  const save = async () => {
+    setBusy(true); setErr('');
+    try {
+      const saved = await savePart({ ...f, name: f.name || '' }, staff!.name, part?.id);
+      toast(part ? `已修改 ${saved.name}` : `已新增零件 ${saved.name}`);
+      onSaved?.(saved);
+      onClose();
+    } catch (e: any) { setErr(e.message); }
+    setBusy(false);
+  };
+  return (
+    <Modal title={part ? '修改零件' : '新增零件'} sub="零件资料只在本系统，不会改动 AutoCount" onClose={onClose}>
+      <div className="field"><label htmlFor="pf-name">零件名称 *</label><input id="pf-name" className="input" autoFocus value={f.name || ''} onChange={(e) => set('name', e.target.value)} placeholder="例如：Brake Shoes / Disc Pad" /></div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+        <div className="field"><label htmlFor="pf-code">零件编号（选填）</label><input id="pf-code" className="input" value={f.code || ''} disabled={!!part} onChange={(e) => set('code', e.target.value)} placeholder="不填会自动编号" /></div>
+        <div className="field"><label htmlFor="pf-unit">单位</label><input id="pf-unit" className="input" value={f.unit || ''} onChange={(e) => set('unit', e.target.value)} placeholder="个 / 套 / 支 / 公升" /></div>
+      </div>
+      <div className="field"><label htmlFor="pf-spec">规格（选填）</label><input id="pf-spec" className="input" value={f.spec || ''} onChange={(e) => set('spec', e.target.value)} /></div>
+      <div className="field"><span className="lbl">快速勾选分类（新建工作表时按分类显示）</span>
+        <div className="chips" role="radiogroup" aria-label="分类">
+          <button type="button" role="radio" aria-checked={!f.category} className={`choice ${!f.category ? 'on' : ''}`} onClick={() => set('category', '')}>不分类</button>
+          {cats.map((c) => <button key={c} type="button" role="radio" aria-checked={f.category === c} className={`choice ${f.category === c ? 'on' : ''}`} onClick={() => set('category', c)}>{c}</button>)}
+        </div>
+      </div>
+      <div className="field"><span className="lbl">位置区分（加入工作表时要选哪个位置）</span>
+        <div className="chips" role="group" aria-label="位置区分，可多选">
+          {positions.map((g) => { const on = groups.includes(g.id); return <button key={g.id} type="button" aria-pressed={on} className={`choice ${on ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => set('groups', on ? groups.filter((x) => x !== g.id) : [...groups, g.id])}>{on && <Icon name="check" size={13} stroke={3} />}{g.name}</button>; })}
+          {positions.length === 0 && <span className="small muted">还没有位置选项组，可以在设置 · 零件位置区分新增</span>}
+        </div>
+      </div>
+      {err && <span className="small" style={{ color: 'var(--red-ink)' }}>{err}</span>}
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+        <button className="btn ghost" type="button" onClick={onClose}>取消</button>
+        <button className="btn" type="button" disabled={busy || !(f.name || '').trim()} onClick={save}>{busy ? '保存中…' : part ? '保存' : '新增零件'}</button>
+      </div>
+    </Modal>
+  );
+}
