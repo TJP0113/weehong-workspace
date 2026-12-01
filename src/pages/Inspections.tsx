@@ -141,7 +141,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   );
 }
 
-type Tab = 'notify' | 'book' | 'service' | 'inspect' | 'after' | 'retest' | 'done';
+type Tab = 'today' | 'notify' | 'book' | 'service' | 'inspect' | 'after' | 'retest' | 'done';
 
 export default function Inspections() {
   const { can, statuses } = useApp();
@@ -160,6 +160,7 @@ export default function Inspections() {
   const all = (rows || []).filter((x) => stageOf(x) !== 'done' || Date.now() - new Date(doneAt(x)).getTime() <= DONE_DAYS * 864e5);
   const inTab = (x: Inspection, k: Tab) => {
     const s = stageOf(x);
+    if (k === 'today') return x.date === t0 && ['service', 'inspect'].includes(s);
     if (k === 'after') return ['renew', 'handover', 'invoice'].includes(s);
     if (k === 'retest') return needsRetest(x);
     return s === k;
@@ -173,7 +174,6 @@ export default function Inspections() {
   const { shown, pager, reset } = usePaged(list, 12);
   // latest worksheet made for this inspection
   const wsOf = (i: Inspection) => (wss || []).find((w) => w.id === i.worksheetId) || (wss || []).find((w) => w.source?.kind === 'inspection' && w.source.id === i.id);
-  const upcoming = sorted.filter((x) => ['service', 'inspect'].includes(stageOf(x)) && x.date && x.date >= t0).sort((a, b) => (a.date! > b.date! ? 1 : -1)).slice(0, 4);
   const pick = (k: Tab) => { setTab(tab === k ? null : k); reset(); }; // press the chosen tab again to see everything
   const switcher = <DSeg value={view} onChange={setView} label="验车页面" tabs={[{ k: 'flow', l: '验车流程', n: all.length }, { k: 'fleet', l: '顾客名单', n: soon, red: true }]} />;
   return (
@@ -182,24 +182,8 @@ export default function Inspections() {
         kicker={<span className="datechip">通知顾客 → 预定日期 → 维修保养 → 验车 → 交车开单</span>}
         title={<>验车<br />服务</>}
         actions={can('inspection.edit') && <button className="btn" type="button" onClick={() => setAdd(true)}><Icon name="plus" />登记验车</button>}
-        left={
-          <section className="card" aria-label="近期验车日程">
-            <div className="col" style={{ gap: 2 }}><h2>近期验车日程</h2><span className="k">已同步到 Google 日历</span></div>
-            {!rows ? <Loading n={1} /> : upcoming.length === 0 ? <p className="k" style={{ margin: 0 }}>没有已预定的验车</p> : upcoming.map((i) => {
-              const w = wsOf(i);
-              const s = stageOf(i);
-              const ready = s === 'inspect' || (w && READY.includes(w.status));
-              return (
-                <Link key={i.id} to={`/inspections/${i.id}`} className="sub" style={{ display: 'flex', alignItems: 'center', gap: 12, textDecoration: 'none', padding: '10px 12px' }}>
-                  <div style={{ width: 40, textAlign: 'center' }}><b style={{ fontSize: '1.3rem', fontWeight: 300, color: i.date === t0 ? 'var(--amber-ink)' : undefined }}>{Number(i.date!.slice(8))}</b><div className="small muted">{relDay(i.date) === '今天' ? '今天' : `${Number(i.date!.slice(5, 7))} 月`}</div></div>
-                  <div className="two"><b className="ell">{i.plate} · {i.customer}</b><span className="ell" style={{ color: ready ? 'var(--green-ink)' : w?.status === 'waiting_parts' ? 'var(--amber-ink)' : undefined }}>{s === 'inspect' ? stageLabel(i) : !w ? '还没安排维修 / 保养' : ready ? '维修保养完成，可以验车' : `保养：${statusOf(statuses, w.status).label}`}</span></div>
-                </Link>
-              );
-            })}
-          </section>
-        }
         side={<GlassStat title="验车概况" items={[
-          { n: soon, unit: '辆', label: `${NOTIFY_DAYS} 天内到期`, tone: soon ? 'amber' : undefined, onClick: () => setView('fleet'), on: view === 'fleet' },
+          { n: n('today'), unit: '辆', label: '今天验车', tone: n('today') ? 'amber' : undefined, onClick: () => { setView('flow'); pick('today'); }, on: view === 'flow' && tab === 'today' },
           { n: n('book'), unit: '辆', label: '待预定', onClick: () => pick('book'), on: tab === 'book' },
           { n: n('inspect'), unit: '辆', label: '验车', onClick: () => pick('inspect'), on: tab === 'inspect' },
           { n: n('retest'), unit: '辆', label: '需复验', tone: n('retest') ? 'red' : undefined, onClick: () => pick('retest'), on: tab === 'retest' },
