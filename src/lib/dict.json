@@ -437,5 +437,7 @@
   "零件 · {0} 项": ["Parts · {0}", "Alat ganti · {0}"],
   "已通知 {0} 次 · 最近 {1}": ["Notified {0} times · last {1}", "Dimaklumkan {0} kali · terkini {1}"],
   "{0} 建立 · {1}": ["Created by {0} · {1}", "Dicipta oleh {0} · {1}"],
-  "{0} 至 {1}": ["{0} to {1}", "{0} hingga {1}"]
+  "{0} 至 {1}": ["{0} to {1}", "{0} hingga {1}"],
+  "有待料": ["Short of parts", "Kurang alat ganti"],
+  "{0} 项零件": ["{0} parts", "{0} alat ganti"]
 }

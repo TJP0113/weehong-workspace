@@ -12,7 +12,6 @@ export default function Statuses() {
   const { toast } = useUi();
   const edit = can('settings.edit');
   const [list, setList] = useState<StatusDef[]>(statuses);
-  const [days, setDays] = useState(general.overdueDays);
   const set = (i: number, p: Partial<StatusDef>) => setList(list.map((s, j) => (j === i ? { ...s, ...p } : s)));
   return (
     <section className="card">
@@ -26,12 +25,7 @@ export default function Statuses() {
           <Pill tone={s.tone}>{s.label}</Pill>
         </div>
       ))}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <label htmlFor="od">同一个状态停留超过</label>
-        <input id="od" className="input" style={{ width: 80 }} type="number" min={1} value={days} disabled={!edit} onChange={(e) => setDays(Number(e.target.value) || 5)} />
-        <span>天，标为超时并提醒管理员</span>
-      </div>
-      {edit && <button className="btn" style={{ alignSelf: 'flex-start' }} type="button" onClick={async () => { await store.set('settings/statuses', { list }); await store.update('settings/general', { overdueDays: days }); toast('已保存'); }}>保存</button>}
+      {edit && <button className="btn" style={{ alignSelf: 'flex-start' }} type="button" onClick={async () => { await store.set('settings/statuses', { list }); toast('已保存'); }}>保存</button>}
     </section>
   );
 }

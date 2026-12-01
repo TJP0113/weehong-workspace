@@ -51,14 +51,13 @@ export function Layout({ children }: { children: ReactNode }) {
   const counts = useMemo(() => {
     const ws = open || [];
     const mine = ws.filter((w) => statusOf(statuses, w.status).owner === role && (role !== 'mechanic' || !assigneesOf(w).length || isAssignedTo(w, staff?.id))).length;
-    const overdue = ws.filter((w) => daysSince(w.statusSince) > general.overdueDays).length;
     return {
       home: mine,
-      board: overdue,
+      board: 0,
       insp: (insp || []).filter((i) => i.result === 'booked').length,
       route: (trips || []).filter((x) => x.status !== 'done').length,
     };
-  }, [open, insp, trips, role, statuses, staff?.id, general.overdueDays]);
+  }, [open, insp, trips, role, statuses, staff?.id]);
 
   // sound + toast when a new notification arrives while the system is open
   const seen = useRef<number | null>(null);

@@ -44,7 +44,7 @@ export default function Home() {
   const closedWs = useCollection<Worksheet>('worksheets', { where: [['status', '==', 'closed'], ['statusSince', '>=', mondayD]] });
   const monthStarts = Array.from({ length: 13 }, (_, i) => { const d = new Date(t00.slice(0, 7) + '-01'); d.setMonth(d.getMonth() - 11 + i); return d.toISOString().slice(0, 7); });
   const monthCounts = monthStarts.slice(0, 12).map((m, i) => useCount('worksheets', { where: [['status', '==', 'closed'], ['statusSince', '>=', m], ['statusSince', '<', monthStarts[i + 1]]] })); // eslint-disable-line react-hooks/rules-of-hooks
-  const [scope, setScope] = useState<'all' | 'mine' | 'late'>('all');
+  const [scope, setScope] = useState<'all' | 'mine' | 'parts'>('all');
   const [tab, setTab] = useBackState<'todo' | 'ws' | 'notes' | null>('home.tab', null);
   const [typeF, setTypeF] = useState('');
   const [whoF, setWhoF] = useState('');
@@ -60,7 +60,6 @@ export default function Home() {
     if (!open || !insp || !orders || !trips || !machines || !parts) return null;
     const t0 = today();
     const st = (k: string) => statusOf(statuses, k);
-    const overdue = open.filter((w) => daysSince(w.statusSince) > general.overdueDays);
     const ws = (w: Worksheet, cta: string, tone: Tone = 'blue', tag?: string): Todo => ({
       tone, tag: tag || st(w.status).label, title: `${w.no} · ${w.plate || w.model || ''}`,
       sub: `${w.customer || ''} · ${st(w.status).label}第 ${daysSince(w.statusSince) + 1} 天${w.waitingParts ? ' · 有零件待料' : ''}`, cta, href: `/worksheets/${w.id}`, wsId: w.id,
@@ -74,7 +73,7 @@ export default function Home() {
       mine.sort((a, b) => (a.status === 'repairing' ? -1 : 1) - (b.status === 'repairing' ? -1 : 1));
       const soon = insp.filter((i) => i.date && daysBetween(t0, i.date) <= 1 && mine.some((w) => w.id === i.worksheetId));
       soon.forEach((i) => { const w = mine.find((x) => x.id === i.worksheetId)!; todos.push({ ...ws(w, '继续维修', 'amber', '注意'), sub: `${fmtMD(i.date)} 验车，要在之前完成` }); });
-      mine.filter((w) => !soon.some((i) => i.worksheetId === w.id)).forEach((w) => todos.push(ws(w, w.status === 'pending' ? '开始维修' : '继续维修', daysSince(w.statusSince) > general.overdueDays ? 'red' : 'blue')));
+      mine.filter((w) => !soon.some((i) => i.worksheetId === w.id)).forEach((w) => todos.push(ws(w, w.status === 'pending' ? '开始维修' : '继续维修', 'blue')));
       myTrips.filter((x) => x.driver === staff!.id).forEach((x) => todos.push({ tone: 'blue', tag: '行程', title: `${x.no} · ${x.title}`, sub: `${x.stops.length} 个地点 · ${x.vehicle || ''}`, cta: '打开路线', href: '/transport' }));
       stats.push({ n: `${mine.length} 张`, label: '我负责的工作表' }, { n: `${soon.length} 张`, label: '明天前要验车', tone: soon.length ? 'amber' : undefined }, { n: `${myTrips.filter((x) => x.driver === staff!.id).length} 趟`, label: '今天的运输行程', href: '/transport' });
     } else if (role === 'warehouse') {
@@ -100,14 +99,13 @@ export default function Home() {
       stats.push({ n: `${mine.length} 张`, label: '维修完成，等你处理', tone: mine.length ? 'amber' : undefined }, { n: `${inspToday.length} 辆`, label: '今天验车', tone: inspToday.length ? 'amber' : undefined, href: '/inspections' }, { n: `${orders.filter((o) => o.step === 2).length} 单`, label: '待安排运输', href: '/rentals' });
     } else {
       const toReview = open.filter((w) => w.status === 'review');
-      overdue.forEach((w) => todos.push(ws(w, '查看工作表', 'red', '超时')));
       toReview.forEach((w) => todos.push(ws(w, '开始检查', 'amber')));
       dueCars(fleet || [], insp || []).forEach((c) => { const d = daysBetween(t0, c.expiry); todos.push({ tone: d < 0 ? 'red' : 'amber', tag: '验车到期', title: `${c.plate} · ${c.customer}`, sub: `${fmtMD(c.expiry)} ${d < 0 ? `已过期 ${-d} 天` : `到期，还有 ${d} 天`} · WhatsApp 通知顾客来保养 / 验车`, cta: '通知顾客', href: '/inspections?view=fleet' }); });
       orders.filter((o) => o.step === 1 && !o.mechanic).forEach((o) => todos.push({ tone: 'blue', tag: '订单', title: `${o.no} · ${o.client}`, sub: '还没委派维修员', cta: '委派', href: `/rentals/${o.machineCode}` }));
-      stats.push({ n: `${toReview.length} 张`, label: '等你检查', tone: toReview.length ? 'amber' : undefined }, { n: `${overdue.length} 张`, label: `超过 ${general.overdueDays} 天未推进`, tone: overdue.length ? 'red' : undefined, href: '/board' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
+      stats.push({ n: `${toReview.length} 张`, label: '等你检查', tone: toReview.length ? 'amber' : undefined }, { n: `${open.filter((w) => (w.waitingParts || 0) > 0).length} 张`, label: '有零件待料', tone: open.some((w) => (w.waitingParts || 0) > 0) ? 'amber' : undefined, href: '/board' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
     }
     return { todos, stats, summary: todos.length ? `有 ${todos.length} 件事要处理` : '目前没有待处理的事' };
-  }, [open, insp, fleet, wh.need, wh.orders, orders, trips, machines, parts, zeroStock, role, staff, statuses, general.overdueDays]);
+  }, [open, insp, fleet, wh.need, wh.orders, orders, trips, machines, parts, zeroStock, role, staff, statuses]);
 
   const markAll = async () => {
     await Promise.all(unread.map((n) => store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] })));
@@ -117,11 +115,10 @@ export default function Home() {
   const hello = hour < 12 ? '早安' : hour < 18 ? '午安' : '晚安';
   const t0 = today();
   const ws = open || [];
-  const isLate = (w: Worksheet) => daysSince(w.statusSince) > general.overdueDays;
   const isMine = (w: Worksheet) => isAssignedTo(w, staff!.id) || statusOf(statuses, w.status).owner === role;
-  const scoped = ws.filter((w) => (scope === 'mine' ? isMine(w) : scope === 'late' ? isLate(w) : true));
+  const scoped = ws.filter((w) => (scope === 'mine' ? isMine(w) : scope === 'parts' ? (w.waitingParts || 0) > 0 : true));
   const cnt = (k: string) => scoped.filter((w) => w.status === k).length;
-  const late = ws.filter(isLate);
+  const short = ws.filter((w) => (w.waitingParts || 0) > 0);
 
   // closed per weekday this week (Mon..Sat) and per month (last 12)
   const monday = (() => { const d = new Date(t0); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return d.toISOString().slice(0, 10); })();
@@ -181,15 +178,15 @@ export default function Home() {
               <div><b className="num">{scoped.filter((w) => ['repaired', 'clerk', 'review'].includes(w.status)).length}</b><span>文员 / 检查</span></div>
             </div>
             <div className="seg" role="tablist" aria-label="范围">
-              {([['all', '全部'], ['mine', '我负责'], ['late', '超时']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={scope === k} className={scope === k ? 'on' : ''} style={{ flex: 1 }} onClick={() => { setScope(k); setPage(0); setTab('ws'); }}>{l}</button>)}
+              {([['all', '全部'], ['mine', '我负责'], ['parts', '有待料']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={scope === k} className={scope === k ? 'on' : ''} style={{ flex: 1 }} onClick={() => { setScope(k); setPage(0); setTab('ws'); }}>{l}</button>)}
             </div>
           </section>
           <div className="duo">
-            <section className="card" aria-label="超时">
-              <h2>超时</h2>
-              <b className="bigone num">{late.length}<small style={{ color: late.length ? 'var(--red-ink)' : undefined }}> 张</small></b>
-              <div className="meter"><i style={{ width: `${ws.length ? (late.length / ws.length) * 100 : 0}%` }} /></div>
-              <div className="k" style={{ display: 'flex', justifyContent: 'space-between' }}><span>超过 {general.overdueDays} 天</span><span>共 {ws.length} 张</span></div>
+            <section className="card" aria-label="有零件待料">
+              <h2>有零件待料</h2>
+              <b className="bigone num">{short.length}<small style={{ color: short.length ? 'var(--amber-ink)' : undefined }}> 张</small></b>
+              <div className="meter"><i style={{ width: `${ws.length ? (short.length / ws.length) * 100 : 0}%` }} /></div>
+              <div className="k" style={{ display: 'flex', justifyContent: 'space-between' }}><span>{short.reduce((a, w) => a + (w.waitingParts || 0), 0)} 项零件</span><span>共 {ws.length} 张</span></div>
             </section>
             <section className="card" aria-label="本月结案">
               <h2>本月结案</h2>
@@ -235,7 +232,7 @@ export default function Home() {
         ))}
 
         {curTab === 'ws' && (!open ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的工作表</p> : (
-          <WsRows rows={shown} isLate={isLate} />
+          <WsRows rows={shown} />
         ))}
 
         {curTab === 'notes' && (

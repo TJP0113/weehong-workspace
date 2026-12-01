@@ -302,7 +302,6 @@ export interface GeneralSettings {
   vehicles: string[];
   machineKinds: string[];
   partCategories: string[];
-  overdueDays: number;
 }
 
 export type Perm =

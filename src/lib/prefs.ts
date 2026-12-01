@@ -12,7 +12,6 @@ export interface Prefs {
 }
 export const NOTIFY_KINDS = [
   { key: 'mine', label: '轮到我处理的工作表' },
-  { key: 'overdue', label: '超时提醒' },
   { key: 'due', label: '验车、保养、租期到期' },
   { key: 'trip', label: '交通运输行程更新' },
   { key: 'digest', label: '每天早上的待办摘要' },

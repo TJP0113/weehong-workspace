@@ -43,14 +43,10 @@ export async function testPush(env: Env, email: string) {
 const note = (env: Env, to: string, title: string, body: string, href: string, tone: string, kind: string) =>
   addDoc(env, 'notifications', { to, title, body, href, tone, kind, createdAt: nowIso(), readBy: [], pushed: false });
 
-/** Every morning (08:00 Malaysia time): overdue, due today, rentals ending, daily summary. */
+/** Every morning (08:00 Malaysia time): due today, rentals ending, daily summary. */
 export async function dailyReminders(env: Env) {
   const today = myDate();
-  const general: any = (await getDoc(env, 'settings/general')) || {};
-  const overdueDays = general.overdueDays || 5;
   const open = await query(env, 'worksheets', [['status', 'NOT_EQUAL', 'closed']]);
-  const old = open.filter((w: any) => w.statusSince && (Date.now() - Date.parse(w.statusSince)) / 864e5 > overdueDays);
-  for (const w of old.slice(0, 10)) await note(env, 'admin@role', `${w.no} 已超过 ${overdueDays} 天未推进`, `${w.customer || ''} ${w.plate || ''}`, `/worksheets/${w.id}`, 'red', 'overdue');
 
   const insp = await query(env, 'inspections', [['date', 'EQUAL', today]]);
   for (const i of insp) await note(env, 'clerk@role', `今天验车：${i.plate}`, `${i.customer}${i.place ? ` · ${i.place}` : ''}`, `/inspections/${i.id}`, 'amber', 'due');

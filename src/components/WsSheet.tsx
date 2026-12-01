@@ -30,11 +30,10 @@ export function useWsActions() {
 }
 
 export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
-  const { statuses, general } = useApp();
+  const { statuses } = useApp();
   const { canMove, canHold, move } = useWsActions();
   const s = statusOf(statuses, w.status);
   const d = daysSince(w.statusSince);
-  const late = d > general.overdueDays;
   const next = NEXT_STEP[w.status];
   const nextOwner = next ? statusOf(statuses, next[0]).owner : '';
   const holds = HOLD_STATES.filter((k) => canHold(w, k));
@@ -43,7 +42,7 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
     <Sheet label={`工作表 ${w.no}`} onClose={onClose} badge={w.plate || w.machineCode || w.no} title={w.customer || '—'} sub={`${w.no}${w.model ? ` · ${w.model}` : ''}`}
       chips={<>
         <span className="dchip">{s.label}</span>
-        <span className={`dchip ${late ? 'red' : ''}`}>第 {d + 1} 天{late ? ' · 超时' : ''}</span>
+        <span className="dchip">第 {d + 1} 天</span>
         <span className="dchip">{wsTypesLabel(w)}</span>
         {(w.waitingParts || 0) > 0 && w.status !== 'closed' && <span className="dchip hold">{w.waitingParts} 项待料</span>}
       </>}

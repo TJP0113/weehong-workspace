@@ -16,7 +16,7 @@ export default function Board() {
   const { statuses, general, staff, role, can } = useApp();
   const { toast } = useUi();
   const open = useOpenWorksheets();
-  const [filter, setFilter] = useState<'all' | 'mine' | 'late'>('all');
+  const [filter, setFilter] = useState<'all' | 'mine'>('all');
   const [selId, setSelId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
@@ -24,9 +24,7 @@ export default function Board() {
   const cols = statuses.filter((s) => s.key !== 'closed' && !HOLD_STATES.includes(s.key));
   const colOf = (status: string) => (HOLD_STATES.includes(status) ? 'repairing' : status);
   const all = open || [];
-  const isLate = (d: number) => d > general.overdueDays;
-  const rows = all.filter((w) => filter === 'all' || (filter === 'mine' ? isAssignedTo(w, staff!.id) || w.createdBy === staff!.id : isLate(daysSince(w.statusSince))));
-  const late = all.filter((w) => isLate(daysSince(w.statusSince))).length;
+  const rows = all.filter((w) => filter === 'all' || isAssignedTo(w, staff!.id) || w.createdBy === staff!.id);
   const n = (keys: string[]) => all.filter((w) => keys.includes(w.status)).length;
   const sel = all.find((w) => w.id === selId) || null;
   const dragged = all.find((w) => w.id === dragId) || null;
@@ -49,22 +47,19 @@ export default function Board() {
   return (
     <>
       <PageHero label="工作表看板"
-        kicker={<><span className="datechip">{all.length} 张进行中</span>{late > 0 && <span className="datechip warn">{late} 张超过 {general.overdueDays} 天未推进</span>}</>}
+        kicker={<span className="datechip">{all.length} 张进行中</span>}
         title={<>工作表<br />看板</>}
-        sub="点卡片查看详情并推进；也可以把卡片拖到亮起的一栏。超时会标红"
+        sub="点卡片查看详情并推进；也可以把卡片拖到亮起的一栏"
         actions={can('ws.create') && <Link className="btn" to="/worksheets/new"><Icon name="plus" />新建工作表</Link>}
         side={<GlassStat title="各阶段" items={[
           { n: n(['pending']), label: '待维修' },
           { n: n(['repairing', ...HOLD_STATES]), label: '维修中' },
           { n: n(HOLD_STATES), label: '等待零件 / 顾客', tone: n(HOLD_STATES) ? 'amber' : undefined },
           { n: n(['repaired', 'clerk', 'review']), label: '文员 / 检查' },
-        ]}>
-          <div className="meter" title="超时比例"><i style={{ width: `${all.length ? (late / all.length) * 100 : 0}%`, background: late ? 'var(--red)' : undefined }} /></div>
-          <div className="k" style={{ display: 'flex', justifyContent: 'space-between' }}><span>超时 {late} 张</span><span>共 {all.length} 张</span></div>
-        </GlassStat>}
+        ]} />}
       />
       <DarkZone label="看板" bar={<>
-        <DSeg label="筛选" value={filter} onChange={setFilter} tabs={[{ k: 'all', l: '全部', n: all.length }, { k: 'mine', l: '我负责的' }, { k: 'late', l: '超时', n: late, red: true }]} />
+        <DSeg label="筛选" value={filter} onChange={setFilter} tabs={[{ k: 'all', l: '全部', n: all.length }, { k: 'mine', l: '我负责的' }]} />
         {can('ws.create') && <LimeAdd to="/worksheets/new" label="新建工作表" />}
       </>}>
         {!open ? <Loading /> : (
@@ -99,14 +94,14 @@ export default function Board() {
                     const d = daysSince(w.statusSince);
                     return (
                       <button key={w.id} type="button"
-                        className={`dkcard ${isLate(d) ? 'alert' : ''} ${dragId === w.id ? 'dragging' : ''}`}
+                        className={`dkcard ${dragId === w.id ? 'dragging' : ''}`}
                         draggable={canMove(w)}
                         onDragStart={(e) => { setDragId(w.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', w.id); }}
                         onDragEnd={() => { setDragId(null); setOverKey(null); }}
                         onClick={() => setSelId(w.id)}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                           <span className="dplate">{w.plate || w.machineCode || w.no}</span>
-                          <span className="num" style={{ fontWeight: 700, fontSize: '0.87rem', color: isLate(d) ? '#FF8A8F' : 'rgba(241,244,249,0.7)' }}>{d} 天</span>
+                          <span className="num" style={{ fontWeight: 700, fontSize: '0.87rem', color: 'rgba(241,244,249,0.7)' }}>{d} 天</span>
                         </div>
                         <b style={{ fontSize: '0.93rem', lineHeight: 1.35 }}>{w.customer}</b>
                         <span className="kd ell">{w.model}{w.assigneeName ? ` · ${w.assigneeName}` : ''}</span>

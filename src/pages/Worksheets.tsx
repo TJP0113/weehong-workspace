@@ -23,7 +23,6 @@ export default function Worksheets() {
   const rows = tab === 'open' ? openRows : closedRows;
   const list = (rows || []).filter((w) => (!typeF || wsTypesOf(w).includes(typeF as any)) && includesAny([w.no, w.plate, w.customer, w.model, w.serial], q)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
   const { shown, pager, reset } = usePaged(list, 20);
-  const isLate = (w: Worksheet) => w.status !== 'closed' && daysSince(w.statusSince) > general.overdueDays;
   const month = today().slice(0, 7);
   const o = openRows || [];
   return (
@@ -35,7 +34,6 @@ export default function Worksheets() {
         side={<GlassStat title="概况" items={[
           { n: o.length, unit: '张', label: '进行中', onClick: () => { setTab('open'); reset(); }, on: tab === 'open' },
           { n: o.filter((w) => w.waitingParts).length, unit: '张', label: '有零件待料', tone: o.some((w) => w.waitingParts) ? 'amber' : undefined },
-          { n: o.filter(isLate).length, unit: '张', label: '超时', tone: o.some(isLate) ? 'red' : undefined },
           { n: monthClosed ?? '—', unit: '张', label: '本月结案', onClick: () => { setTab('closed'); reset(); }, on: tab === 'closed' },
         ]} />}
       />
@@ -48,7 +46,7 @@ export default function Worksheets() {
         {tab === 'closed' && (closedRows?.length || 0) >= 48 * more && <button className="dbtn wide" type="button" onClick={() => setMore(more + 1)}>读取更早的</button>}
       </>}>
         {!rows ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的工作表</p> : (
-          <WsRows rows={shown} isLate={isLate} />
+          <WsRows rows={shown} />
         )}
       </DarkZone>
     </>
