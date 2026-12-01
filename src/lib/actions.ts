@@ -3,7 +3,7 @@ import { store } from './store';
 import { assigneesOf, type FieldDef, type Role, type Staff, type StatusDef, type Worksheet, type WorksheetType, type WsPart } from './types';
 import { now, pad, statusOf } from './utils';
 
-export async function nextNo(prefix: 'WS' | 'RO' | 'T') {
+export async function nextNo(prefix: 'WS' | 'RO' | 'T' | 'PO') {
   const y = new Date().getFullYear();
   const n = await store.nextNumber(`${prefix}-${y}`);
   return prefix === 'T' ? `T-${y}-${pad(n)}` : `${prefix}-${y}-${pad(n)}`;

@@ -8,6 +8,8 @@ import { useApp } from '../lib/app';
 import { type FleetCar } from '../lib/fleet';
 import { expiryLeft, stageLabel, stageOf } from '../lib/inspection';
 import { dueCars } from './InspFleet';
+import { useWarehouse } from './WarehouseOrders';
+import { isLate as poLate } from '../lib/purchasing';
 import { enablePush } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
 import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
@@ -22,6 +24,7 @@ export default function Home() {
   const inspAll = useCollection<Inspection>('inspections');
   const insp = inspAll?.filter((i) => stageOf(i) !== 'done');
   const fleet = useCollection<FleetCar>('inspFleet');
+  const wh = useWarehouse();
   const orders = useCollection<RentalOrder>('rentalOrders', { where: [['step', '<=', 3]] });
   const trips = useCollection<Trip>('trips', { where: [['date', '==', today()]] });
   const machines = useCollection<Machine>('machines');
@@ -65,8 +68,10 @@ export default function Home() {
       const pre = orders.filter((o) => o.step === 1 && !o.worksheetId);
       pre.forEach((o) => todos.push({ tone: 'amber', tag: '新', title: `${o.machineCode} 出租前检查`, sub: `${o.no} · ${o.client} · 需要开工作表`, cta: '新建工作表', href: `/worksheets/new?rental=${o.id}` }));
       unbooked.forEach((i) => todos.push({ tone: 'amber', tag: '新', title: `${i.plate} · ${i.customer}`, sub: `${fmtMD(i.date)} 验车 · 还没安排维修 / 保养`, cta: '新建工作表', href: `/worksheets/new?inspection=${i.id}` }));
+      if (wh.need?.length) todos.push({ tone: 'amber', tag: '订货', title: `${wh.need.length} 项待料零件还没向供应商订`, sub: wh.need.slice(0, 3).map((l) => `${l.part.name}（${l.ws.no}）`).join('、'), cta: '去订货', href: '/parts?view=orders' });
+      (wh.orders || []).filter(poLate).forEach((o) => todos.push({ tone: 'red', tag: '逾期', title: `${o.no} · ${o.supplier}`, sub: `预计 ${fmtMD(o.eta)} 到货，还没到 · ${o.items.map((i) => i.name).slice(0, 2).join('、')}`, cta: '查看订单', href: '/parts?view=orders' }));
       waiting.forEach((w) => todos.push(ws(w, '查看待料零件', 'amber')));
-      parts.slice(0, 3).forEach((p) => todos.push({ tone: 'amber', tag: '库存', title: `${p.name} 库存为 0`, sub: 'AutoCount', cta: '查看零件库', href: '/parts' }));
+      parts.slice(0, 3).forEach((p) => todos.push({ tone: 'amber', tag: '库存', title: `${p.name} 库存为 0`, sub: 'AutoCount', cta: '查看仓库', href: '/parts' }));
       stats.push({ n: `${pre.length + unbooked.length} 辆`, label: '等建工作表', tone: pre.length + unbooked.length ? 'amber' : undefined }, { n: `${parts.length} 项`, label: 'AutoCount 库存为 0', tone: parts.length ? 'amber' : undefined, href: '/parts' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
     } else if (role === 'clerk') {
       const mine = open.filter((w) => ['repaired', 'clerk'].includes(w.status));
@@ -87,7 +92,7 @@ export default function Home() {
       stats.push({ n: `${toReview.length} 张`, label: '等你检查', tone: toReview.length ? 'amber' : undefined }, { n: `${overdue.length} 张`, label: `超过 ${general.overdueDays} 天未推进`, tone: overdue.length ? 'red' : undefined, href: '/board' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
     }
     return { todos, stats, summary: todos.length ? `有 ${todos.length} 件事要处理` : '目前没有待处理的事' };
-  }, [open, insp, inspAll, fleet, orders, trips, machines, parts, role, staff, statuses, general.overdueDays]);
+  }, [open, insp, inspAll, fleet, wh.need, wh.orders, orders, trips, machines, parts, role, staff, statuses, general.overdueDays]);
 
   const markAll = async () => {
     await Promise.all(unread.map((n) => store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] })));

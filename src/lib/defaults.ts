@@ -62,6 +62,7 @@ export const DEFAULT_PERMISSIONS: Permissions = {
   'rent.ship': ['admin', 'clerk'],
   'rent.renew': ['admin', 'clerk'],
   'inspection.edit': ['admin', 'clerk'],
+  'parts.order': ['admin', 'warehouse'],
   'transport.edit': ['admin', 'clerk'],
   'settings.edit': ['admin'],
   'users.edit': ['admin'],

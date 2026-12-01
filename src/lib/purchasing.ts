@@ -1,0 +1,82 @@
+/* 仓库 · 供应商订货：待料零件 → 建立订单 → 下单（WhatsApp 供应商）→ 到货入库 → 通知维修员。 */
+import { useEffect, useMemo, useState } from 'react';
+import { nextNo } from './actions';
+import { notify } from './notify';
+import { store } from './store';
+import { assigneesOf, type POItem, type POStatus, type PurchaseOrder, type Role, type Staff, type Tone, type Worksheet, type WsPart } from './types';
+import { fmtDate, now, today } from './utils';
+
+export const PO_STATUS: Record<POStatus, { label: string; tone: Tone }> = {
+  draft: { label: '待下单', tone: 'amber' },
+  ordered: { label: '已下单', tone: 'blue' },
+  partial: { label: '部分到货', tone: 'amber' },
+  received: { label: '已到货', tone: 'green' },
+  cancelled: { label: '已取消', tone: 'grey' },
+};
+export const isOpen = (o: PurchaseOrder) => o.status === 'ordered' || o.status === 'partial';
+export const isLate = (o: PurchaseOrder) => isOpen(o) && !!o.eta && o.eta < today();
+export const supplierKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, '-').replace(/[\/#?]/g, '');
+const lineKey = (wsId?: string, partId?: string) => `${wsId}/${partId}`;
+
+export interface WaitingLine { ws: Worksheet; part: WsPart }
+
+/** 待料 part lines of every open worksheet that still has waiting parts. */
+export function useWaitingParts(open: Worksheet[] | undefined) {
+  const ids = (open || []).filter((w) => (w.waitingParts || 0) > 0).map((w) => w.id).sort().join(',');
+  const [map, setMap] = useState<Record<string, WsPart[]>>({});
+  useEffect(() => {
+    const list = ids.split(',').filter(Boolean);
+    const offs = list.map((id) => store.watch<WsPart>(`worksheets/${id}/parts`, { where: [['state', '==', 'waiting']] }, (rows) => setMap((m) => ({ ...m, [id]: rows as WsPart[] }))));
+    return () => offs.forEach((off) => off());
+  }, [ids]);
+  return useMemo<WaitingLine[] | undefined>(() => {
+    if (!open) return undefined;
+    return open.filter((w) => (w.waitingParts || 0) > 0).flatMap((w) => (map[w.id] || []).map((part) => ({ ws: w, part })));
+  }, [open, map]);
+}
+
+/** Waiting lines that are not on any order yet (draft or open orders count as ordered). */
+export function unordered(lines: WaitingLine[], orders: PurchaseOrder[]) {
+  const onOrder = new Set(orders.filter((o) => o.status !== 'cancelled' && o.status !== 'received').flatMap((o) => o.items.filter((i) => i.wsId).map((i) => lineKey(i.wsId, i.partId))));
+  return lines.filter((l) => !onOrder.has(lineKey(l.ws.id, l.part.id)));
+}
+/** The order a waiting line is on, if any. */
+export const orderFor = (l: WaitingLine, orders: PurchaseOrder[]) => orders.find((o) => o.status !== 'cancelled' && o.items.some((i) => i.wsId === l.ws.id && i.partId === l.part.id));
+
+export async function createOrder(staff: Staff, o: { supplier: string; phone: string; items: POItem[]; eta: string; note: string; send: boolean }) {
+  const no = await nextNo('PO');
+  const t = now();
+  const id = await store.add('purchaseOrders', { no, supplier: o.supplier.trim(), phone: o.phone.trim(), items: o.items, eta: o.eta, note: o.note, status: o.send ? 'ordered' : 'draft', createdAt: t, createdBy: staff.name, ...(o.send ? { orderedAt: t } : {}) });
+  if (o.supplier.trim()) await store.set(`suppliers/${supplierKey(o.supplier)}`, { name: o.supplier.trim(), ...(o.phone.trim() ? { phone: o.phone.trim() } : {}) }, true);
+  return { id, no };
+}
+
+export const markOrdered = (o: PurchaseOrder, eta: string) => store.update(`purchaseOrders/${o.id}`, { status: 'ordered', orderedAt: now(), eta });
+export const cancelOrder = (o: PurchaseOrder) => store.update(`purchaseOrders/${o.id}`, { status: 'cancelled' });
+
+/** Records arrivals. Fully arrived lines that belong to a worksheet become 已领料 there, and its mechanics are told. */
+export async function receive(o: PurchaseOrder, got: number[], staff: Staff) {
+  const items = o.items.map((it, n) => ({ ...it, received: Math.min(it.qty, (it.received || 0) + (got[n] || 0)) }));
+  const done = items.every((it) => (it.received || 0) >= it.qty);
+  await store.update(`purchaseOrders/${o.id}`, { items, status: done ? 'received' : 'partial', ...(done ? { receivedAt: now() } : {}) });
+  // worksheet lines that are now complete
+  const arrived = items.filter((it, n) => it.wsId && it.partId && (it.received || 0) >= it.qty && (o.items[n].received || 0) < it.qty);
+  const byWs = new Map<string, POItem[]>();
+  arrived.forEach((it) => byWs.set(it.wsId!, [...(byWs.get(it.wsId!) || []), it]));
+  for (const [wsId, list] of byWs) {
+    for (const it of list) await store.update(`worksheets/${wsId}/parts/${it.partId}`, { state: 'issued' });
+    const ws = await store.get<Worksheet>(`worksheets/${wsId}`);
+    if (!ws) continue;
+    const left = Math.max(0, (ws.waitingParts || 0) - list.length);
+    await store.update(`worksheets/${wsId}`, { waitingParts: left, updatedAt: now() });
+    const names = list.map((it) => `${it.name}${it.position ? `（${it.position}）` : ''}`).join('、');
+    const who: (string | { role: Role })[] = assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
+    await Promise.all(who.map((w) => notify(w, `${ws.no} 零件到了`, `${names}${left === 0 ? ' · 零件都齐了，可以继续维修' : ` · 还有 ${left} 项待料`}`, `/worksheets/${wsId}`, 'green')));
+  }
+  return { done, arrived: arrived.length, by: staff.name };
+}
+
+export function supplierText(o: { no?: string; supplier: string; items: POItem[]; eta?: string; note?: string }) {
+  const lines = o.items.map((it, n) => `${n + 1}. ${it.name}${it.code ? ` (${it.code})` : ''}${it.position ? ` ${it.position}` : ''} × ${it.qty}${it.unit ? ` ${it.unit}` : ''}`);
+  return `您好 ${o.supplier}，这里是 WEE HONG。${o.no ? `订单 ${o.no}：` : '想订以下零件：'}\n${lines.join('\n')}${o.note ? `\n备注：${o.note}` : ''}\n${o.eta ? `希望 ${fmtDate(o.eta)} 前送到，` : ''}请确认价钱和交货日期，谢谢！`;
+}

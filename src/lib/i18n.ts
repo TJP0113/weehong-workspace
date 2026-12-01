@@ -18,6 +18,7 @@ const DICT: Record<string, { en: string; ms: string }> = {
   运输: { en: 'Transport', ms: 'Pengangkutan' },
   显示与语言: { en: 'Display & language', ms: 'Paparan & bahasa' },
   零件库: { en: 'Parts', ms: 'Alat ganti' },
+  仓库: { en: 'Warehouse', ms: 'Stor' },
   设置: { en: 'Settings', ms: 'Tetapan' },
   退出登录: { en: 'Sign out', ms: 'Log keluar' },
   搜索: { en: 'Search', ms: 'Cari' },

@@ -70,7 +70,7 @@ export function Layout({ children }: { children: ReactNode }) {
     { to: '/rentals', label: '租赁' },
     { to: '/transport', label: '运输', n: counts.route },
     { to: '/calendar', label: '日历' },
-    { to: '/parts', label: '零件库' },
+    { to: '/parts', label: '仓库' },
   ];
 
   return (

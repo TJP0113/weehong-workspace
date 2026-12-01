@@ -72,6 +72,17 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     // 验车顾客名单（Excel 导入）；删除只限管理员
+    // 仓库：供应商订货（货仓管理员、管理员）
+    match /purchaseOrders/{id} {
+      allow read: if staff();
+      allow create, update: if roleIn(['admin', 'warehouse']);
+      allow delete: if isAdmin();
+    }
+    match /suppliers/{id} {
+      allow read: if staff();
+      allow create, update: if roleIn(['admin', 'warehouse']);
+      allow delete: if isAdmin();
+    }
     match /inspFleet/{id} {
       allow read, create, update: if staff();
       allow delete: if isAdmin();
