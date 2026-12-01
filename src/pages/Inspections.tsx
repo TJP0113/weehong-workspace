@@ -170,7 +170,8 @@ export default function Inspections() {
   const inTab = (x: Inspection, k: Tab) => {
     const s = stageOf(x);
     if (k === 'today') return x.date === t0 && ['service', 'inspect'].includes(s);
-    if (k === 'after') return ['renew', 'handover', 'invoice'].includes(s);
+    // 验车 also lists passed vehicles still being finished (insurance / road tax, handover, invoice)
+    if (k === 'inspect') return ['inspect', 'renew', 'handover', 'invoice'].includes(s);
     if (k === 'retest') return needsRetest(x);
     return s === k;
   };
@@ -206,7 +207,7 @@ export default function Inspections() {
           { k: '' as Tab, l: '全部', n: all.length },
           ...(n('notify') ? [{ k: 'notify' as Tab, l: '待通知', n: n('notify') }] : []), { k: 'book', l: '待预定', n: n('book') },
           { k: 'service', l: '维修保养', n: n('service') }, { k: 'inspect', l: '验车', n: n('inspect') },
-          { k: 'after', l: '通过后续', n: n('after') }, { k: 'retest', l: '需复验', n: n('retest'), red: true },
+          { k: 'retest', l: '需复验', n: n('retest'), red: true },
         ]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
         {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="登记验车" />}
