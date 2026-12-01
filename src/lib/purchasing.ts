@@ -20,6 +20,22 @@ const lineKey = (wsId?: string, partId?: string) => `${wsId}/${partId}`;
 
 export interface WaitingLine { ws: Worksheet; part: WsPart }
 
+const partNames = (ls: { name: string; position?: string }[]) => ls.map((l) => `${l.name}${l.position ? `（${l.position}）` : ''}`).join('、');
+
+/** A worksheet is short of parts: the warehouse is told to order them. */
+export async function notifyShort(ws: Pick<Worksheet, 'id' | 'no' | 'plate' | 'customer' | 'machineCode'>, lines: { name: string; position?: string }[]) {
+  if (!lines.length) return;
+  await notify({ role: 'warehouse' }, `${ws.no} 零件不足，需要订货`, `${partNames(lines)} · ${ws.plate || ws.machineCode || ''} ${ws.customer || ''}`.trim(), '/parts', 'amber');
+}
+
+/** Parts for a worksheet have arrived: its mechanics (everyone, if no one is assigned) and the admins are told. */
+export async function notifyArrived(ws: Worksheet, lines: { name: string; position?: string }[], left: number) {
+  const who: (string | { role: Role })[] = [...(assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' as Role }]), { role: 'admin' }];
+  const body = `${partNames(lines)}${left === 0 ? ' · 零件都齐了，可以继续维修' : ` · 还有 ${left} 项待料`}`;
+  await Promise.all(who.map((w) => notify(w, `${ws.no} 零件到了`, body, `/worksheets/${ws.id}`, 'green')));
+  return ws.assigneeName ? `${ws.assigneeName}和管理员` : '维修员和管理员';
+}
+
 /** 待料 part lines of every open worksheet that still has waiting parts. */
 export function useWaitingParts(open: Worksheet[] | undefined) {
   const ids = (open || []).filter((w) => (w.waitingParts || 0) > 0).map((w) => w.id).sort().join(',');
@@ -56,7 +72,7 @@ export const markOrdered = (o: PurchaseOrder) => store.update(`purchaseOrders/${
 export const setEta = (o: PurchaseOrder, eta: string) => store.update(`purchaseOrders/${o.id}`, { eta });
 export const cancelOrder = (o: PurchaseOrder) => store.update(`purchaseOrders/${o.id}`, { status: 'cancelled' });
 
-/** Records arrivals. Fully arrived lines that belong to a worksheet become 已领料 there, and its mechanics are told. */
+/** Records arrivals. Fully arrived lines that belong to a worksheet become 已领料 there, and its mechanics and the admins are told. */
 export async function receive(o: PurchaseOrder, got: number[], staff: Staff) {
   const items = o.items.map((it, n) => ({ ...it, received: Math.min(it.qty, (it.received || 0) + (got[n] || 0)) }));
   const done = items.every((it) => (it.received || 0) >= it.qty);
@@ -64,6 +80,7 @@ export async function receive(o: PurchaseOrder, got: number[], staff: Staff) {
   // worksheet lines that are now complete
   const arrived = items.filter((it, n) => it.wsId && it.partId && (it.received || 0) >= it.qty && (o.items[n].received || 0) < it.qty);
   const byWs = new Map<string, POItem[]>();
+  const told: string[] = [];
   arrived.forEach((it) => byWs.set(it.wsId!, [...(byWs.get(it.wsId!) || []), it]));
   for (const [wsId, list] of byWs) {
     for (const it of list) await store.update(`worksheets/${wsId}/parts/${it.partId}`, { state: 'issued' });
@@ -71,11 +88,9 @@ export async function receive(o: PurchaseOrder, got: number[], staff: Staff) {
     if (!ws) continue;
     const left = Math.max(0, (ws.waitingParts || 0) - list.length);
     await store.update(`worksheets/${wsId}`, { waitingParts: left, updatedAt: now() });
-    const names = list.map((it) => `${it.name}${it.position ? `（${it.position}）` : ''}`).join('、');
-    const who: (string | { role: Role })[] = assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
-    await Promise.all(who.map((w) => notify(w, `${ws.no} 零件到了`, `${names}${left === 0 ? ' · 零件都齐了，可以继续维修' : ` · 还有 ${left} 项待料`}`, `/worksheets/${wsId}`, 'green')));
+    told.push(`${ws.no} 的${await notifyArrived({ ...ws, id: wsId }, list, left)}`);
   }
-  return { done, arrived: arrived.length, by: staff.name };
+  return { done, arrived: arrived.length, told, by: staff.name };
 }
 
 export function supplierText(o: { no?: string; supplier: string; items: POItem[]; note?: string }) {

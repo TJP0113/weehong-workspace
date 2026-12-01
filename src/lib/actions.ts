@@ -1,3 +1,4 @@
+import { notifyShort } from './purchasing';
 import { notify } from './notify';
 import { store } from './store';
 import { assigneesOf, type FieldDef, type Role, type Staff, type StatusDef, type Worksheet, type WorksheetType, type WsPart } from './types';
@@ -35,6 +36,7 @@ export async function createWorksheet(opts: {
   if (opts.description) await store.add(`worksheets/${id}/entries`, { text: opts.description, by: staff.id, byName: staff.name, role: staff.role, at: t });
   const who: (string | { role: Role })[] = opts.assignees?.length ? opts.assignees.map((a) => a.id) : [{ role: 'mechanic' }];
   await Promise.all(who.map((w) => notify(w, `新工作表 ${no}`, `${byRole(fields, values, 'customer')} · ${byRole(fields, values, 'plate') || byRole(fields, values, 'model')}`, `/worksheets/${id}`)));
+  await notifyShort({ id, no, plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), machineCode: opts.machineCode }, opts.parts.filter((p) => p.state === 'waiting'));
   return id;
 }
 

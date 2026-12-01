@@ -390,5 +390,19 @@
   "车牌 / 代号": ["Plate / code", "Plat / kod"],
   "天数": ["Days", "Hari"],
   "来自": ["From", "Daripada"],
-  "{0} 项待料": ["{0} parts awaited", "{0} alat ganti ditunggu"]
+  "{0} 项待料": ["{0} parts awaited", "{0} alat ganti ditunggu"],
+  "{0} 零件不足，需要订货": ["{0} is short of parts, please order", "{0} kekurangan alat ganti, sila pesan"],
+  "待料 · 未订货": ["Waiting · not ordered", "Menunggu · belum dipesan"],
+  "已订货 · 预计 {0}": ["Ordered · due {0}", "Dipesan · dijangka {0}"],
+  "已订货": ["Ordered", "Dipesan"],
+  "仓库还没订货，已通知仓库管理员": ["Not ordered yet; the warehouse has been told", "Belum dipesan; stor telah dimaklumkan"],
+  "{0} 标为待料，已通知仓库订货": ["{0} marked waiting; the warehouse was told to order it", "{0} ditanda menunggu; stor dimaklumkan untuk memesan"],
+  "{0} 已领料，已通知{1}": ["{0} issued; told {1}", "{0} dikeluarkan; {1} dimaklumkan"],
+  "{0}和管理员": ["{0} and the admins", "{0} dan pentadbir"],
+  "维修员和管理员": ["the mechanics and admins", "mekanik dan pentadbir"],
+  "已加入 {0} 行零件，{1} 行库存不足，已通知仓库订货": ["Added {0} part lines; {1} out of stock, the warehouse was told to order", "{0} baris alat ganti ditambah; {1} tiada stok, stor dimaklumkan untuk memesan"],
+  "填这次实际收到的数量。工作表在等的零件到齐后，会自动改为已领料，并通知该工作表的维修员和管理员。": ["Enter what actually arrived. When a worksheet's parts are complete they become issued, and its mechanics and the admins are told.", "Masukkan kuantiti yang sampai. Apabila alat ganti borang kerja lengkap, ia ditanda dikeluarkan dan mekanik serta pentadbir dimaklumkan."],
+  "{0} 全部到货，已通知 {1}": ["{0} fully received; told {1}", "{0} diterima sepenuhnya; {1} dimaklumkan"],
+  "已记录部分到货，已通知 {0}": ["Partial delivery recorded; told {0}", "Penghantaran separa direkod; {0} dimaklumkan"],
+  "{0} 的{1}": ["{1} of {0}", "{1} untuk {0}"]
 }

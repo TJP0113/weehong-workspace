@@ -232,13 +232,13 @@ function ReceiveDialog({ o, onClose }: { o: PurchaseOrder; onClose: () => void }
   const save = async () => {
     setBusy(true);
     const r = await receive(o, got, staff!);
-    toast(r.done ? `${o.no} 全部到货${r.arrived ? `，已通知 ${r.arrived} 项零件的维修员` : ''}` : `已记录部分到货${r.arrived ? `，已通知 ${r.arrived} 项零件的维修员` : ''}`);
+    toast(`${r.done ? `${o.no} 全部到货` : '已记录部分到货'}${r.told.length ? `，已通知 ${r.told.join('；')}` : ''}`);
     setBusy(false);
     onClose();
   };
   return (
     <Modal title={`到货入库 · ${o.no}`} sub={`${o.supplier}${o.eta ? ` · 预计 ${fmtDate(o.eta)}` : ''}`} onClose={onClose} wide>
-      <span className="small muted">填这次实际收到的数量。工作表在等的零件到齐后，会自动改为已领料并通知维修员。</span>
+      <span className="small muted">填这次实际收到的数量。工作表在等的零件到齐后，会自动改为已领料，并通知该工作表的维修员和管理员。</span>
       <table className="mini">
         <thead><tr><th>零件</th><th>工作表</th><th>订</th><th>已到</th><th>这次到货</th></tr></thead>
         <tbody>{o.items.map((it, n) => {
