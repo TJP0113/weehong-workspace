@@ -194,6 +194,6 @@ export function demoSeed(): Record<string, any> {
   n('n1', 'clerk@role', 'WS-2026-0138 轮到你处理', '黄志明已完成维修 · 顺通货运 · JTA 1182', '/worksheets/w138', 'blue', -1);
   n('n2', 'mechanic@role', 'JQT 1408 明天复验', '今天要完成 WS-2026-0151', '/worksheets/w151', 'amber', 0);
   n('n3', 'admin@role', '2 张工作表等你检查', 'WS-2026-0133', '/worksheets/w133', 'amber', 0);
-  n('n4', 'warehouse@role', '2 项零件库存为 0', 'Leaf Spring、Brake Master Pump', '/parts', 'amber', 0);
+  n('n4', 'warehouse@role', '2 项零件库存为 0', 'Leaf Spring、Brake Master Pump', '/parts?view=parts', 'amber', 0);
   return D;
 }

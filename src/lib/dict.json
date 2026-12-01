@@ -381,5 +381,6 @@
   "系统有更新": ["New version available", "Versi baharu tersedia"],
   "刷新后就是最新版本，没保存的输入会不见": ["Refresh to get it; anything not saved will be lost", "Muat semula untuk dapatkannya; input yang belum disimpan akan hilang"],
   "稍后": ["Later", "Nanti"],
-  "刷新": ["Refresh", "Muat semula"]
+  "刷新": ["Refresh", "Muat semula"],
+  "查看零件": ["View parts", "Lihat alat ganti"]
 }

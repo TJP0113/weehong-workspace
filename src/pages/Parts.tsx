@@ -34,7 +34,8 @@ export default function Parts() {
   const [q, setQ] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [params, setParams] = useSearchParams();
-  const view = params.get('view') === 'orders' ? 'orders' : 'parts';
+  // 供应商订货 is the warehouse's front page; the AutoCount parts list is ?view=parts
+  const view = params.get('view') === 'parts' ? 'parts' : 'orders';
   const wh = useWarehouse();
   const orders = wh.orders || [];
   const needN = wh.need?.length || 0;
@@ -53,8 +54,8 @@ export default function Parts() {
         sub={view === 'orders' ? '工作表在等的零件会自动列在「需要订货」；到货后会改为已领料并通知维修员' : '前后、左右等位置区分在本系统设定，不会改动 AutoCount'}
         actions={<>
           <div className="seg" role="tablist" aria-label="仓库页面">
-            <button type="button" role="tab" aria-selected={view === 'parts'} className={view === 'parts' ? 'on' : ''} onClick={() => setParams({}, { replace: true })}>零件</button>
-            <button type="button" role="tab" aria-selected={view === 'orders'} className={view === 'orders' ? 'on' : ''} onClick={() => setParams({ view: 'orders' }, { replace: true })}>供应商订货{needN > 0 && <span className="segn">{needN}</span>}</button>
+            <button type="button" role="tab" aria-selected={view === 'orders'} className={view === 'orders' ? 'on' : ''} onClick={() => setParams({}, { replace: true })}>供应商订货{needN > 0 && <span className="segn">{needN}</span>}</button>
+            <button type="button" role="tab" aria-selected={view === 'parts'} className={view === 'parts' ? 'on' : ''} onClick={() => setParams({ view: 'parts' }, { replace: true })}>零件</button>
           </div>
           {view === 'parts' && <button className="btn ghost" type="button" disabled={syncing} onClick={sync}><Icon name="sync" />{syncing ? '同步中…' : '立即同步'}</button>}
           {view === 'parts' && can('settings.edit') && <Link className="btn" to="/settings/positions"><Icon name="set" />设定位置区分</Link>}
