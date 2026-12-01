@@ -6,6 +6,7 @@ import { useApp } from '../lib/app';
 import { wsTypesLabel, type Worksheet } from '../lib/types';
 import { daysSince, statusOf } from '../lib/utils';
 import { Icon } from './Icon';
+import { useSlider } from './motion';
 
 
 export function PageHero({ kicker, title, sub, actions, photo = false, left, side, label }: {
@@ -55,8 +56,10 @@ export function DarkZone({ bar, children, id, label }: { bar?: ReactNode; childr
 }
 
 export function DSeg<K extends string>({ tabs, value, onChange, label }: { tabs: { k: K; l: string; n?: number; red?: boolean }[]; value: K; onChange: (k: K) => void; label?: string }) {
+  const slide = useSlider<HTMLDivElement>(`${value}|${tabs.map((t) => t.l + (t.n ?? '')).join()}`, 'button.on');
   return (
-    <div className="dseg" role="tablist" aria-label={label}>
+    <div className={`dseg ${slide.on ? 'slid' : ''}`} role="tablist" aria-label={label} ref={slide.ref}>
+      {slide.pill}
       {tabs.map((t) => (
         <button key={t.k} type="button" role="tab" aria-selected={value === t.k} className={value === t.k ? 'on' : ''} onClick={() => onChange(t.k)}>
           {t.l}{t.n !== undefined && <span className={`num ${t.red && t.n ? 'red' : ''}`}>{t.n}</span>}

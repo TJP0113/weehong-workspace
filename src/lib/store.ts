@@ -3,7 +3,7 @@ import {
   runTransaction, setDoc, updateDoc, where as fbWhere, type QueryConstraint,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { DEMO, db, storage } from './firebase';
 import { demoSeed } from './demo';
 
@@ -143,24 +143,30 @@ export const store: Store = DEMO ? demoStore : firestoreStore;
 export const resetDemo = () => { docs = demoSeed(); persist(); };
 
 /* ---------------- React hooks ---------------- */
+/* Last result of every query/doc this session. Revisiting a page shows it at once instead of a blank
+   loading frame (which made the page height collapse and the layout jump), then live updates take over. */
+const lastRows = new Map<string, unknown>();
+const lastDoc = new Map<string, unknown>();
+
 export function useCollection<T>(path: string | null, q?: Q): Row<T>[] | null {
-  const [rows, setRows] = useState<Row<T>[] | null>(null);
   const key = path + JSON.stringify(q || {});
-  useEffect(() => {
+  const [rows, setRows] = useState<Row<T>[] | null>(() => (path ? ((lastRows.get(key) as Row<T>[]) ?? null) : []));
+  // subscribe before paint: the demo store answers synchronously, so the first frame already has data
+  useLayoutEffect(() => {
     if (!path) { setRows([]); return; }
-    setRows(null);
-    return store.watch<T>(path, q, setRows);
+    setRows((lastRows.get(key) as Row<T>[]) ?? null);
+    return store.watch<T>(path, q, (r) => { lastRows.set(key, r); setRows(r); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return rows;
 }
 
 export function useDoc<T>(path: string | null): Row<T> | null | undefined {
-  const [d, setD] = useState<Row<T> | null | undefined>(undefined);
-  useEffect(() => {
+  const [d, setD] = useState<Row<T> | null | undefined>(() => (path ? (lastDoc.get(path) as Row<T> | null | undefined) : null));
+  useLayoutEffect(() => {
     if (!path) { setD(null); return; }
-    setD(undefined);
-    return store.watchDoc<T>(path, setD);
+    setD(lastDoc.get(path) as Row<T> | null | undefined);
+    return store.watchDoc<T>(path, (r) => { lastDoc.set(path, r); setD(r); });
   }, [path]);
   return d;
 }

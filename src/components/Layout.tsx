@@ -10,6 +10,7 @@ import type { AppNotification, Inspection, Trip, Worksheet } from '../lib/types'
 import { assigneesOf, isAssignedTo, roleLabel } from '../lib/types';
 import { daysSince, initial, statusOf, today } from '../lib/utils';
 import { Icon } from './Icon';
+import { useSlider } from './motion';
 import { useUi } from './ui';
 
 export function useMyNotifications() {
@@ -32,6 +33,15 @@ export function Layout({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const menuRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => { menuRef.current?.removeAttribute('open'); }, [loc.pathname]);
+  const slide = useSlider<HTMLElement>(`${loc.pathname}|${prefs.lang}`, '.tab.on');
+  // phones: the nav scrolls sideways, so bring the current page's tab into view
+  useEffect(() => {
+    const nav = slide.ref.current;
+    const a = nav?.querySelector<HTMLElement>('.tab.on');
+    if (!nav || !a || nav.scrollWidth <= nav.clientWidth) return;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    nav.scrollTo({ left: a.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2, behavior: reduce ? 'auto' : 'smooth' });
+  }, [loc.pathname, slide.ref]);
   const open = useOpenWorksheets();
   const insp = useCollection<Inspection>('inspections', { where: [['date', '==', today()]] });
   const trips = useCollection<Trip>('trips', { where: [['date', '==', today()]] });
@@ -81,7 +91,8 @@ export function Layout({ children }: { children: ReactNode }) {
           <img className="logo-dark" src="/logo-white.png" alt="WEE HONG" />
           <img className="logo-light" src="/logo-color.png" alt="WEE HONG" />
         </Link>
-        <nav aria-label="主导航" className="tabs">
+        <nav aria-label="主导航" className={`tabs ${slide.on ? 'slid' : ''}`} ref={slide.ref}>
+          {slide.pill}
           {items.map((it) => (
             <NavLink key={it.to} to={it.to} end={it.to === '/'} className={({ isActive }) => `tab ${isActive ? 'on' : ''}`}>
               {t(it.label)}
@@ -108,7 +119,8 @@ export function Layout({ children }: { children: ReactNode }) {
           </details>
         </div>
       </header>
-      <main className="main">{children}</main>
+      {/* keyed by page so each page change gets one short fade; filters inside a page don't */}
+      <main className="main" key={loc.pathname}>{children}</main>
     </div>
   );
 }
