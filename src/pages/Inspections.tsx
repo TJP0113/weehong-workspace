@@ -202,10 +202,11 @@ export default function Inspections() {
       />
       {view === 'fleet' ? <FleetView insp={rows || []} switcher={switcher} /> : <DarkZone label="验车车辆" bar={<>
         {switcher}
-        <DSeg value={(tab || '') as Tab} onChange={pick} label="验车阶段" tabs={[
+        <DSeg value={(tab || '') as Tab} onChange={(k) => { if (k) pick(k); else { setTab(null); reset(); } }} label="验车阶段" tabs={[
+          { k: '' as Tab, l: '全部', n: all.length },
           ...(n('notify') ? [{ k: 'notify' as Tab, l: '待通知', n: n('notify') }] : []), { k: 'book', l: '待预定', n: n('book') },
           { k: 'service', l: '维修保养', n: n('service') }, { k: 'inspect', l: '验车', n: n('inspect') },
-          { k: 'after', l: '通过后续', n: n('after') }, { k: 'retest', l: '需复验', n: n('retest'), red: true }, { k: 'done', l: '3 天内完成', n: n('done') },
+          { k: 'after', l: '通过后续', n: n('after') }, { k: 'retest', l: '需复验', n: n('retest'), red: true },
         ]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
         {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="登记验车" />}
