@@ -276,5 +276,11 @@
   "顾客已经联络好要验车时用；还没联络的车辆请放进「顾客名单」，到期前 14 天会提醒": ["Use this when the customer has already arranged the inspection; put other vehicles in the customer list for a reminder 14 days before", "Guna bila pelanggan sudah atur pemeriksaan; kenderaan lain masukkan ke senarai pelanggan untuk peringatan 14 hari sebelum"],
   "已登记，下一步：登记顾客预定日期": ["Registered; next: enter the customer's booked date", "Didaftar; seterusnya: isi tarikh tempahan pelanggan"],
   "已开单 {0}，这次验车完成；顾客名单的到期日已更新为 {1}": ["Invoiced {0}; inspection done. Customer list due date updated to {1}", "Diinvois {0}; selesai. Tarikh tamat dalam senarai dikemas kini ke {1}"],
-  "已开单 {0}，这次验车完成": ["Invoiced {0}; inspection done", "Diinvois {0}; pemeriksaan selesai"]
+  "已开单 {0}，这次验车完成": ["Invoiced {0}; inspection done", "Diinvois {0}; pemeriksaan selesai"],
+  "验车顾客名单": ["Customer list", "Senarai pelanggan"],
+  "剩余": ["Left", "Baki"],
+  "过期 {0} 天": ["{0} days overdue", "Lewat {0} hari"],
+  "{0} 起可通知": ["Notify from {0}", "Maklum dari {0}"],
+  "查看流程": ["View flow", "Lihat aliran"],
+  "等管理员通知": ["Waiting for admin", "Menunggu admin"]
 }

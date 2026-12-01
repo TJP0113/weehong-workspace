@@ -589,3 +589,36 @@ a.btn.disabled { opacity: 0.45; pointer-events: none; }
 table.mini { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 table.mini th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.78rem; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel, #EEF2F8); }
 table.mini td { padding: 7px 8px; border-bottom: 1px solid var(--line); }
+
+/* 验车顾客名单：一辆车一行 */
+.frows { display: flex; flex-direction: column; gap: 6px; }
+.frow { display: grid; grid-template-columns: 120px minmax(140px, 1.6fr) minmax(100px, 1fr) 130px 110px 90px minmax(130px, 1.2fr) 170px; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); color: #F1F4F9; font-size: 0.9rem; min-height: 52px; }
+.frow:not(.fhead):hover { background: rgba(255, 255, 255, 0.09); }
+.frow.fhead { background: transparent; border: 0; min-height: 0; padding: 0 14px 2px; color: rgba(241, 244, 249, 0.55); font-size: 0.76rem; font-weight: 600; }
+.frow.red { border-color: rgba(255, 138, 143, 0.45); }
+.frow.amber { border-color: rgba(255, 196, 92, 0.35); }
+.frow .fleft { font-weight: 700; }
+.frow .fleft.red { color: #FF8A8F; }
+.frow .fleft.amber { color: #FFD27A; }
+.frow .fleft.flow { color: rgba(241, 244, 249, 0.6); }
+.frow .fcust { font-weight: 600; }
+.frow .fact { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.frow .iconbtn.sm { width: 34px; height: 34px; background: rgba(255, 255, 255, 0.08); color: #F1F4F9; border-color: rgba(255, 255, 255, 0.16); }
+.frow .btn.sm { min-height: 34px; }
+@media (max-width: 1240px) {
+  .frow { grid-template-columns: 110px minmax(120px, 1.4fr) 120px 110px 84px minmax(120px, 1fr) 150px; }
+  .frow .fmodel { display: none; }
+}
+@media (max-width: 760px) {
+  .frow.fhead { display: none; }
+  .frow { grid-template-columns: auto 1fr auto; grid-template-areas: 'plate cust left' 'date stat act'; row-gap: 6px; padding: 10px 12px; }
+  .frow > :nth-child(1) { grid-area: plate; }
+  .frow .fcust { grid-area: cust; }
+  .frow .fleft { grid-area: left; text-align: right; }
+  .frow .fdate { grid-area: date; font-size: 0.8rem; color: rgba(241, 244, 249, 0.6); }
+  .frow .fstat { grid-area: stat; }
+  .frow .fact { grid-area: act; }
+  .frow .fmodel, .frow .fphone { display: none; }
+}
+.frow .btn { min-height: 34px; height: 34px; padding: 0 14px; font-size: 0.84rem; }
+.frow:not(.fhead) { min-height: 56px; }
