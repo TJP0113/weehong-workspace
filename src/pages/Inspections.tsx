@@ -193,7 +193,6 @@ export default function Inspections() {
       <PageHero label="验车服务"
         kicker={<span className="datechip">通知顾客 → 预定日期 → 维修保养 → 验车 → 交车开单</span>}
         title={<>验车<br />服务</>}
-        actions={can('inspection.edit') && <button className="btn" type="button" onClick={() => setAdd(true)}><Icon name="plus" />登记验车</button>}
         side={<GlassStat title="验车概况" items={[
           { n: n('today'), unit: '辆', label: '今天验车', tone: n('today') ? 'amber' : undefined, onClick: () => { setView('flow'); pick('today'); }, on: view === 'flow' && tab === 'today' },
           { n: n('book'), unit: '辆', label: '待预定', onClick: () => pick('book'), on: tab === 'book' },

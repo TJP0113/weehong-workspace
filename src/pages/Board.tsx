@@ -50,7 +50,6 @@ export default function Board() {
         kicker={<span className="datechip">{all.length} 张进行中</span>}
         title={<>工作表<br />看板</>}
         sub="点卡片查看详情并推进；也可以把卡片拖到亮起的一栏"
-        actions={can('ws.create') && <Link className="btn" to="/worksheets/new"><Icon name="plus" />新建工作表</Link>}
         side={<GlassStat title="各阶段" items={[
           { n: n(['pending']), label: '待维修' },
           { n: n(['repairing', ...HOLD_STATES]), label: '维修中' },

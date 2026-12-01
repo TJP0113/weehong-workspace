@@ -314,7 +314,6 @@ export type Perm =
   | 'rent.ship'
   | 'rent.renew'
   | 'inspection.edit'
-  | 'parts.order'
   | 'transport.edit'
   | 'settings.edit'
   | 'users.edit';
@@ -343,7 +342,6 @@ export const PERM_GROUPS: { group: string; items: { key: Perm; label: string }[]
   {
     group: '仓库',
     items: [
-      { key: 'parts.order', label: '向供应商订零件、记录到货' },
     ],
   },
   {
@@ -357,32 +355,3 @@ export const PERM_GROUPS: { group: string; items: { key: Perm; label: string }[]
 
 export type Permissions = Record<Perm, Role[]>;
 
-/* ---------- 仓库：供应商订货 ---------- */
-export type POStatus = 'draft' | 'ordered' | 'partial' | 'received' | 'cancelled';
-export interface POItem {
-  name: string;
-  code?: string;
-  position?: string;
-  qty: number;
-  unit?: string;
-  received?: number;
-  /** worksheet part line this item was ordered for (待料) */
-  wsId?: string;
-  wsNo?: string;
-  partId?: string;
-}
-export interface PurchaseOrder {
-  id: string;
-  no: string;
-  supplier: string;
-  phone?: string;
-  status: POStatus;
-  items: POItem[];
-  eta?: string;
-  note?: string;
-  createdAt: string;
-  createdBy: string;
-  orderedAt?: string;
-  receivedAt?: string;
-}
-export interface Supplier { id: string; name: string; phone?: string; contact?: string }

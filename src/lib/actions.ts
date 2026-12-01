@@ -1,4 +1,4 @@
-import { notifyShort } from './purchasing';
+import { notifyShort } from './partsNotify';
 import { notify } from './notify';
 import { store } from './store';
 import { assigneesOf, type FieldDef, type Role, type Staff, type StatusDef, type Worksheet, type WorksheetType, type WsPart } from './types';

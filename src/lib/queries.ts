@@ -11,8 +11,6 @@ export const qInspActive: Q = { where: [['stage', 'in', ACTIVE_STAGES]] };
 export const qInspDone = (days = 3): Q => ({ where: [['stage', '==', 'done'], ['invoicedAt', '>=', addDays(today(), -days)]] });
 /** Roster vehicles due within the reminder window. */
 export const qFleetDue = (days: number): Q => ({ where: [['expiry', '<=', addDays(today(), days)]], orderBy: ['expiry', 'asc'] });
-export const qPOActive: Q = { where: [['status', 'in', ['draft', 'ordered', 'partial']]] };
-export const qPORecent = (days = 30): Q => ({ where: [['status', '==', 'received'], ['receivedAt', '>=', addDays(today(), -days)]] });
 export const qClosedSince = (from: string): Q => ({ where: [['status', '==', 'closed'], ['updatedAt', '>=', from]], orderBy: ['updatedAt', 'desc'] });
 
 /** Part search by name or code, at most `n` results per field. */

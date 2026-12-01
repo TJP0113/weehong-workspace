@@ -142,15 +142,6 @@ export function demoSeed(): Record<string, any> {
   D['inspections/i4'] = { plate: 'JHR 8821', customer: '恒发物流有限公司', model: 'Hino 300', phone: '012-905 4421', expiry: day(12), receivedAt: day(-3), worksheetId: 'w142', date: day(4), result: 'booked', stage: 'service', note: '', attempt: 1, notified: [{ at: at(-6, 10), by: '林美玲', kind: 'expiry' }], createdAt: at(-8) };
   D['inspections/i5'] = { plate: 'JQT 5521', customer: '宏利建筑工程', model: 'Isuzu NPR', phone: '016-772 1390', expiry: day(15), receivedAt: '', date: '', result: 'unbooked', stage: 'book', note: '', attempt: 1, notified: [{ at: at(-1, 10), by: '林美玲', kind: 'expiry' }], createdAt: at(-3) };
   D['inspections/i6'] = { plate: 'JHR 6604', customer: '恒发物流有限公司', model: 'Hino 500', phone: '012-905 4421', expiry: day(-2), receivedAt: day(-17), worksheetId: 'w133', date: day(-4), result: 'pass', stage: 'done', note: '通过', attempt: 1, history: [{ date: day(-4), result: 'pass', by: '林美玲' }], renew: {}, handedAt: at(-3, 15), invoiceNo: 'INV-2026-0611', invoicedAt: at(-3, 16), createdAt: at(-30) };
-  // 仓库：供应商与订货单
-  D['suppliers/hock-seng-parts'] = { name: 'Hock Seng Parts', phone: '07-355 1288' };
-  D['suppliers/jb-hydraulic'] = { name: 'JB Hydraulic Supply', phone: '012-776 5540' };
-  D['suppliers/tat-hin-motor'] = { name: 'Tat Hin Motor', phone: '07-238 9001' };
-  D['counters/PO-2026'] = { n: 7 };
-  D['purchaseOrders/po7'] = { no: 'PO-2026-0007', supplier: 'JB Hydraulic Supply', phone: '012-776 5540', status: 'ordered', items: [{ name: '液压油管', code: 'HY-PC2-11', position: '', qty: 2, unit: '条', received: 0, wsId: 'w136', wsNo: 'WS-2026-0136', partId: 'p0' }], eta: day(-1), note: 'PC200 用', createdAt: at(-8, 10), createdBy: '陈文杰', orderedAt: at(-8, 10) };
-  D['purchaseOrders/po6'] = { no: 'PO-2026-0006', supplier: 'Hock Seng Parts', phone: '07-355 1288', status: 'partial', items: [{ name: 'Oil Filter', code: 'OF-1001', qty: 10, unit: '个', received: 6 }, { name: 'Fan Belt', code: 'FB-2000', qty: 4, unit: '条', received: 4 }], eta: day(2), note: '补库存', createdAt: at(-4, 9), createdBy: '陈文杰', orderedAt: at(-4, 9) };
-  D['purchaseOrders/po5'] = { no: 'PO-2026-0005', supplier: 'Tat Hin Motor', phone: '07-238 9001', status: 'received', items: [{ name: 'Brake Shoes / Disc Pad', code: 'BS-2200', qty: 4, unit: '套', received: 4 }], eta: day(-3), note: '', createdAt: at(-6, 11), createdBy: '陈文杰', orderedAt: at(-6, 11), receivedAt: at(-3, 15) };
-  D['purchaseOrders/po4'] = { no: 'PO-2026-0004', supplier: 'Hock Seng Parts', phone: '07-355 1288', status: 'draft', items: [{ name: 'Air Filter', code: 'AF-1100', qty: 6, unit: '个', received: 0 }], eta: day(5), note: '', createdAt: at(-1, 16), createdBy: '陈文杰' };
   // 验车顾客名单（从 Excel 导入）
   ([
     ['JKL 2290', '南方机械租赁', '017-650 3381', 'Mitsubishi Fuso', 11],
@@ -194,7 +185,7 @@ export function demoSeed(): Record<string, any> {
   n('n1', 'clerk@role', 'WS-2026-0138 轮到你处理', '黄志明已完成维修 · 顺通货运 · JTA 1182', '/worksheets/w138', 'blue', -1);
   n('n2', 'mechanic@role', 'JQT 1408 明天复验', '今天要完成 WS-2026-0151', '/worksheets/w151', 'amber', 0);
   n('n3', 'admin@role', '2 张工作表等你检查', 'WS-2026-0133', '/worksheets/w133', 'amber', 0);
-  n('n4', 'warehouse@role', '2 项零件库存为 0', 'Leaf Spring、Brake Master Pump', '/parts?view=parts', 'amber', 0);
+  n('n4', 'warehouse@role', '2 项零件库存为 0', 'Leaf Spring、Brake Master Pump', '/parts', 'amber', 0);
   addSearchFields(D);
   if (typeof localStorage !== 'undefined' && localStorage.getItem('weehong-demo-big') === '1') addBigData(D);
   return D;
@@ -222,5 +213,4 @@ function addBigData(D: Record<string, any>) {
   for (let i = 0; i < 2000; i++) D[`inspections/old${i}`] = { plate: `JZ${String(1000 + i)}`, customer: `Customer ${i % 1500} Sdn Bhd`, result: 'pass', stage: 'done', attempt: 1, history: [{ date: day(-30 - i), result: 'pass' }], invoicedAt: `${day(-30 - (i % 700))}T10:00:00.000Z`, createdAt: `${day(-40 - i)}T10:00:00.000Z` };
   for (let i = 0; i < 2500; i++) D[`inspFleet/JF${1000 + i}`] = { plate: `JF ${1000 + i}`, customer: `Customer ${i % 1500} Sdn Bhd`, phone: '012-000 0000', model: 'Isuzu NPR', expiry: day(20 + (i % 365)), notified: [] };
   for (let i = 0; i < 3000; i++) D[`worksheets/old${i}`] = { no: `WS-2025-${String(i).padStart(4, '0')}`, type: 'repair', types: ['repair'], status: 'closed', statusSince: `${day(-20 - (i % 600))}T10:00:00.000Z`, updatedAt: `${day(-20 - (i % 600))}T10:00:00.000Z`, createdAt: `${day(-25 - (i % 600))}T10:00:00.000Z`, plate: `JW ${1000 + i}`, customer: `Customer ${i % 1500} Sdn Bhd`, customerLower: `customer ${i % 1500} sdn bhd`, model: 'Hino 300', fields: {}, partsCount: 3, waitingParts: 0 };
-  for (let i = 0; i < 600; i++) D[`purchaseOrders/old${i}`] = { no: `PO-2025-${String(i).padStart(4, '0')}`, supplier: 'Hock Seng Parts', status: 'received', items: [{ name: 'Oil Filter', qty: 5, received: 5 }], createdAt: `${day(-40 - i)}T10:00:00.000Z`, createdBy: '陈文杰', receivedAt: `${day(-35 - i)}T10:00:00.000Z` };
 }

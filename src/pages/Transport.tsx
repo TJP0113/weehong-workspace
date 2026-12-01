@@ -54,7 +54,6 @@ export default function Transport() {
         kicker={<span className="datechip">{fmtMD(t0)} · {fmtWeekday(t0)}</span>}
         title={<>交通<br />运输</>}
         sub="安排员工去多个地点取货、送货、交机或现场保养，按顺序用 Google Maps 导航"
-        actions={edit && <button className="btn" type="button" onClick={() => setNewTrip(null)}><Icon name="plus" />新增行程</button>}
         side={<GlassStat title={tab === 'done' ? '已完成行程' : tab === 'today' ? '今天' : '这一周'} items={[
           { n: list.length, unit: '趟', label: '行程' },
           { n: list.filter((x) => x.status === 'active').length, unit: '趟', label: '进行中' },

@@ -30,7 +30,6 @@ export default function Worksheets() {
       <PageHero label="工作表"
         kicker={<span className="datechip">点一行查看进度和下一步</span>}
         title={<>全部<br />工作表</>}
-        actions={can('ws.create') && <Link className="btn" to="/worksheets/new"><Icon name="plus" />新建工作表</Link>}
         side={<GlassStat title="概况" items={[
           { n: o.length, unit: '张', label: '进行中', onClick: () => { setTab('open'); reset(); }, on: tab === 'open' },
           { n: o.filter((w) => w.waitingParts).length, unit: '张', label: '有零件待料', tone: o.some((w) => w.waitingParts) ? 'amber' : undefined },

@@ -10,9 +10,7 @@ import { addEntry, addPhoto, changeStatus, editEntry, recountParts, review } fro
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
 import { store, useCollection, useDoc } from '../lib/store';
-import { qPOActive } from '../lib/queries';
-import { notifyArrived, notifyShort } from '../lib/purchasing';
-import type { PurchaseOrder } from '../lib/types';
+import { notifyArrived, notifyShort } from '../lib/partsNotify';
 import { roleLabel, wsTypesLabel, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
 import { daysSince, fmtDate, fmtMD, fmtTime, initial, statusOf, inShopDays } from '../lib/utils';
 
@@ -25,9 +23,6 @@ export default function WorksheetDetail() {
   const { id } = useParams();
   const ws = useDoc<Worksheet>(`worksheets/${id}`);
   const parts = useCollection<WsPart>(`worksheets/${id}/parts`);
-  // open supplier orders (shared with the warehouse page), to show whether a short part has been ordered
-  const orders = useCollection<PurchaseOrder>('purchaseOrders', qPOActive);
-  const poFor = (p: WsPart) => (orders || []).find((o) => o.items.some((i) => i.wsId === id && i.partId === p.id));
   const entries = useCollection<WsEntry>(`worksheets/${id}/entries`, { orderBy: ['at', 'desc'] });
   const logs = useCollection<WsLog>(`worksheets/${id}/logs`, { orderBy: ['at', 'desc'] });
   const { staff, role, can, statuses, fields } = useApp();
@@ -225,10 +220,10 @@ export default function WorksheetDetail() {
                 summary={(p) => <>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}><span className="ell" style={{ fontWeight: 500 }}>{p.name}</span>{p.position && <span className="tag">{p.position}</span>}</span>
                   <span>{p.qty} {p.unit || ''}</span>
-                  <span>{p.state === 'waiting' ? (() => { const o = poFor(p); return o ? <Pill tone="blue">{o.status === 'draft' ? '待下单' : o.eta ? `已订货 · 预计 ${fmtMD(o.eta)}` : '已订货'}</Pill> : <Pill tone="amber">待料 · 未订货</Pill>; })() : <Pill tone="green">已领料</Pill>}</span>
+                  <span>{p.state === 'waiting' ? <Pill tone="amber">待料</Pill> : <Pill tone="green">已领料</Pill>}</span>
                 </>}
                 detail={(p) => <>
-                  <dl className="dgrid"><div><dt>来源</dt><dd>AutoCount</dd></div>{p.note && <div><dt>备注</dt><dd>{p.note}</dd></div>}{p.state === 'waiting' && (() => { const o = poFor(p); return <div><dt>订货</dt><dd>{o ? `${o.no} · ${o.supplier}${o.eta ? ` · 预计 ${fmtDate(o.eta)}` : ' · 等供应商回复到货日期'}` : '仓库还没订货，已通知仓库管理员'}</dd></div>; })()}</dl>
+                  <dl className="dgrid"><div><dt>来源</dt><dd>AutoCount</dd></div>{p.note && <div><dt>备注</dt><dd>{p.note}</dd></div>}{p.state === 'waiting' && <div><dt>到货</dt><dd>已通知仓库管理员；到货后由仓库标为已领料，会通知维修员和管理员</dd></div>}</dl>
                   {can('ws.parts') && !closed && (
                     <div className="chips">
                       <button className="btn ghost sm" type="button" onClick={async () => { const q = prompt('数量', String(p.qty)); if (q && Number(q) > 0) await store.update(`worksheets/${ws.id}/parts/${p.id}`, { qty: Number(q) }); }}>修改数量</button>
