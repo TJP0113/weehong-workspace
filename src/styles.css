@@ -583,3 +583,9 @@ a.btn.disabled { opacity: 0.45; pointer-events: none; }
 
 .only-mobile { display: none; }
 @media (max-width: 900px) { .only-mobile { display: flex; } .only-desktop { display: none; } }
+
+/* 验车顾客名单 */
+.dbtn.wide { width: auto; border-radius: 999px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.86rem; font-weight: 600; }
+table.mini { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+table.mini th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.78rem; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel, #EEF2F8); }
+table.mini td { padding: 7px 8px; border-bottom: 1px solid var(--line); }

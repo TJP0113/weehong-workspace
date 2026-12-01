@@ -142,8 +142,24 @@ export function demoSeed(): Record<string, any> {
   D['inspections/i4'] = { plate: 'JHR 8821', customer: '恒发物流有限公司', model: 'Hino 300', phone: '012-905 4421', expiry: day(12), receivedAt: day(-3), worksheetId: 'w142', date: day(4), result: 'booked', stage: 'service', note: '', attempt: 1, notified: [{ at: at(-6, 10), by: '林美玲', kind: 'expiry' }], createdAt: at(-8) };
   D['inspections/i5'] = { plate: 'JQT 5521', customer: '宏利建筑工程', model: 'Isuzu NPR', phone: '016-772 1390', expiry: day(15), receivedAt: '', date: '', result: 'unbooked', stage: 'book', note: '', attempt: 1, notified: [{ at: at(-1, 10), by: '林美玲', kind: 'expiry' }], createdAt: at(-3) };
   D['inspections/i6'] = { plate: 'JHR 6604', customer: '恒发物流有限公司', model: 'Hino 500', phone: '012-905 4421', expiry: day(-2), receivedAt: day(-17), worksheetId: 'w133', date: day(-4), result: 'pass', stage: 'done', note: '通过', attempt: 1, history: [{ date: day(-4), result: 'pass', by: '林美玲' }], renew: {}, handedAt: at(-3, 15), invoiceNo: 'INV-2026-0611', invoicedAt: at(-3, 16), createdAt: at(-30) };
-  D['inspections/i7'] = { plate: 'JKL 2290', customer: '南方机械租赁', model: 'Mitsubishi Fuso', phone: '017-650 3381', expiry: day(11), date: '', result: 'unbooked', stage: 'notify', note: '', attempt: 1, notified: [], createdAt: at(-1) };
-  D['inspections/i8'] = { plate: 'JUE 7781', customer: '顺通货运', model: 'Isuzu NQR', phone: '012-338 4512', expiry: day(25), date: '', result: 'unbooked', stage: 'notify', note: '', attempt: 1, notified: [], createdAt: at(-1) };
+  // 验车顾客名单（从 Excel 导入）
+  ([
+    ['JKL 2290', '南方机械租赁', '017-650 3381', 'Mitsubishi Fuso', 11],
+    ['JUE 7781', '顺通货运', '012-338 4512', 'Isuzu NQR', 25],
+    ['JMS 9902', '联合运输', '019-701 2268', 'Hino 500', 5],
+    ['JKS 1123', '恒发物流有限公司', '012-905 4421', 'Isuzu NPR', -2],
+    ['JTB 5560', '宏利建筑工程', '016-772 1390', 'Isuzu FRR', 40],
+    ['JHB 3381', '南方机械租赁', '017-650 3381', 'Fuso Fighter', 13],
+    ['JQT 1408', '宏利建筑工程', '016-772 1390', 'Isuzu NPR', 3],
+    ['JTA 1182', '顺通货运', '012-338 4512', 'Isuzu FVR', 6],
+    ['JHR 8821', '恒发物流有限公司', '012-905 4421', 'Hino 300', 12],
+    ['JQT 5521', '宏利建筑工程', '016-772 1390', 'Isuzu NPR', 15],
+    ['JMS 3307', '联合运输', '019-701 2268', 'Scania P360', 9],
+    ['JHR 6604', '恒发物流有限公司', '012-905 4421', 'Hino 500', 178],
+    ['JMS 4410', '联合运输', '019-701 2268', 'Hino 700', 62],
+  ] as const).forEach(([plate, customer, phone, model, e]) => {
+    D[`inspFleet/${plate.replace(/\s/g, '')}`] = { plate, customer, phone, model, expiry: day(e), notified: [], importedAt: at(-30), updatedAt: at(-30) };
+  });
   D['inspections/i9'] = { plate: 'JMS 6012', customer: '联合运输', model: 'Hino 700', phone: '019-701 2268', expiry: day(1), date: day(-1), place: 'PUSPAKOM 新山', result: 'pass', stage: 'renew', note: '通过', attempt: 1, history: [{ date: day(-1), result: 'pass', by: '林美玲' }], renew: { insurance: 'todo', roadtax: 'todo' }, nextExpiry: day(181), notified: [{ at: at(-20, 9), by: '林美玲', kind: 'expiry' }], createdAt: at(-22) };
   D['inspections/i10'] = { plate: 'JTB 4417', customer: '宏利建筑工程', model: 'Isuzu FRR', phone: '016-772 1390', expiry: day(4), date: day(-2), place: 'PUSPAKOM 新山', result: 'pass', stage: 'invoice', note: '通过', attempt: 1, history: [{ date: day(-2), result: 'pass', by: '林美玲' }], renew: { roadtax: 'done', roadtaxExpiry: day(363) }, handedAt: at(-1, 14), notified: [{ at: at(-18, 9), by: '林美玲', kind: 'expiry' }], createdAt: at(-19) };
 

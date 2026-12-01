@@ -71,6 +71,11 @@ service cloud.firestore {
       allow update: if staff();
       allow delete: if isAdmin();
     }
+    // 验车顾客名单（Excel 导入）；删除只限管理员
+    match /inspFleet/{id} {
+      allow read, create, update: if staff();
+      allow delete: if isAdmin();
+    }
     match /inspections/{id} {
       allow read: if staff();
       allow create, update: if staff();

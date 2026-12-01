@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DarkCard, DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, Ring, usePaged } from '../components/glass';
 import { Loading, Modal, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, type WaKind } from '../lib/inspection';
+import { NOTIFY_DAYS, plateKey, type FleetCar } from '../lib/fleet';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
+import { dueCars, FleetView } from './InspFleet';
 import type { Inspection, InspFile, InspStage, Tone, Worksheet } from '../lib/types';
 import { daysBetween, fmtDate, fmtMD, includesAny, now, relDay, statusOf, today } from '../lib/utils';
 
@@ -75,8 +77,8 @@ export function useInspectionActions() {
     async invoice(i: Inspection, no: string) {
       await up(i, { stage: 'done', invoiceNo: no, invoicedAt: now() });
       // the next round starts as a reminder on the next due date
-      if (i.nextExpiry) await store.add('inspections', { plate: i.plate, customer: i.customer, model: i.model || '', phone: i.phone || '', expiry: i.nextExpiry, date: '', place: i.place || '', result: 'unbooked', stage: 'notify', note: '', attempt: 1, history: [], notified: [], prevId: i.id, createdAt: now() });
-      toast(i.nextExpiry ? `已开单 ${no}，这次验车完成；已建立 ${i.nextExpiry} 到期的下次提醒` : `已开单 ${no}，这次验车完成`);
+      if (i.nextExpiry) await store.set(`inspFleet/${plateKey(i.plate)}`, { plate: i.plate, customer: i.customer, model: i.model || '', phone: i.phone || '', expiry: i.nextExpiry, updatedAt: now() }, true);
+      toast(i.nextExpiry ? `已开单 ${no}，这次验车完成；顾客名单的到期日已更新为 ${i.nextExpiry}` : `已开单 ${no}，这次验车完成`);
     },
   };
 }
@@ -148,6 +150,10 @@ export default function Inspections() {
   const [tab, setTab] = useState<Tab | null>(null); // null = everything still in progress + finished in the last 3 days
   const [q, setQ] = useState('');
   const [add, setAdd] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'fleet' ? 'fleet' : 'flow';
+  const setView = (v: string) => setParams(v === 'fleet' ? { view: 'fleet' } : {}, { replace: true });
+  const fleet = useCollection<FleetCar>('inspFleet');
   const t0 = today();
   // finished vehicles stay on the list for 3 days only
   const doneAt = (x: Inspection) => x.invoicedAt || x.handedAt || x.createdAt;
@@ -160,7 +166,7 @@ export default function Inspections() {
   };
   const inView = (x: Inspection) => (tab ? inTab(x, tab) : true);
   const n = (k: Tab) => all.filter((x) => inTab(x, k)).length;
-  const soon = all.filter((x) => stageOf(x) === 'notify' && (expiryLeft(x) ?? 999) <= SOON).length;
+  const soon = dueCars(fleet || [], rows || []).length; // roster vehicles inside the 14-day window, not yet notified
   const order = (x: Inspection) => `${String(stageIdx(stageOf(x)) === 7 ? 9 : 0)}${x.date || x.expiry || '9999'}`;
   const sorted = [...all].sort((a, b) => (order(a) > order(b) ? 1 : -1));
   const list = sorted.filter((x) => inView(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
@@ -169,6 +175,7 @@ export default function Inspections() {
   const wsOf = (i: Inspection) => (wss || []).find((w) => w.id === i.worksheetId) || (wss || []).find((w) => w.source?.kind === 'inspection' && w.source.id === i.id);
   const upcoming = sorted.filter((x) => ['service', 'inspect'].includes(stageOf(x)) && x.date && x.date >= t0).sort((a, b) => (a.date! > b.date! ? 1 : -1)).slice(0, 4);
   const pick = (k: Tab) => { setTab(tab === k ? null : k); reset(); }; // press the chosen tab again to see everything
+  const switcher = <DSeg value={view} onChange={setView} label="验车页面" tabs={[{ k: 'flow', l: '验车流程', n: all.length }, { k: 'fleet', l: '顾客名单', n: soon, red: true }]} />;
   return (
     <>
       <PageHero label="验车服务"
@@ -192,15 +199,16 @@ export default function Inspections() {
           </section>
         }
         side={<GlassStat title="验车概况" items={[
-          { n: soon, unit: '辆', label: `${SOON} 天内到期`, tone: soon ? 'amber' : undefined, onClick: () => pick('notify'), on: tab === 'notify' },
+          { n: soon, unit: '辆', label: `${NOTIFY_DAYS} 天内到期`, tone: soon ? 'amber' : undefined, onClick: () => setView('fleet'), on: view === 'fleet' },
           { n: n('book'), unit: '辆', label: '待预定', onClick: () => pick('book'), on: tab === 'book' },
           { n: n('inspect'), unit: '辆', label: '验车', onClick: () => pick('inspect'), on: tab === 'inspect' },
           { n: n('retest'), unit: '辆', label: '需复验', tone: n('retest') ? 'red' : undefined, onClick: () => pick('retest'), on: tab === 'retest' },
         ]} />}
       />
-      <DarkZone label="验车车辆" bar={<>
+      {view === 'fleet' ? <FleetView insp={rows || []} switcher={switcher} /> : <DarkZone label="验车车辆" bar={<>
+        {switcher}
         <DSeg value={(tab || '') as Tab} onChange={pick} label="验车阶段" tabs={[
-          { k: 'notify', l: '待通知', n: n('notify') }, { k: 'book', l: '待预定', n: n('book') },
+          ...(n('notify') ? [{ k: 'notify' as Tab, l: '待通知', n: n('notify') }] : []), { k: 'book', l: '待预定', n: n('book') },
           { k: 'service', l: '维修保养', n: n('service') }, { k: 'inspect', l: '验车', n: n('inspect') },
           { k: 'after', l: '通过后续', n: n('after') }, { k: 'retest', l: '需复验', n: n('retest'), red: true }, { k: 'done', l: '3 天内完成', n: n('done') },
         ]} />
@@ -237,7 +245,7 @@ export default function Inspections() {
             })}
           </div>
         )}
-      </DarkZone>
+      </DarkZone>}
       {add && <AddInspection onClose={() => setAdd(false)} />}
     </>
   );
@@ -248,14 +256,16 @@ function AddInspection({ onClose }: { onClose: () => void }) {
   const [f, setF] = useState({ plate: '', customer: '', model: '', phone: '', expiry: '', date: '', place: '' });
   const set = (k: string, v: string) => setF({ ...f, [k]: v });
   const save = async () => {
-    const stage: InspStage = f.date ? 'service' : 'notify';
-    await store.add('inspections', { ...f, plate: f.plate.trim().toUpperCase(), result: f.date ? 'booked' : 'unbooked', stage, note: '', attempt: 1, history: [], notified: [], createdAt: now() });
+    const stage: InspStage = f.date ? 'service' : 'book';
+    const plate = f.plate.trim().toUpperCase();
+    await store.add('inspections', { ...f, plate, result: f.date ? 'booked' : 'unbooked', stage, note: '', attempt: 1, history: [], notified: [], createdAt: now() });
+    if (f.expiry) await store.set(`inspFleet/${plateKey(plate)}`, { plate, customer: f.customer, phone: f.phone, model: f.model, expiry: f.expiry, updatedAt: now() }, true);
     if (f.date) await notify({ role: 'warehouse' }, `${f.plate.toUpperCase()} 预定 ${f.date} 验车`, `${f.customer} · 请安排维修 / 保养`, '/inspections');
-    toast(f.date ? '已登记，已通知货仓管理员安排维修 / 保养' : '已登记，下一步：WhatsApp 通知顾客');
+    toast(f.date ? '已登记，已通知货仓管理员安排维修 / 保养' : '已登记，下一步：登记顾客预定日期');
     onClose();
   };
   return (
-    <Modal title="登记验车" sub="先登记车辆和验车到期日；顾客已经定好日期的话，可以直接填" onClose={onClose}>
+    <Modal title="登记验车" sub="顾客已经联络好要验车时用；还没联络的车辆请放进「顾客名单」，到期前 14 天会提醒" onClose={onClose}>
       <div className="grid2">
         <div className="field"><label htmlFor="i-p">车牌</label><input id="i-p" className="input" value={f.plate} onChange={(e) => set('plate', e.target.value)} /></div>
         <div className="field"><label htmlFor="i-c">顾客公司</label><input id="i-c" className="input" value={f.customer} onChange={(e) => set('customer', e.target.value)} /></div>
@@ -271,7 +281,7 @@ function AddInspection({ onClose }: { onClose: () => void }) {
 }
 
 /** Opens WhatsApp with a ready message; the message is sent by the person, the system only records it. */
-export function WhatsAppDialog({ i, onClose, kind: k0 }: { i: Inspection; onClose: () => void; kind?: WaKind }) {
+export function WhatsAppDialog({ i, onClose, kind: k0, onSent }: { i: Inspection; onClose: () => void; kind?: WaKind; onSent?: (kind: WaKind, phone: string) => Promise<void> }) {
   const s = stageOf(i);
   const def: WaKind = k0 || (s === 'notify' ? 'expiry' : s === 'service' || s === 'book' ? (needsRetest(i) && s === 'service' ? 'fail' : 'booked') : ['renew', 'handover', 'invoice', 'done'].includes(s) ? 'pass' : 'booked');
   const [kind, setKind] = useState<WaKind>(def);
@@ -289,7 +299,7 @@ export function WhatsAppDialog({ i, onClose, kind: k0 }: { i: Inspection; onClos
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
         <a className={`btn ${ok ? '' : 'disabled'}`} aria-disabled={!ok} href={ok ? waLink(phone, text) : undefined} target="_blank" rel="noreferrer"
-          onClick={async (e) => { if (!ok) { e.preventDefault(); return; } await notified(i, kind, phone); onClose(); }}>用 WhatsApp 发送</a>
+          onClick={async (e) => { if (!ok) { e.preventDefault(); return; } if (onSent) await onSent(kind, phone); else await notified(i, kind, phone); onClose(); }}>用 WhatsApp 发送</a>
       </div>
     </Modal>
   );

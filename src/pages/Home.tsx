@@ -5,7 +5,9 @@ import { WsCard } from '../components/glass';
 import { useMyNotifications, useOpenWorksheets } from '../components/Layout';
 import { Empty, Loading, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
+import { type FleetCar } from '../lib/fleet';
 import { expiryLeft, stageLabel, stageOf } from '../lib/inspection';
+import { dueCars } from './InspFleet';
 import { enablePush } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
 import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
@@ -19,6 +21,7 @@ export default function Home() {
   const open = useOpenWorksheets();
   const inspAll = useCollection<Inspection>('inspections');
   const insp = inspAll?.filter((i) => stageOf(i) !== 'done');
+  const fleet = useCollection<FleetCar>('inspFleet');
   const orders = useCollection<RentalOrder>('rentalOrders', { where: [['step', '<=', 3]] });
   const trips = useCollection<Trip>('trips', { where: [['date', '==', today()]] });
   const machines = useCollection<Machine>('machines');
@@ -79,11 +82,12 @@ export default function Home() {
       const toReview = open.filter((w) => w.status === 'review');
       overdue.forEach((w) => todos.push(ws(w, '查看工作表', 'red', '超时')));
       toReview.forEach((w) => todos.push(ws(w, '开始检查', 'amber')));
+      dueCars(fleet || [], inspAll || []).forEach((c) => { const d = daysBetween(t0, c.expiry); todos.push({ tone: d < 0 ? 'red' : 'amber', tag: '验车到期', title: `${c.plate} · ${c.customer}`, sub: `${fmtMD(c.expiry)} ${d < 0 ? `已过期 ${-d} 天` : `到期，还有 ${d} 天`} · WhatsApp 通知顾客来保养 / 验车`, cta: '通知顾客', href: '/inspections?view=fleet' }); });
       orders.filter((o) => o.step === 1 && !o.mechanic).forEach((o) => todos.push({ tone: 'blue', tag: '订单', title: `${o.no} · ${o.client}`, sub: '还没委派维修员', cta: '委派', href: `/rentals/${o.machineCode}` }));
       stats.push({ n: `${toReview.length} 张`, label: '等你检查', tone: toReview.length ? 'amber' : undefined }, { n: `${overdue.length} 张`, label: `超过 ${general.overdueDays} 天未推进`, tone: overdue.length ? 'red' : undefined, href: '/board' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
     }
     return { todos, stats, summary: todos.length ? `有 ${todos.length} 件事要处理` : '目前没有待处理的事' };
-  }, [open, insp, orders, trips, machines, parts, role, staff, statuses, general.overdueDays]);
+  }, [open, insp, inspAll, fleet, orders, trips, machines, parts, role, staff, statuses, general.overdueDays]);
 
   const markAll = async () => {
     await Promise.all(unread.map((n) => store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] })));
