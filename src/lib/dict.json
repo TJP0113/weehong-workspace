@@ -210,5 +210,16 @@
   "保险已更新（到 {0}）": ["Insurance renewed (to {0})", "Insurans diperbaharui (hingga {0})"],
   "路税已更新（到 {0}）": ["Road tax renewed (to {0})", "Cukai jalan diperbaharui (hingga {0})"],
   "已送验 {0}，等结果": ["Sent {0}, awaiting result", "Dihantar {0}, menunggu keputusan"],
-  "已过期 {0} 天": ["{0} days overdue", "Lewat {0} hari"]
+  "已过期 {0} 天": ["{0} days overdue", "Lewat {0} hari"],
+  "车已到场": ["Vehicle arrived", "Kenderaan sampai"],
+  "等车辆到场": ["Waiting for the vehicle", "Menunggu kenderaan"],
+  "等货仓管理员开保养工作表": ["Waiting for the storekeeper to open a service worksheet", "Menunggu penjaga stor buka borang servis"],
+  "等货仓管理员开维修工作表": ["Waiting for the storekeeper to open a repair worksheet", "Menunggu penjaga stor buka borang pembaikan"],
+  "不用保养，直接验车": ["No service needed, go to inspection", "Tiada servis, terus periksa"],
+  "不用维修，直接验车": ["No repair needed, go to re-test", "Tiada pembaikan, terus periksa semula"],
+  "验车中，等结果": ["At inspection, awaiting result", "Sedang diperiksa, menunggu keputusan"],
+  "已记录车辆到场，下一步：开保养工作表": ["Arrival recorded; next: open a service worksheet", "Ketibaan direkod; seterusnya: buka borang servis"],
+  "{0} 已到场": ["{0} has arrived", "{0} telah sampai"],
+  "3 天内完成": ["Done (last 3 days)", "Selesai (3 hari lepas)"],
+  "到场 {0}": ["Arrived {0}", "Sampai {0}"]
 }

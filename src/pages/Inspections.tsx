@@ -13,7 +13,8 @@ import { daysBetween, fmtDate, fmtMD, includesAny, now, relDay, statusOf, today 
 /** Kept for older screens (search). */
 export const RESULT: Record<string, [string, Tone]> = { unbooked: ['未预约', 'grey'], booked: ['待验车', 'blue'], pass: ['通过', 'green'], fail: ['不通过', 'red'] };
 const READY = ['repaired', 'clerk', 'review', 'closed'];
-const SOON = 30; // days before 验车到期日 that a vehicle shows up as 即将到期
+const SOON = 30;
+const DONE_DAYS = 3; // finished inspections drop off the list after this many days // days before 验车到期日 that a vehicle shows up as 即将到期
 
 export function useInspectionActions() {
   const { staff } = useApp();
@@ -29,6 +30,11 @@ export function useInspectionActions() {
       await up(i, { date, place, result: 'booked', stage: 'service', sentAt: '' });
       await notify({ role: 'warehouse' }, `${i.plate} 预定 ${date} 验车`, `${i.customer} · 请安排维修 / 保养`, `/inspections/${i.id}`);
       toast(`已预定 ${date} 验车，下一步：安排维修 / 保养`);
+    },
+    async arrived(i: Inspection) {
+      await up(i, { receivedAt: today() });
+      await notify({ role: 'warehouse' }, `${i.plate} 已到场`, `${i.customer} · ${fmtMD(i.date)} 验车 · 请开保养工作表`, `/inspections/${i.id}`);
+      toast('已记录车辆到场，下一步：开保养工作表');
     },
     async toInspect(i: Inspection) {
       await up(i, { stage: 'inspect', sentAt: '' });
@@ -90,21 +96,36 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   const cur = ws && (!lastFail || ws.createdAt.slice(0, 10) >= lastFail) ? ws : undefined;
   const ready = !!cur && READY.includes(cur.status);
   const btns: JSX.Element[] = [];
+  const t0 = today();
+  const testDay = !i.date || i.date <= t0; // 记录结果 only from the test date on
+  const left = i.date ? daysBetween(t0, i.date) : 0;
+  const arrived = !!i.receivedAt || retest; // after a failed test the vehicle is already with us
+  const note = (k: string, text: string) => btns.push(<span key={k} className={big ? 'small muted' : 'kd small'} style={{ alignSelf: 'center' }}>{text}</span>);
+  // one button for the current step only
+  if (s === 'notify' && edit) btns.push(<button key="wa" className={cls} type="button" onClick={() => setDlg('wa')}><Icon name="bell" />WhatsApp 通知顾客</button>);
+  if (s === 'book' && edit) btns.push(<button key="bk" className={cls} type="button" onClick={() => setDlg('book')}>登记{retest ? '复验' : ''}预定日期</button>);
+  if (s === 'service') {
+    if (!arrived) {
+      if (edit) btns.push(<button key="ar" className={cls} type="button" onClick={() => act.arrived(i)}>车已到场</button>);
+      else note('ar', '等车辆到场');
+    } else if (!cur) {
+      if (can('ws.create')) btns.push(<Link key="ws" className={cls} to={`/worksheets/new?inspection=${i.id}`}>开{retest ? '维修' : '保养'}工作表</Link>);
+      else note('ws', `等货仓管理员开${retest ? '维修' : '保养'}工作表`);
+      if (edit && big) btns.push(<button key="skip" className="btn ghost" type="button" onClick={() => act.toInspect(i)}>不用{retest ? '维修' : '保养'}，直接验车</button>);
+    } else if (!ready) note('st', `${retest ? '维修' : '保养'}：${statusOf(statuses, cur.status).label} · ${cur.no}`);
+    else if (edit) btns.push(<button key="rd" className={cls} type="button" onClick={() => act.toInspect(i)}>{retest ? '维修' : '保养'}完成，准备验车</button>);
+  }
+  if (s === 'inspect') {
+    if (!testDay) note('wait', `${fmtMD(i.date)} 验车 · 还有 ${left} 天`);
+    else if (!edit) note('wait', i.sentAt ? '验车中，等结果' : '今天验车');
+    else if (!i.sentAt) btns.push(<button key="se" className={cls} type="button" onClick={() => act.sent(i)}>已送去验车</button>);
+    else btns.push(<button key="rs" className={cls} type="button" onClick={() => setDlg('result')}>记录{retest ? '复验' : '验车'}结果</button>);
+  }
   if (edit) {
-    if (s === 'notify') btns.push(<button key="wa" className={cls} type="button" onClick={() => setDlg('wa')}><Icon name="bell" />WhatsApp 通知顾客</button>);
-    if (s === 'book') btns.push(<button key="bk" className={cls} type="button" onClick={() => setDlg('book')}>登记{retest ? '复验' : ''}预定日期</button>);
-    if (s === 'service' && ready) btns.push(<button key="rd" className={cls} type="button" onClick={() => act.toInspect(i)}>{retest ? '维修' : '保养'}完成，准备验车</button>);
-    if (s === 'inspect' && !i.sentAt) btns.push(<button key="se" className={cls} type="button" onClick={() => act.sent(i)}>已送去验车</button>);
-    if (s === 'inspect') btns.push(<button key="rs" className={i.sentAt ? cls : 'btn ghost'} type="button" onClick={() => setDlg('result')}>记录{retest ? '复验' : '验车'}结果</button>);
     if (s === 'renew') btns.push(<button key="rn" className={cls} type="button" onClick={() => setDlg('renew')}>更新保险 / 路税</button>);
     if (s === 'handover') btns.push(<button key="ho" className={cls} type="button" onClick={async () => { if (await confirm({ title: `${i.plate} 完成交车？`, body: '确认车辆已交还顾客，下一步由文员开单。', ok: '完成交车' })) act.handover(i); }}>完成交车</button>);
     if (s === 'invoice') btns.push(<button key="iv" className={cls} type="button" onClick={() => setDlg('invoice')}>开单</button>);
   }
-  if (s === 'service' && can('ws.create') && !cur) {
-    btns.push(<Link key="ws" className={`btn ${btns.length ? 'ghost' : ''} ${big ? 'big' : ''}`} to={`/worksheets/new?inspection=${i.id}`}>开{retest ? '维修' : '保养'}工作表</Link>);
-  }
-  if (s === 'service' && cur && !ready && !big) btns.push(<span key="st" className="kd small">{retest ? '维修' : '保养'}：{statusOf(statuses, cur.status).label}</span>);
-  if (edit && s === 'service' && !ready && big) btns.push(<button key="skip" className="btn ghost" type="button" onClick={() => act.toInspect(i)}>不用维修保养，直接验车</button>);
   if (edit && s !== 'notify' && s !== 'done' && big) btns.push(<button key="wa2" className="btn ghost" type="button" onClick={() => setDlg('wa')}><Icon name="bell" />WhatsApp 顾客</button>);
   return (
     <>
@@ -118,34 +139,36 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   );
 }
 
-type Tab = 'all' | 'notify' | 'book' | 'service' | 'inspect' | 'after' | 'retest' | 'done';
+type Tab = 'notify' | 'book' | 'service' | 'inspect' | 'after' | 'retest' | 'done';
 
 export default function Inspections() {
   const { can, statuses } = useApp();
   const rows = useCollection<Inspection>('inspections');
   const wss = useCollection<Worksheet>('worksheets', { orderBy: ['createdAt', 'desc'], limit: 300 });
-  const [tab, setTab] = useState<Tab>('all');
+  const [tab, setTab] = useState<Tab | null>(null); // null = everything still in progress + finished in the last 3 days
   const [q, setQ] = useState('');
   const [add, setAdd] = useState(false);
   const t0 = today();
-  const all = rows || [];
+  // finished vehicles stay on the list for 3 days only
+  const doneAt = (x: Inspection) => x.invoicedAt || x.handedAt || x.createdAt;
+  const all = (rows || []).filter((x) => stageOf(x) !== 'done' || Date.now() - new Date(doneAt(x)).getTime() <= DONE_DAYS * 864e5);
   const inTab = (x: Inspection, k: Tab) => {
     const s = stageOf(x);
-    if (k === 'all') return true;
     if (k === 'after') return ['renew', 'handover', 'invoice'].includes(s);
     if (k === 'retest') return needsRetest(x);
     return s === k;
   };
+  const inView = (x: Inspection) => (tab ? inTab(x, tab) : true);
   const n = (k: Tab) => all.filter((x) => inTab(x, k)).length;
   const soon = all.filter((x) => stageOf(x) === 'notify' && (expiryLeft(x) ?? 999) <= SOON).length;
   const order = (x: Inspection) => `${String(stageIdx(stageOf(x)) === 7 ? 9 : 0)}${x.date || x.expiry || '9999'}`;
   const sorted = [...all].sort((a, b) => (order(a) > order(b) ? 1 : -1));
-  const list = sorted.filter((x) => inTab(x, tab) && includesAny([x.plate, x.customer, x.model, x.phone], q));
+  const list = sorted.filter((x) => inView(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
   const { shown, pager, reset } = usePaged(list, 12);
   // latest worksheet made for this inspection
   const wsOf = (i: Inspection) => (wss || []).find((w) => w.id === i.worksheetId) || (wss || []).find((w) => w.source?.kind === 'inspection' && w.source.id === i.id);
   const upcoming = sorted.filter((x) => ['service', 'inspect'].includes(stageOf(x)) && x.date && x.date >= t0).sort((a, b) => (a.date! > b.date! ? 1 : -1)).slice(0, 4);
-  const pick = (k: Tab) => { setTab(k); reset(); };
+  const pick = (k: Tab) => { setTab(tab === k ? null : k); reset(); }; // press the chosen tab again to see everything
   return (
     <>
       <PageHero label="验车服务"
@@ -176,10 +199,10 @@ export default function Inspections() {
         ]} />}
       />
       <DarkZone label="验车车辆" bar={<>
-        <DSeg value={tab} onChange={pick} label="验车阶段" tabs={[
-          { k: 'all', l: '全部', n: all.length }, { k: 'notify', l: '待通知', n: n('notify') }, { k: 'book', l: '待预定', n: n('book') },
+        <DSeg value={(tab || '') as Tab} onChange={pick} label="验车阶段" tabs={[
+          { k: 'notify', l: '待通知', n: n('notify') }, { k: 'book', l: '待预定', n: n('book') },
           { k: 'service', l: '维修保养', n: n('service') }, { k: 'inspect', l: '验车', n: n('inspect') },
-          { k: 'after', l: '通过后续', n: n('after') }, { k: 'retest', l: '需复验', n: n('retest'), red: true }, { k: 'done', l: '已完成', n: n('done') },
+          { k: 'after', l: '通过后续', n: n('after') }, { k: 'retest', l: '需复验', n: n('retest'), red: true }, { k: 'done', l: '3 天内完成', n: n('done') },
         ]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
         {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="登记验车" />}
