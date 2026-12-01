@@ -238,7 +238,7 @@ export default function Home() {
               const lt = isLate(w);
               return (
                 <button key={w.id} type="button" role="row" className={`hrow ${lt ? 'late' : ''}`} onClick={() => setSelId(w.id)} aria-label={`${w.plate || w.machineCode || w.no} ${w.customer || ''}，查看进度`}>
-                  <span><span className="dplate">{w.plate || w.machineCode || '—'}</span></span>
+                  <span><span className="dplate">{w.plate || w.machineCode || w.no}</span></span>
                   <span className="ell hcust">{w.customer || '—'}</span>
                   <span className="ell kd hmodel">{w.model || '—'}</span>
                   <span className="ell kd htype">{wsTypesLabel(w)}</span>
