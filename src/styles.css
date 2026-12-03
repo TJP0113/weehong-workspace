@@ -921,3 +921,20 @@ body:has(.actionbar):has(.updbar) .toasts { bottom: calc(var(--abh, 72px) + 28px
 /* the line break of an inner-page title: nothing in Chinese, a space in English and Malay */
 .hbr::before { content: ''; }
 .shell:is([data-lang='en'], [data-lang='ms']) .hbr::before { content: ' '; white-space: pre; }
+
+/* loading: a turning wheel in the middle of where the content will appear */
+.loader { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 180px; width: 100%; color: var(--muted); font-size: 0.86rem; opacity: 0; animation: ld-in 0.25s ease-out 0.18s forwards; --ld-arc: #0E3059; --ld-track: rgba(14, 48, 89, 0.14); }
+.loader.page { min-height: 55vh; }
+.darkzone .loader, [data-theme='dark'] .loader { --ld-arc: #D2F45C; --ld-track: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.7); }
+.loader.page { --ld-arc: #D2F45C; --ld-track: rgba(255, 255, 255, 0.2); color: rgba(255, 255, 255, 0.85); }
+.loader svg { overflow: visible; }
+.ld-track { fill: none; stroke: var(--ld-track); stroke-width: 4; }
+.ld-arc { fill: none; stroke: var(--ld-arc); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 34 86; transform-origin: 24px 24px; animation: ld-spin 0.9s linear infinite; }
+.ld-hub { fill: var(--ld-arc); transform-origin: 24px 24px; animation: ld-spin 2.4s linear infinite reverse; opacity: 0.8; }
+@keyframes ld-spin { to { transform: rotate(360deg); } }
+@keyframes ld-in { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ld-arc, .ld-hub { animation-duration: 3s; }
+  .loader { animation-delay: 0s; }
+}
+.loader.page svg { width: 60px; height: 60px; } .loader.page { font-size: 0.95rem; gap: 14px; }

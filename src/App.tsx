@@ -27,16 +27,16 @@ const Worksheets = lazyPage(() => import('./pages/Worksheets'));
 export default function App() {
   const { ready, authUser, staff } = useApp();
   const loc = useLocation();
-  if (!ready) return <div style={{ padding: 40 }}><Loading /></div>;
+  if (!ready) return <Loading page />;
   if (!authUser) return <Login />;
   if (!staff) return <NoAccess />;
   if (loc.pathname.endsWith('/print')) {
-    return <Suspense fallback={<div style={{ padding: 40 }}><Loading /></div>}><Routes><Route path="/worksheets/:id/print" element={<PrintWorksheet />} /></Routes></Suspense>;
+    return <Suspense fallback={<Loading page />}><Routes><Route path="/worksheets/:id/print" element={<PrintWorksheet />} /></Routes></Suspense>;
   }
   return (
     <Layout>
       {/* each page is its own file, loaded the first time it is opened */}
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading page />}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/board" element={<Board />} />

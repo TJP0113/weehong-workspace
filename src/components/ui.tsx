@@ -102,10 +102,21 @@ export function Empty({ title, sub, action }: { title: string; sub?: string; act
   return <div className="empty"><Icon name="ws" size={32} stroke={1.5} /><b style={{ color: 'var(--ink)' }}>{title}</b>{sub && <span>{sub}</span>}{action}</div>;
 }
 /** Placeholder while data loads. If a read has failed it says so instead of shimmering for ever. */
-export function Loading({ n = 3 }: { n?: number }) {
+export function Loading({ page = false }: { n?: number; page?: boolean }) {
   const failed = useReadErrors().length > 0;
   if (failed) return <p className="small" role="status" style={{ margin: 0, color: 'var(--red-ink)' }}>资料读不到，原因和重试按钮在页面上方。</p>;
-  return <div className="col" aria-label="加载中">{Array.from({ length: n }, (_, i) => <div key={i} className="skel" />)}</div>;
+  // a turning wheel in the middle of the space the content will take; it fades in after a moment, so data that
+  // is already on the phone shows without a flash
+  return (
+    <div className={`loader ${page ? 'page' : ''}`} role="status" aria-live="polite">
+      <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">
+        <circle className="ld-track" cx="24" cy="24" r="19" />
+        <circle className="ld-arc" cx="24" cy="24" r="19" />
+        <g className="ld-hub">{[0, 72, 144, 216, 288].map((a) => <circle key={a} cx={24 + 7 * Math.cos((a * Math.PI) / 180)} cy={24 + 7 * Math.sin((a * Math.PI) / 180)} r="1.8" />)}</g>
+      </svg>
+      <span>正在载入…</span>
+    </div>
+  );
 }
 export function Banner({ tone, title, children, action }: { tone: 'amber' | 'red' | 'blue'; title?: string; children?: ReactNode; action?: ReactNode }) {
   return (

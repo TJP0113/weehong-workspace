@@ -692,5 +692,6 @@
   "还没有零件。": ["No parts yet.", "Belum ada alat ganti."],
   "还没通知": ["Not notified yet", "Belum dimaklumkan"],
   "（复验）": [" (retest)", " (ujian semula)"],
-  "通知顾客 → 预约 → 维修保养 → 验车 → 开单": ["Notify customer → book → service → inspection → invoice", "Maklumkan pelanggan → tempah → servis → pemeriksaan → invois"]
+  "通知顾客 → 预约 → 维修保养 → 验车 → 开单": ["Notify customer → book → service → inspection → invoice", "Maklumkan pelanggan → tempah → servis → pemeriksaan → invois"],
+  "正在载入…": ["Loading…", "Memuatkan…"]
 }
