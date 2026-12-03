@@ -20,7 +20,6 @@ export default function Board() {
   const [selId, setSelId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
-  const [sub, setSub] = useState('all'); // status bar inside the 维修中 column
   const cols = statuses.filter((s) => s.key !== 'closed' && !HOLD_STATES.includes(s.key));
   const colOf = (status: string) => (HOLD_STATES.includes(status) ? 'repairing' : status);
   const all = open || [];
@@ -65,9 +64,8 @@ export default function Board() {
           <div className="dkanban">
             {cols.map((s) => {
               const inCol = rows.filter((w) => colOf(w.status) === s.key);
-              const hasBar = s.key === 'repairing';
-              const list = inCol.filter((w) => !hasBar || sub === 'all' || w.status === sub).sort((a, b) => (a.statusSince > b.statusSince ? 1 : -1));
-              const barTabs = hasBar ? [{ k: 'all', l: '全部' }, { k: 'repairing', l: statusOf(statuses, 'repairing').label }, ...HOLD_STATES.map((k) => ({ k, l: statusOf(statuses, k).label }))] : [];
+              // 维修中 also holds 等待零件 / 等待顾客确认 cards (they carry a tag); no sub-filter inside the column
+              const list = [...inCol].sort((a, b) => (a.statusSince > b.statusSince ? 1 : -1));
               const valid = isNextOf(dragged, s.key);
               return (
                 <section key={s.key} aria-label={s.label}
@@ -80,14 +78,6 @@ export default function Board() {
                     <h3 style={{ fontSize: '0.93rem', color: '#fff' }}>{s.label}</h3>
                     <span className="kd num" style={{ marginLeft: 'auto' }}>{inCol.length}</span>
                   </div>
-                  {hasBar && (
-                    <div className="colbar" role="tablist" aria-label={`${s.label}的状态`}>
-                      {barTabs.map((t) => {
-                        const c = t.k === 'all' ? inCol.length : inCol.filter((w) => w.status === t.k).length;
-                        return <button key={t.k} type="button" role="tab" aria-selected={sub === t.k} className={`${sub === t.k ? 'on' : ''} ${HOLD_STATES.includes(t.k) && c ? 'hold' : ''}`} onClick={() => setSub(t.k)}>{t.l}<span className="num">{c}</span></button>;
-                      })}
-                    </div>
-                  )}
                   {list.length === 0 && <span className="kd" style={{ padding: '6px 4px' }}>—</span>}
                   {list.map((w) => {
                     const d = inShopDays(w, fields);

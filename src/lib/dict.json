@@ -516,5 +516,6 @@
   "由大到小 / 由新到旧": ["Descending / newest first", "Menurun / terbaru dahulu"],
   "现在由小到大，改为由大到小": ["Now ascending; switch to descending", "Kini menaik; tukar ke menurun"],
   "现在由大到小，改为由小到大": ["Now descending; switch to ascending", "Kini menurun; tukar ke menaik"],
-  "代号、种类、系列号码、租赁公司": ["Code, kind, serial no., rental company", "Kod, jenis, no. siri, syarikat sewa"]
+  "代号、种类、系列号码、租赁公司": ["Code, kind, serial no., rental company", "Kod, jenis, no. siri, syarikat sewa"],
+  "点卡片查看详情并推进；也可以把卡片拖到亮起的一栏": ["Tap a card for details and the next step, or drag it to the highlighted column", "Ketik kad untuk butiran dan langkah seterusnya, atau seret ke lajur yang menyala"]
 }
