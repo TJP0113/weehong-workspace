@@ -1,5 +1,6 @@
 /* Right-side sheet for one worksheet: progress and details, plus its next step.
    Used by 看板 and 我的工作 so both behave the same. */
+import { CustomerLink } from './CustomerLink';
 import { Link } from 'react-router-dom';
 import { changeStatus } from '../lib/actions';
 import { useApp } from '../lib/app';
@@ -55,6 +56,7 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
       {/* progress through the five steps */}
       <Steps labels={FLOW_LABEL} cur={step} />
       <div>
+        <SheetRow k="顾客"><CustomerLink name={w.customer} /></SheetRow>
         <SheetRow k="维修员">{w.assigneeName || '未派工'}</SheetRow>
         <SheetRow k="零件">{w.partsCount || 0} 项{(w.waitingParts || 0) > 0 ? ` · ${w.waitingParts} 项待料` : ''}</SheetRow>
         <SheetRow k="说明">{w.description || '—'}</SheetRow>

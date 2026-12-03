@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CustomerLink } from '../components/CustomerLink';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
@@ -66,7 +67,7 @@ export default function RentalDetail() {
           <span className="k">{[m.name, m.serial && `系列号 ${m.serial}`, m.location].filter(Boolean).join(' · ')}</span>
           <h1 className="plate-big">{m.code}</h1>
           <div className="chips">
-            <div className="infochip"><span>租赁公司</span><b>{m.client || '—'}</b></div>
+            <div className="infochip"><span>租赁公司</span><b>{m.client ? <CustomerLink name={m.client} /> : '—'}</b></div>
             <div className="infochip"><span>租期至</span><b>{m.status === 'rented' ? fmtDate(m.rentEnd) : '—'}</b></div>
             <div className="infochip"><span>性质</span><b>{m.rate ? `按${RATE_LABEL[m.rate]}` : '—'}</b></div>
             <div className="infochip"><span>下次保养</span><b>{m.provider === 'own' ? fmtDate(m.nextMaintenance) : '供应商负责'}</b></div>

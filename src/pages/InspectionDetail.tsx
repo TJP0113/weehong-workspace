@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { CustomerLink } from '../components/CustomerLink';
 import { CustomerInput } from '../components/CustomerInput';
 import { phoneAfterPick, rememberPhone } from '../lib/customers';
 import { Link, useParams } from 'react-router-dom';
@@ -81,7 +82,7 @@ export default function InspectionDetail() {
       </div>
       <section className="hero" aria-label="车辆概要">
         <div className="hero-text">
-          <span className="k">{[i.customer, i.model, i.phone].filter(Boolean).join(' · ')}</span>
+          <span className="k"><CustomerLink name={i.customer} />{[i.model, i.phone].filter(Boolean).map((x) => ` · ${x}`).join('')}</span>
           <h1 className="plate-big">{i.plate.split(/\s+/).map((x, n) => <span key={n} style={{ display: 'block' }}>{x}</span>)}</h1>
           <div className="chips">
             <div className="infochip"><span>验车到期日</span><b>{i.expiry ? `${fmtMD(i.expiry)}${left !== null && left >= 0 && idx < 4 ? ` · 还有 ${left} 天` : ''}` : '—'}</b></div>
@@ -119,7 +120,7 @@ export default function InspectionDetail() {
           <section className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h2>车辆资料</h2>{can('inspection.edit') && <button className="btn ghost sm" type="button" onClick={() => setEdit(true)}><Icon name="edit" />修改</button>}</div>
             <dl className="kv">
-              <div className="full"><dt>顾客公司名</dt><dd>{i.customer}</dd></div>
+              <div className="full"><dt>顾客公司名</dt><dd><CustomerLink name={i.customer} /></dd></div>
               <div><dt>车牌</dt><dd>{i.plate}</dd></div><div><dt>车型</dt><dd>{i.model || '—'}</dd></div>
               <div><dt>WhatsApp</dt><dd className="num">{i.phone || '—'}</dd></div>
               <div><dt>验车到期日</dt><dd className="num">{fmtDate(i.expiry)}</dd></div>

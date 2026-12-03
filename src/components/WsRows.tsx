@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useApp } from '../lib/app';
 import { wsTypesLabel, type Worksheet } from '../lib/types';
-import { daysSince, statusOf, inShopDays } from '../lib/utils';
+import { daysSince, fmtDate, statusOf, inShopDays } from '../lib/utils';
 import { Dot, Rows, type Col } from './Rows';
 import { useSort, type SortState } from '../lib/useSort';
 import { WsSheet } from './WsSheet';
@@ -23,11 +23,11 @@ export function useWsSort(id: string) {
   ]);
 }
 
-export function WsRows({ rows, label = '工作表', sort, onSort }: { rows: Worksheet[]; label?: string; sort?: SortState | null; onSort?: (k: string) => void }) {
+export function WsRows({ rows, label = '工作表', sort, onSort, noCustomer }: { rows: Worksheet[]; label?: string; sort?: SortState | null; onSort?: (k: string) => void; /** on a customer's own page the name is the same on every row */ noCustomer?: boolean }) {
   const { statuses, fields } = useApp();
   const [sel, setSel] = useState<string | null>(null);
   const cur = rows.find((w) => w.id === sel);
-  const cols: Col<Worksheet>[] = [
+  const all: Col<Worksheet>[] = [
     { h: '车牌 / 代号', w: '136px', m: 'main', sk: 'plate', c: (w) => <span className="dplate">{w.plate || w.machineCode || w.no}</span> },
     { h: '顾客', w: 'minmax(140px, 1.6fr)', m: 'main', cls: 'b', sk: 'customer', c: (w) => w.customer || '—' },
     { h: '车型', w: 'minmax(100px, 1.1fr)', m: 'none', cls: 'k', sk: 'model', c: (w) => w.model || '—' },
@@ -35,7 +35,10 @@ export function WsRows({ rows, label = '工作表', sort, onSort }: { rows: Work
     { h: '状态', w: 'minmax(150px, 1.3fr)', sk: 'status', c: (w) => { const s = statusOf(statuses, w.status); return <span className="xdot"><Dot tone={s.tone}>{s.label}</Dot>{(w.waitingParts || 0) > 0 && w.status !== 'closed' && <span className="xmini amber">{w.waitingParts} 待料</span>}</span>; } },
     { h: '进厂', w: '64px', m: 'side', sk: 'days', c: (w) => <b className="num">{inShopDays(w, fields)} 天</b> },
     { h: '维修员', w: 'minmax(84px, 0.9fr)', cls: 'k', sk: 'mech', c: (w) => w.assigneeName || '未派工' },
+    { h: '建表日期', w: '96px', cls: 'k', sk: 'created', c: (w) => <span className="num">{fmtDate(w.createdAt)}</span> },
   ];
+  // the 建表日期 column only shows on a customer's page (history), where the customer column is dropped instead
+  const cols = noCustomer ? all.filter((c) => c.sk !== 'customer').map((c) => (c.sk === 'model' ? { ...c, m: 'main' as const, cls: 'b' } : c)) : all.filter((c) => c.sk !== 'created');
   return (
     <>
       <Rows rows={rows} cols={cols} label={label} sort={sort} onSort={onSort} onOpen={(w) => setSel(w.id)} rowLabel={(w) => `${w.plate || w.machineCode || w.no} ${w.customer || ''}，查看进度`} />

@@ -14,6 +14,7 @@ function useBarSpace() {
     ro.current.observe(el);
   }, []);
 }
+import { CustomerLink } from '../components/CustomerLink';
 import { Link, useParams } from 'react-router-dom';
 import { AddPartDialog } from '../components/AddPartDialog';
 import { FieldInput } from '../components/FieldInput';
@@ -219,7 +220,7 @@ export default function WorksheetDetail() {
 
       <section className="hero" aria-label="工作表概要">
         <div className="hero-text">
-          <span className="k">{[ws.customer, ws.model, `建立于 ${fmtDate(ws.createdAt)} · ${ws.createdByName || ''}`].filter(Boolean).join(' · ')}</span>
+          <span className="k">{ws.customer && <><CustomerLink name={ws.customer} />{' · '}</>}{[ws.model, `建立于 ${fmtDate(ws.createdAt)} · ${ws.createdByName || ''}`].filter(Boolean).join(' · ')}</span>
           <h1 className="plate-big">{ws.plate ? ws.plate.split(/\s+/).map((x, i) => <span key={i} style={{ display: 'block' }}>{x}</span>) : (ws.model || ws.no)}</h1>
           <div className="chips">
             <div className="infochip"><span>维修员</span><b>{ws.assigneeName || '未派工'}</b></div>

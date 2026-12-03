@@ -835,3 +835,11 @@ body:has(.actionbar):has(.updbar) .toasts { bottom: calc(var(--abh, 72px) + 28px
 [data-theme='glass'] .cpick-list { background: rgba(248, 250, 253, 0.97); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); border-color: rgba(11, 26, 48, 0.12); color: #0B1A30; }
 [data-theme='glass'] .cpick-list .muted { color: #3A4A62; }
 [data-theme='glass'] .cpick-list li:hover, [data-theme='glass'] .cpick-list li.on { background: rgba(14, 48, 89, 0.08); }
+/* customer name that opens the customer page */
+.clink { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+.clink:hover { text-decoration-color: currentColor; }
+/* segmented tabs never break a label into one character per line; on narrow screens they scroll sideways */
+.dseg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.dseg::-webkit-scrollbar { display: none; }
+.dseg button { white-space: nowrap; flex: none; }
+@media (max-width: 520px) { .dseg button { padding: 0 11px; gap: 4px; } }

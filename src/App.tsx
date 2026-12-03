@@ -14,6 +14,8 @@ import PrintWorksheet from './pages/PrintWorksheet';
 import RentalDetail from './pages/RentalDetail';
 import Rentals from './pages/Rentals';
 import Search from './pages/Search';
+import Customers from './pages/Customers';
+import CustomerDetail from './pages/CustomerDetail';
 import Settings from './pages/settings/Settings';
 import Transport from './pages/Transport';
 import WorksheetDetail from './pages/WorksheetDetail';
@@ -44,6 +46,8 @@ export default function App() {
         <Route path="/transport" element={<Transport />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/search" element={<Search />} />
+        <Route path="/customers" element={<Customers />} />
+        <Route path="/customer" element={<CustomerDetail />} />
         <Route path="/settings/*" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
