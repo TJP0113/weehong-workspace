@@ -486,5 +486,8 @@
   "验车不通过，要维修 · {0} 验车": ["Failed, needs repair · inspection {0}", "Gagal, perlu dibaiki · pemeriksaan {0}"],
   "车送到厂当天开保养工作表": ["Service worksheet is opened the day the car comes in", "Borang servis dibuka pada hari kenderaan tiba"],
   "等文员 / 管理员通知": ["Waiting for clerk / admin", "Menunggu kerani / pentadbir"],
-  "到期前 {0} 天内由文员 / 管理员 WhatsApp 通知": ["A clerk or admin sends a WhatsApp within {0} days of expiry", "Kerani atau pentadbir menghantar WhatsApp dalam {0} hari sebelum tamat"]
+  "到期前 {0} 天内由文员 / 管理员 WhatsApp 通知": ["A clerk or admin sends a WhatsApp within {0} days of expiry", "Kerani atau pentadbir menghantar WhatsApp dalam {0} hari sebelum tamat"],
+  "导入现有零件清单（{0} 项）": ["Import the existing part list ({0})", "Import senarai alat ganti sedia ada ({0})"],
+  "导入中…": ["Importing…", "Mengimport…"],
+  "已导入 {0} 项零件，可以再按「+」新增或点开修改": ["Imported {0} parts; use + to add more or open one to edit", "{0} alat ganti diimport; guna + untuk tambah atau buka untuk ubah"]
 }

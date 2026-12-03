@@ -8,8 +8,8 @@
     {"collectionGroup": "worksheets", "queryScope": "COLLECTION", "fields": [{"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "statusSince", "order": "ASCENDING"}]},
     {"collectionGroup": "worksheets", "queryScope": "COLLECTION", "fields": [{"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "updatedAt", "order": "ASCENDING"}]},
     {"collectionGroup": "inspections", "queryScope": "COLLECTION", "fields": [{"fieldPath": "stage", "order": "ASCENDING"}, {"fieldPath": "invoicedAt", "order": "ASCENDING"}]},
-    {"collectionGroup": "purchaseOrders", "queryScope": "COLLECTION", "fields": [{"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "receivedAt", "order": "ASCENDING"}]},
-    {"collectionGroup": "parts", "queryScope": "COLLECTION", "fields": [{"fieldPath": "hasPos", "order": "ASCENDING"}, {"fieldPath": "nameLower", "order": "ASCENDING"}]}
+    {"collectionGroup": "parts", "queryScope": "COLLECTION", "fields": [{"fieldPath": "hasPos", "order": "ASCENDING"}, {"fieldPath": "nameLower", "order": "ASCENDING"}]},
+    {"collectionGroup": "parts", "queryScope": "COLLECTION", "fields": [{"fieldPath": "hasPos", "order": "ASCENDING"}, {"fieldPath": "code", "order": "ASCENDING"}]}
   ],
   "fieldOverrides": []
 }

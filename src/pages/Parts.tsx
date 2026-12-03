@@ -11,12 +11,13 @@ import { prefix, store, useCollection, useCount, type Where } from '../lib/store
 import { upperPrefix, useDebounced } from '../lib/queries';
 import { useBackState } from '../lib/useBackState';
 import type { Part } from '../lib/types';
-import { fmtDate } from '../lib/utils';
+import { fmtDate, now } from '../lib/utils';
+import { SEED_PARTS, seedPart } from '../lib/seedParts';
 
 type Tab = 'all' | 'pos' | 'none';
 
 export default function Parts() {
-  const { positions, can } = useApp();
+  const { positions, can, staff } = useApp();
   const { toast, confirm } = useUi();
   const edit = can('parts.edit');
   const [tab, setTab] = useBackState<Tab>('parts.tab', 'all');
@@ -30,12 +31,19 @@ export default function Parts() {
   const byName = useCollection<Part>('parts', dq ? { where: [...posW, ...prefix('nameLower', dq)], orderBy: ['nameLower', 'asc'], limit: 50 * more } : { where: posW, orderBy: ['nameLower', 'asc'], limit: 50 * more });
   const byCode = useCollection<Part>(dq ? 'parts' : null, { where: [...posW, ...upperPrefix('code', dq)], orderBy: ['code', 'asc'], limit: 20 });
   const parts = byName && (byCode || !dq) ? [...byName, ...(byCode || []).filter((p) => !byName.some((x) => x.id === p.id))] : null;
-  const nAll = useCount('parts');
-  const nPos = useCount('parts', { where: [['hasPos', '==', true]] });
+  const nAll = useCount('parts', undefined, byName?.length); // refreshed when the list changes (add, delete, import)
+  const nPos = useCount('parts', { where: [['hasPos', '==', true]] }, byName?.length);
   const canMore = !!byName && byName.length >= 50 * more;
   const list = parts || [];
   const cur = list.find((p) => p.id === sel);
   const posName = (p: Part) => (p.groups || []).map((g) => positions.find((x) => x.id === g)?.name).filter(Boolean).join(' · ');
+  const [importing, setImporting] = useState(false);
+  const importSeed = async () => {
+    setImporting(true);
+    await Promise.all(SEED_PARTS.map((sp) => store.set(`parts/${sp[0]}`, { ...seedPart(sp), updatedAt: now(), updatedBy: staff!.name })));
+    setImporting(false);
+    toast(`已导入 ${SEED_PARTS.length} 项零件，可以再按「+」新增或点开修改`);
+  };
   const remove = async (p: Part) => {
     if (!(await confirm({ title: `删除零件「${p.name}」？`, body: '已经加入工作表的零件行不受影响，只是以后不能再选这个零件。', ok: '删除', danger: true }))) return;
     await store.remove(`parts/${p.id}`);
@@ -61,7 +69,13 @@ export default function Parts() {
         {edit && <LimeAdd onClick={() => setForm('new')} label="新增零件" />}
       </>}>
         {!parts ? <Loading /> : list.length === 0 ? (
-          <p className="kd" style={{ margin: 0 }}>{dq ? `没有「${dq}」开头的零件。` : '还没有零件。'}{edit && ' 按「+」新增零件。'}</p>
+          <div className="col" style={{ gap: 12, alignItems: 'flex-start' }}>
+            <p className="kd" style={{ margin: 0 }}>{dq ? `没有「${dq}」开头的零件。` : '还没有零件。'}{edit && ' 按「+」新增零件。'}</p>
+            {/* first start on the real database: bring in the part names already in use */}
+            {edit && !dq && tab === 'all' && nAll === 0 && (
+              <button className="btn" type="button" disabled={importing} onClick={importSeed}>{importing ? '导入中…' : `导入现有零件清单（${SEED_PARTS.length} 项）`}</button>
+            )}
+          </div>
         ) : (
           <Rows rows={list} label="零件" onOpen={(p) => setSel(p.id)} rowLabel={(p) => `${p.name}，查看零件`}
             cols={[

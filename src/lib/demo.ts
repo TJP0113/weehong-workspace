@@ -1,3 +1,4 @@
+import { SEED_PARTS, seedPart } from './seedParts';
 import { DEFAULT_FIELDS, DEFAULT_GENERAL, DEFAULT_PERMISSIONS, DEFAULT_POSITIONS, DEFAULT_STATUSES } from './defaults';
 
 const day = (offset: number) => {
@@ -39,36 +40,7 @@ export function demoSeed(): Record<string, any> {
     D[`customers/C${100 + i}`] = { name: n };
   });
 
-  const parts: [string, string, string, string, number, string[], string][] = [
-    ['TY-1100', 'Tyres', '10.00-20', '条', 16, ['fb', 'lr'], 'Repair Wheel Brake'],
-    ['TBN-0200', 'Tyres Bolt & Nut', 'M22', '套', 40, ['fb', 'lr'], 'Repair Wheel Brake'],
-    ['BD-0420', 'Brake Drum', 'Hino 300', '个', 4, ['fb'], 'Repair Wheel Brake'],
-    ['BS-2200', 'Brake Shoes / Disc Pad', 'Hino 300 系列', '套', 14, ['fb'], 'Repair Wheel Brake'],
-    ['BP-3100', 'Brake Pump', 'Hino 300 系列', '个', 12, ['fb', 'lr'], 'Repair Wheel Brake'],
-    ['BPS-3101', 'Brake Pump Seal', '通用型', '个', 40, ['fb', 'lr'], 'Repair Wheel Brake'],
-    ['WOS-0870', 'Wheel Oil Seal', '通用型', '个', 40, ['fb', 'lr'], 'Repair Wheel Brake'],
-    ['WB-6205', 'Wheel Bearing', '6205-2RS', '个', 18, ['fb', 'lr'], 'Repair Wheel Brake'],
-    ['BG-0001', 'Bearing Grease', '1 公斤', '罐', 9, [], 'Repair Wheel Brake'],
-    ['BMP-0700', 'Brake Master Pump / Booster', 'Hino 300 / 500', '个', 0, [], 'Repair Wheel Brake'],
-    ['BF-0010', 'Brake Fluid', 'DOT 3 · 1 公升', '瓶', 24, [], 'Repair Wheel Brake'],
-    ['CP-0300', 'Top / Low Clutch Pump', '通用型', '个', 6, ['tl'], 'Repair'],
-    ['CB-0310', 'Clutch Booster', 'Isuzu NPR', '个', 2, [], 'Repair'],
-    ['CC-0320', 'Clutch Cover / Plate / Bearing', 'Isuzu NPR', '套', 3, [], 'Repair'],
-    ['LS-1400', 'Leaf Spring', 'Isuzu NPR', '片', 0, ['fb', 'lr'], 'Repair'],
-    ['AB-0900', 'Absorber', 'Fuso Canter', '支', 6, ['fb'], 'Repair'],
-    ['TRE-0450', 'Tie Rod End', '通用型', '个', 8, [], 'Repair'],
-    ['RC-0050', 'Radiator Coolant', '4 公升', '瓶', 20, [], '电器与冷却'],
-    ['RH-0330', 'Radiator Hose', 'Scania P 系列', '条', 4, ['tl'], '电器与冷却'],
-    ['ST-0100', 'Starter', 'Hino 300', '个', 2, [], '电器与冷却'],
-    ['AL-0110', 'Alternator', 'Hino 300', '个', 1, [], '电器与冷却'],
-    ['BAT-N70', 'New Battery', 'N70', '个', 5, [], '电器与冷却'],
-    ['BT-0012', 'Battery Terminal', '铜质', '个', 50, ['pn'], '电器与冷却'],
-    ['OF-4471', 'Oil Filter', '通用型 M20', '个', 36, [], 'Repair'],
-    ['EO-1540', 'Engine Oil 15W-40', '18 公升装', '公升', 216, [], 'Repair'],
-  ];
-  parts.forEach(([code, name, spec, unit, _stock, groups, category]) => {
-    D[`parts/${code}`] = { code, name, spec, unit, groups, category, updatedAt: at(-30, 9, 0), updatedBy: '陈文杰' };
-  });
+  SEED_PARTS.forEach((p) => { D[`parts/${p[0]}`] = { ...seedPart(p), updatedAt: at(-30, 9, 0), updatedBy: '陈文杰' }; });
 
   const machines: any[] = [
     ['EX-01', 'Komatsu PC200-8', '挖掘机', 'KMTPC200C31270', 'own', '', 'rented', '新山 Taman Daya', '宏利建筑工程', -66, 114, 'month', 14],

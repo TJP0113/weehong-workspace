@@ -1,6 +1,7 @@
 rules_version = '2';
 // 权限：只有“人员名单”(users) 里、active=true 的 Google 账号可以读写。
-// 细项权限（谁能建表、谁能检查）由系统按“设置 · 人员与角色”控制；这里再挡住最重要的几项。
+// 细项权限（谁能建表、谁能检查、谁能改零件资料……）跟“设置 · 人员与角色”里勾的一样：
+// 这里直接读 settings/permissions；还没存过就用和系统一样的默认值。管理员永远可以，避免把自己锁在外面。
 service cloud.firestore {
   match /databases/{database}/documents {
     function email() { return request.auth.token.email.lower(); }
@@ -11,16 +12,21 @@ service cloud.firestore {
     function isAdmin() { return staff() && role() == 'admin'; }
     function roleIn(list) { return staff() && role() in list; }
     function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function permsPath() { return /databases/$(database)/documents/settings/permissions; }
+    // can('ws.create', ['admin', 'warehouse'])：第二个参数是默认值，要和 src/lib/defaults.ts 的 DEFAULT_PERMISSIONS 一样
+    function can(p, defaults) { return staff() && (role() == 'admin'
+      || role() in (exists(permsPath()) ? get(permsPath()).data.get(p, defaults) : defaults)); }
 
     match /users/{id} {
       allow read: if staff() || (request.auth != null && id == email());
-      allow create, delete: if isAdmin();
-      // 自己只能更新登录时间和通知偏好；其余由管理员改
-      allow update: if isAdmin() || (staff() && id == email() && only(['lastLogin', 'notify']));
+      allow create, delete: if can('users.edit', ['admin']);
+      // 自己只能更新登录时间和通知偏好；其余由有「人员与角色」权限的人改
+      allow update: if can('users.edit', ['admin']) || (staff() && id == email() && only(['lastLogin', 'notify']));
     }
     match /settings/{id} {
       allow read: if staff();
-      allow write: if isAdmin();
+      // 角色权限表属于「人员与角色」；其他设置属于「设置」
+      allow write: if id == 'permissions' ? can('users.edit', ['admin']) : can('settings.edit', ['admin']);
     }
     match /counters/{id} {
       allow read, write: if staff();
@@ -31,8 +37,9 @@ service cloud.firestore {
     }
     match /parts/{id} {
       allow read: if staff();
-      // 零件在本系统管理（不从 AutoCount 同步）：管理员与货仓管理员可新增、修改、删除
-      allow create, update, delete: if roleIn(['admin', 'warehouse']);
+      // 零件在本系统管理：有「零件资料」权限的人可新增、修改、删除；「设置」可以改位置区分和分类
+      allow create, update, delete: if can('parts.edit', ['admin', 'warehouse']);
+      allow update: if can('settings.edit', ['admin']) && only(['groups', 'category', 'hasPos']);
     }
     match /machines/{id} {
       allow read: if staff();
@@ -53,15 +60,21 @@ service cloud.firestore {
     }
     match /worksheets/{id} {
       allow read: if staff();
-      allow create: if roleIn(['admin', 'warehouse']);
+      allow create: if can('ws.create', ['admin', 'warehouse']);
       allow update: if staff() && (
-        // 结案和检查结果只有管理员可以写
-        isAdmin() || (request.resource.data.status != 'closed' && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['review']))
+        // 结案和检查结果只有「检查工作表、结案」可以写
+        can('ws.review', ['admin']) || (request.resource.data.status != 'closed' && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['review']))
       );
       allow delete: if isAdmin();
+      // 零件清单：建表时一起写入（创建工作表），之后由「编辑零件清单」修改
+      match /parts/{doc} {
+        allow read: if staff();
+        allow create: if can('ws.parts', ['admin', 'warehouse']) || can('ws.create', ['admin', 'warehouse']);
+        allow update, delete: if can('ws.parts', ['admin', 'warehouse']);
+      }
       match /{sub}/{doc} {
         allow read: if staff();
-        allow write: if staff();
+        allow write: if staff() && sub != 'parts';
       }
     }
     match /rentalOrders/{id} {
