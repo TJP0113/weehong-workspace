@@ -64,7 +64,7 @@ export default function Parts() {
       <PageHero label="仓库" photo={false}
         kicker={<span className="datechip">零件资料在本系统管理</span>}
         title={<>仓库</>}
-        sub="新建工作表时按分类勾选零件；前后、左右等位置在加入工作表时选择"
+        sub="零件在工作表里按「加入零件」添加；前后、左右等位置在加入时选择"
         actions={can('settings.edit') && <Link className="btn ghost" to="/settings/positions">设定位置区分</Link>}
         side={<GlassStat title="零件概况" items={[
           { n: nAll ?? '—', unit: '项', label: '零件', onClick: () => { setTab('all'); setMore(1); }, on: tab === 'all' },

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AddPartDialog, linesFor, PositionPicker, type NewLine } from '../components/AddPartDialog';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
@@ -28,20 +27,11 @@ export default function NewWorksheet() {
   const [types, setTypes] = useState<WorksheetType[]>(['repair']);
   const toggleType = (k: WorksheetType) => setTypes((x) => (x.includes(k) ? x.filter((y) => y !== k) : WS_TYPES.map((t) => t.key).filter((y) => y === k || x.includes(y))));
   const [desc, setDesc] = useState('');
-  const [lines, setLines] = useState<NewLine[]>([]);
-  const [cat, setCat] = useState(general.partCategories[0] || '');
-  const [posFor, setPosFor] = useState<Part | null>(null);
-  const [sel, setSel] = useState<Record<string, string[]>>({});
-  const [search, setSearch] = useState(false);
   const [assignees, setAssignees] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [source, setSource] = useState<Worksheet['source']>();
   const [machineCode, setMachineCode] = useState<string>();
 
-  // only the chosen category's parts (the list can be long); categories seen are remembered for the counts
-  const parts = useCollection<Part>(cat ? 'parts' : null, { where: [['category', '==', cat]], limit: 100 });
-  const [catOf, setCatOf] = useState<Record<string, string>>({});
-  useEffect(() => { if (parts?.length) setCatOf((m) => { const n = { ...m }; parts.forEach((p) => { n[p.code] = p.category || ''; }); return n; }); }, [parts]);
   const mechanics = useCollection<Staff>('users', { where: [['role', '==', 'mechanic'], ['active', '==', true]] });
   // searched on 查找 / Enter, not on every keystroke; "jqt5521", "JQT 5521" and "JQT  5521" all match
   const [key, setKey] = useState('');
@@ -110,20 +100,13 @@ export default function NewWorksheet() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchedDone, key, found?.id, mFound?.id]);
 
-  const catParts = useMemo(() => parts || [], [parts]);
-  const picked = (code: string) => lines.some((l) => l.code === code);
-  const toggle = (p: Part) => {
-    if (picked(p.code)) { setLines(lines.filter((l) => l.code !== p.code)); return; }
-    if ((p.groups || []).length) { setPosFor(p); setSel({}); return; }
-    setLines([...lines, ...linesFor(p, positions, {}, 1)!]);
-  };
   const missing = enabled.filter((f) => f.required && !values[f.id]);
 
   const submit = async () => {
     setBusy(true);
     try {
       const a = (mechanics || []).filter((m) => assignees.includes(m.id));
-      const id = await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: lines, source, machineCode, assignees: a });
+      const id = await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: [], source, machineCode, assignees: a });
       // opening the service worksheet also records that the car has come in, if nobody pressed 车已送到厂
       if (source?.kind === 'inspection') { const ins = await store.get<Inspection>(`inspections/${source.id}`); await store.update(`inspections/${source.id}`, { worksheetId: id, ...(ins && !ins.receivedAt ? { receivedAt: today() } : {}) }); }
       if (source?.kind === 'rental') await store.update(`rentalOrders/${source.id}`, { worksheetId: id });
@@ -183,32 +166,6 @@ export default function NewWorksheet() {
             {types.length === 0 && <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一种类型</span>}
           </section>
 
-          <section className="card">
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-              <h2><span className="muted" style={{ marginRight: 8 }}>3</span>零件 · 按分类快速勾选</h2>
-              <button className="btn ghost sm" type="button" onClick={() => setSearch(true)}><Icon name="search" />搜索其他零件</button>
-            </div>
-            <div className="chips" role="tablist">
-              {general.partCategories.map((c) => {
-                const n = lines.filter((l) => catOf[l.code] === c).length;
-                return <button key={c} type="button" role="tab" aria-selected={cat === c} className={`choice ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{c}{n ? `（${n}）` : ''}</button>;
-              })}
-            </div>
-            <div className="grid-auto">
-              {catParts.map((p) => {
-                const on = picked(p.code);
-                return (
-                  <button key={p.id} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(p)} className={`choice ${on ? 'on' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, textAlign: 'left', fontWeight: 400 }}>
-                    <span className={`check ${on ? 'on' : ''}`}>{on && <Icon name="check" size={13} stroke={3.5} />}</span>
-                    <span className="col" style={{ gap: 2, minWidth: 0 }}><span className="ell">{p.name}</span>
-                      {(p.groups || []).length > 0 && <span className="small muted">选位置：{p.groups!.map((g) => positions.find((x) => x.id === g)?.name).join(' · ')}</span>}
-                    </span>
-                  </button>
-                );
-              })}
-              {parts && catParts.length === 0 && <p className="muted small">这个分类还没有零件。到仓库新增零件，或给零件选这个分类。</p>}
-            </div>
-          </section>
         </div>
 
         <aside className="col aside" style={{ gap: 16 }}>
@@ -217,19 +174,8 @@ export default function NewWorksheet() {
             <div className="col small" style={{ gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">车辆</span><b>{values[plateField?.id || ''] || lookup || '—'}</b></div>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">类型</span><b style={{ textAlign: 'right' }}>{types.map((k) => WS_TYPES.find((t) => t.key === k)?.label).join(' + ') || '—'}</b></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">零件</span><b>{lines.length} 行</b></div>
               {source && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">来源</span><b style={{ textAlign: 'right' }}>{source.label}</b></div>}
             </div>
-            {lines.map((l, i) => (
-              <div key={i} className="sub small" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 6px 6px 10px' }}>
-                <span style={{ flex: 1, minWidth: 0 }}>{l.name}{l.position ? `（${l.position}）` : ''} × {l.qty}</span>
-                {/* 有货 / 缺货: a short part is 待料 and the warehouse is told */}
-                <button type="button" className={`stockbtn ${l.state === 'waiting' ? 'short' : ''}`} aria-pressed={l.state === 'waiting'} aria-label={`${l.name} ${l.state === 'waiting' ? '缺货，待料' : '有货'}，点一下切换`}
-                  onClick={() => setLines(lines.map((x, j) => (j === i ? { ...x, state: x.state === 'waiting' ? 'issued' : 'waiting' } : x)))}>{l.state === 'waiting' ? '待料' : '有货'}</button>
-                <button type="button" aria-label="移除" onClick={() => setLines(lines.filter((_, j) => j !== i))} style={{ border: 0, background: 'transparent', color: 'var(--muted)', cursor: 'pointer' }}><Icon name="x" size={14} /></button>
-              </div>
-            ))}
-            {lines.length > 0 && <span className="small muted">点「有货 / 待料」切换；待料的零件会通知仓库管理员</span>}
             <div className="field"><span className="lbl">派给维修员（选填，可多选）</span>
               <div className="chips" role="group" aria-label="派给维修员，可多选">
                 {(mechanics || []).map((m) => { const on = assignees.includes(m.id); return <button key={m.id} type="button" aria-pressed={on} className={`choice ${on ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setAssignees(on ? assignees.filter((x) => x !== m.id) : [...assignees, m.id])}>{on && <Icon name="check" size={13} stroke={3} />}{m.name}</button>; })}
@@ -239,21 +185,11 @@ export default function NewWorksheet() {
             <div className="field"><label htmlFor="desc">故障描述 / 顾客要求</label><textarea id="desc" className="input" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="例如：刹车有异声，顺便保养" /></div>
             {missing.length > 0 && <span className="small" style={{ color: 'var(--amber-ink)' }}>还没填：{missing.map((f) => f.label).join('、')}</span>}
             <button className="btn big" type="button" disabled={busy || missing.length > 0 || types.length === 0} onClick={submit}>{busy ? '建立中…' : '建立工作表并通知维修员'}</button>
-            <span className="small muted">建立后状态为“待维修”，出现在工作表看板</span>
+            <span className="small muted">建立后状态为“待维修”，出现在工作表看板。零件在工作表里按「加入零件」添加。</span>
           </section>
         </aside>
       </div>
 
-      {posFor && (
-        <Modal title={posFor.name} sub="选择位置，可多选" onClose={() => setPosFor(null)}>
-          <PositionPicker part={posFor} sel={sel} setSel={setSel} />
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-            <button className="btn ghost" type="button" onClick={() => setPosFor(null)}>取消</button>
-            <button className="btn" type="button" disabled={!linesFor(posFor, positions, sel, 1)} onClick={() => { setLines([...lines, ...linesFor(posFor, positions, sel, 1)!]); setPosFor(null); }}>加入</button>
-          </div>
-        </Modal>
-      )}
-      {search && <AddPartDialog title="新工作表" onClose={() => setSearch(false)} onAdd={(ls) => setLines([...lines, ...ls])} />}
     </>
   );
 }

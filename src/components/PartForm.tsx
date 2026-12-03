@@ -52,7 +52,7 @@ export function PartForm({ part, initialName = '', onClose, onSaved }: { part?: 
         <div className="field"><label htmlFor="pf-unit">单位</label><input id="pf-unit" className="input" value={f.unit || ''} onChange={(e) => set('unit', e.target.value)} placeholder="个 / 套 / 支 / 公升" /></div>
       </div>
       <div className="field"><label htmlFor="pf-spec">规格（选填）</label><input id="pf-spec" className="input" value={f.spec || ''} onChange={(e) => set('spec', e.target.value)} /></div>
-      <div className="field"><span className="lbl">快速勾选分类（新建工作表时按分类显示）</span>
+      <div className="field"><span className="lbl">分类</span>
         <div className="chips" role="radiogroup" aria-label="分类">
           <button type="button" role="radio" aria-checked={!f.category} className={`choice ${!f.category ? 'on' : ''}`} onClick={() => set('category', '')}>不分类</button>
           {cats.map((c) => <button key={c} type="button" role="radio" aria-checked={f.category === c} className={`choice ${f.category === c ? 'on' : ''}`} onClick={() => set('category', c)}>{c}</button>)}

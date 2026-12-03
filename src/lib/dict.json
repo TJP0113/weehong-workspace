@@ -524,5 +524,7 @@
   "「{0}」会从工作表拿掉。": ["“{0}” will be removed from the job sheet.", "“{0}” akan dibuang dari borang kerja."],
   "「{0}」和 {1} 张照片会从工作表拿掉。": ["“{0}” and {1} photos will be removed from the job sheet.", "“{0}” dan {1} foto akan dibuang dari borang kerja."],
   "删除这条维修事项：{0}": ["Delete this work note: {0}", "Padam nota kerja: {0}"],
-  "要顾客确认的事项已删除": ["The note awaiting the customer was deleted", "Nota yang menunggu pelanggan dipadam"]
+  "要顾客确认的事项已删除": ["The note awaiting the customer was deleted", "Nota yang menunggu pelanggan dipadam"],
+  "零件在工作表里按「加入零件」添加；前后、左右等位置在加入时选择": ["Parts are added on the job sheet with “Add part”; front/rear, left/right are chosen then", "Alat ganti ditambah pada borang dengan “Tambah alat ganti”; kedudukan dipilih ketika itu"],
+  "建立后状态为“待维修”，出现在工作表看板。零件在工作表里按「加入零件」添加。": ["It starts as “Pending” on the job board. Add parts on the job sheet with “Add part”.", "Bermula sebagai “Menunggu” di papan kerja. Tambah alat ganti pada borang dengan “Tambah alat ganti”."]
 }
