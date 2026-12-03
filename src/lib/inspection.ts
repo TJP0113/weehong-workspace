@@ -30,6 +30,7 @@ export function stageLabel(i: Inspection) {
   const s = stageOf(i);
   if (s === 'inspect') return `${failedBefore(i) ? '复验' : '验车'} · ${i.sentAt ? '验车中' : '待送验'}`;
   if (s === 'book' && failedBefore(i)) return '待预定复验';
+  if (s === 'service' && !i.receivedAt && !i.worksheetId && !failedBefore(i)) return '等车到厂';
   return stageDef(s).short;
 }
 export const expiryLeft = (i: Inspection) => (i.expiry ? daysBetween(today(), i.expiry) : null);

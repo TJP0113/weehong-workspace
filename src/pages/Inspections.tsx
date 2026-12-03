@@ -146,7 +146,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   );
 }
 
-type Tab = 'today' | 'notify' | 'book' | 'service' | 'inspect' | 'after' | 'retest' | 'done';
+type Tab = 'today' | 'notify' | 'book' | 'booked' | 'service' | 'inspect' | 'after' | 'retest' | 'done';
 
 export default function Inspections() {
   const { can, statuses } = useApp();
@@ -170,6 +170,8 @@ export default function Inspections() {
   const inTab = (x: Inspection, k: Tab) => {
     const s = stageOf(x);
     if (k === 'today') return x.date === t0 && ['service', 'inspect'].includes(s);
+    // 已预定: an inspection date is booked and there is no result yet (waiting for the car, servicing, or at the test)
+    if (k === 'booked') return !!x.date && ['service', 'inspect'].includes(s);
     // 验车 also lists passed vehicles still being finished (insurance / road tax, handover, invoice)
     if (k === 'inspect') return ['inspect', 'renew', 'handover', 'invoice'].includes(s);
     if (k === 'retest') return needsRetest(x);
@@ -191,7 +193,7 @@ export default function Inspections() {
   return (
     <>
       <PageHero label="验车服务"
-        kicker={<span className="datechip">通知顾客 → 预定日期 → 维修保养 → 验车 → 交车开单</span>}
+        kicker={<span className="datechip">通知顾客 → 预定日期 → 车送到厂 → 维修保养 → 验车 → 交车开单</span>}
         title={<>验车<br />服务</>}
         side={<GlassStat title="验车概况" items={[
           { n: n('today'), unit: '辆', label: '今天验车', tone: n('today') ? 'amber' : undefined, onClick: () => { setView('flow'); pick('today'); }, on: view === 'flow' && tab === 'today' },
@@ -204,7 +206,7 @@ export default function Inspections() {
         {switcher}
         <DSeg value={(tab || '') as Tab} onChange={(k) => { if (k) pick(k); else { setTab(null); reset(); } }} label="验车阶段" tabs={[
           { k: '' as Tab, l: '全部', n: all.length },
-          ...(n('notify') ? [{ k: 'notify' as Tab, l: '待通知', n: n('notify') }] : []), { k: 'book', l: '待预定', n: n('book') },
+          ...(n('notify') ? [{ k: 'notify' as Tab, l: '待通知', n: n('notify') }] : []), { k: 'book', l: '待预定', n: n('book') }, { k: 'booked', l: '已预定', n: n('booked') },
           { k: 'service', l: '维修保养', n: n('service') }, { k: 'inspect', l: '验车', n: n('inspect') },
           { k: 'retest', l: '需复验', n: n('retest'), red: true },
         ]} />
