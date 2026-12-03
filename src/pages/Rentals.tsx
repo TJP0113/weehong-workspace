@@ -35,7 +35,6 @@ export default function Rentals() {
   const all = machines || [];
   const n = (st: string) => all.filter((m) => m.status === st).length;
   const t0 = today();
-  const due = all.filter((m) => m.provider === 'own' && m.nextMaintenance && daysBetween(t0, m.nextMaintenance) <= 30).sort((a, b) => (a.nextMaintenance! > b.nextMaintenance! ? 1 : -1));
   const ending = all.filter((m) => m.status === 'rented' && m.rentEnd && daysBetween(t0, m.rentEnd) >= 0 && daysBetween(t0, m.rentEnd) <= 7).sort((a, b) => (a.rentEnd! > b.rentEnd! ? 1 : -1));
   const list = all.filter((m) => (!tab || m.status === tab) && (!src || m.provider === src) && includesAny([m.code, m.name, m.serial, m.client, ...kindNames(m.kind)], q))
     .sort((a, b) => ((a.status === 'rented' ? a.rentEnd || '9' : '9' + a.code) > (b.status === 'rented' ? b.rentEnd || '9' : '9' + b.code) ? 1 : -1));
@@ -56,7 +55,6 @@ export default function Rentals() {
     { k: 'step', l: '步骤', v: (o) => o.step },
   ]);
   const { shown, pager, reset } = usePaged(mSort.apply(list), 20);
-  const thisMonth = due.filter((m) => m.nextMaintenance!.slice(0, 7) === t0.slice(0, 7)).length;
   return (
     <>
       <PageHero label="机械租赁"
@@ -64,13 +62,6 @@ export default function Rentals() {
         title={<>租出<br /><b>{n('rented')}</b> 台</>}
         left={<>
           <AutoCountBanner />
-          <section className="card" aria-label="本月保养">
-            <h2>本月保养</h2>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <div className="ring light" style={{ background: `conic-gradient(#0B1A30 ${due.length ? Math.round(((due.length - thisMonth) / Math.max(1, due.length)) * 100) : 100}%, rgba(255,255,255,0.55) 0)` }}><span><b>{thisMonth}</b><small>台</small></span></div>
-              <div className="two"><b>本月还要保养 {thisMonth} 台</b><span>30 天内共 {due.length} 台 · 供应商机械由供应商负责</span></div>
-            </div>
-          </section>
         </>}
         side={<>
           <section className="card" aria-label="7 天内到期">
