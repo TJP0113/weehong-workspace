@@ -9,6 +9,7 @@ import { Loading, Modal, useUi } from '../components/ui';
 import { nextNo } from '../lib/actions';
 import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
+import { tr } from '../lib/autoTranslate';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
 import { RATE_LABEL, type Machine, type RentRate, type RentalOrder, type Staff, type Tone } from '../lib/types';
@@ -17,6 +18,9 @@ import { AutoCountBanner } from '../components/AutoCountBanner';
 
 export const M_STATUS: Record<string, [string, Tone]> = { rented: ['在出租', 'blue'], idle: ['在闲置', 'grey'], repair: ['在维修', 'amber'] };
 
+/** a machine kind as typed in Chinese and as shown in English / Malay, so searching "Excavator" finds 挖掘机 */
+const kindNames = (k?: string) => (k ? [k, tr(k, 'en'), tr(k, 'ms')] : []);
+
 export default function Rentals() {
   const { can } = useApp();
   const machines = useCollection<Machine>('machines', { orderBy: ['code', 'asc'] });
@@ -24,7 +28,6 @@ export default function Rentals() {
   const [view, setView] = useBackState<'machines' | 'orders'>('rent.view', 'machines');
   const [tab, setTab] = useBackState('rent.tab', '');
   const [src, setSrc] = useState('');
-  const [kind, setKind] = useState('');
   const [q, setQ] = useState('');
   const [newOrder, setNewOrder] = useState(false);
   const all = machines || [];
@@ -32,7 +35,7 @@ export default function Rentals() {
   const t0 = today();
   const due = all.filter((m) => m.provider === 'own' && m.nextMaintenance && daysBetween(t0, m.nextMaintenance) <= 30).sort((a, b) => (a.nextMaintenance! > b.nextMaintenance! ? 1 : -1));
   const ending = all.filter((m) => m.status === 'rented' && m.rentEnd && daysBetween(t0, m.rentEnd) >= 0 && daysBetween(t0, m.rentEnd) <= 7).sort((a, b) => (a.rentEnd! > b.rentEnd! ? 1 : -1));
-  const list = all.filter((m) => (!tab || m.status === tab) && (!src || m.provider === src) && (!kind || m.kind === kind) && includesAny([m.code, m.name, m.serial, m.client, m.kind], q))
+  const list = all.filter((m) => (!tab || m.status === tab) && (!src || m.provider === src) && includesAny([m.code, m.name, m.serial, m.client, ...kindNames(m.kind)], q))
     .sort((a, b) => ((a.status === 'rented' ? a.rentEnd || '9' : '9' + a.code) > (b.status === 'rented' ? b.rentEnd || '9' : '9' + b.code) ? 1 : -1));
   const mSort = useSort<Machine>('rent-machines', [
     { k: 'code', l: '代号', v: (m) => m.code },
@@ -51,7 +54,6 @@ export default function Rentals() {
     { k: 'step', l: '步骤', v: (o) => o.step },
   ]);
   const { shown, pager, reset } = usePaged(mSort.apply(list), 20);
-  const kinds = [...new Set(all.map((m) => m.kind).filter(Boolean))] as string[];
   const thisMonth = due.filter((m) => m.nextMaintenance!.slice(0, 7) === t0.slice(0, 7)).length;
   return (
     <>
@@ -92,9 +94,8 @@ export default function Rentals() {
         <DSeg value={view} onChange={setView} tabs={[{ k: 'machines', l: '机械', n: all.length }, { k: 'orders', l: '租赁订单', n: (orders || []).length }, ]} />
         {view === 'machines' && <>
           <FSelect label="状态" value={tab} onChange={(v) => { setTab(v); reset(); }} all="状态：全部" options={Object.entries(M_STATUS).map(([k, [l]]) => ({ v: k, l }))} />
-          <FSelect label="种类" value={kind} onChange={(v) => { setKind(v); reset(); }} all="全部种类" options={kinds.map((k) => ({ v: k, l: k }))} />
           <FSelect label="来源" value={src} onChange={(v) => { setSrc(v); reset(); }} all="全部来源" options={[{ v: 'own', l: '本公司' }, { v: 'supplier', l: '供应商' }]} />
-          <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="代号、系列号码、租赁公司" />
+          <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="代号、种类、系列号码、租赁公司" />
           {mSort.pill}
         </>}
         {view === 'orders' && oSort.pill}
