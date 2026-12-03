@@ -49,14 +49,15 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const { shown: paged, pager, reset } = usePaged(list, 30);
   const shown = f === 'all' ? list : paged;
   const canMore = f === 'all' && (allRows?.length || 0) >= 30 * more;
-  const isAdmin = role === 'admin';
+  // whoever handles inspections (admins and clerks by default) sends the WhatsApp
+  const isAdmin = can('inspection.edit');
   const [sel, setSel] = useState<string | null>(null);
   const selCar = [...shown, ...all].find((c) => c.id === sel);
   const statusText = (c: FleetCar) => {
     const left = daysBetween(t0, c.expiry);
     const act = activeOf(c);
     const last = c.notified?.length ? c.notified[c.notified.length - 1] : null;
-    return act ? `流程中 · ${stageLabel(act)}` : last ? `已通知 ${fmtMD(last.at)}` : left <= NOTIFY_DAYS ? (isAdmin ? '待通知' : '等管理员通知') : `${fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可通知`;
+    return act ? `流程中 · ${stageLabel(act)}` : last ? `已通知 ${fmtMD(last.at)}` : left <= NOTIFY_DAYS ? (isAdmin ? '待通知' : '等文员 / 管理员通知') : `${fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可通知`;
   };
 
   const sent = (c: FleetCar) => async (kind: string, phone: string) => {
@@ -114,7 +115,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
             foot={<>
               {act ? <Link className="btn" to={`/inspections/${act.id}`}>查看验车流程</Link>
                 : open && isAdmin ? <button className="btn" type="button" onClick={() => { setSel(null); setWa(c); }}><Icon name="bell" size={16} />WhatsApp 通知顾客</button>
-                  : open ? <span className="qnote">到期前 {NOTIFY_DAYS} 天内由管理员 WhatsApp 通知</span> : <span className="qnote">{fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可以通知顾客</span>}
+                  : open ? <span className="qnote">到期前 {NOTIFY_DAYS} 天内由文员 / 管理员 WhatsApp 通知</span> : <span className="qnote">{fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可以通知顾客</span>}
               {can('inspection.edit') && <button className="btn ghost" type="button" onClick={() => { setSel(null); setEdit(c); }}><Icon name="edit" size={16} />修改资料</button>}
             </>}>
             <div>

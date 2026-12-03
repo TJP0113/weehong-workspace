@@ -484,5 +484,7 @@
   "车到了就记录": ["Record when it arrives", "Rekod bila sampai"],
   "车已送到厂 · {0} 验车": ["Car is in · inspection {0}", "Kenderaan sudah tiba · pemeriksaan {0}"],
   "验车不通过，要维修 · {0} 验车": ["Failed, needs repair · inspection {0}", "Gagal, perlu dibaiki · pemeriksaan {0}"],
-  "车送到厂当天开保养工作表": ["Service worksheet is opened the day the car comes in", "Borang servis dibuka pada hari kenderaan tiba"]
+  "车送到厂当天开保养工作表": ["Service worksheet is opened the day the car comes in", "Borang servis dibuka pada hari kenderaan tiba"],
+  "等文员 / 管理员通知": ["Waiting for clerk / admin", "Menunggu kerani / pentadbir"],
+  "到期前 {0} 天内由文员 / 管理员 WhatsApp 通知": ["A clerk or admin sends a WhatsApp within {0} days of expiry", "Kerani atau pentadbir menghantar WhatsApp dalam {0} hari sebelum tamat"]
 }
