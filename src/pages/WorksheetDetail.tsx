@@ -22,6 +22,7 @@ import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
 import { TRUCK_PHOTO } from '../components/TruckArt';
+import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Pill, useUi } from '../components/ui';
 import { addEntry, addPhoto, changeStatus, editEntry, recountParts, review } from '../lib/actions';
 import { useSort } from '../lib/useSort';
@@ -55,6 +56,7 @@ export default function WorksheetDetail() {
   const [text, setText] = useState('');
   const [adding, setAdding] = useState(false);
   const [editInfo, setEditInfo] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [reviewNote, setReviewNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -185,9 +187,10 @@ export default function WorksheetDetail() {
       {ws.status === 'review' && can('ws.review') ? (
         <>
           <textarea className="input" rows={2} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} placeholder="检查意见（退回时必填）" aria-label="检查意见" />
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button className="btn ghost" style={{ flex: 1 }} type="button" onClick={() => doReview(false)}>退回维修</button>
-            <button className="btn" style={{ flex: 2 }} type="button" onClick={() => doReview(true)}>检查通过，结案</button>
+          {/* stacked: the sidebar is narrow, and the labels are long in English / Malay */}
+          <div className="col" style={{ gap: 8 }}>
+            <button className="btn" type="button" onClick={() => doReview(true)}><Icon name="check" />检查通过，结案</button>
+            <button className="btn ghost" type="button" onClick={() => doReview(false)}>退回维修</button>
           </div>
         </>
       ) : closed ? (
@@ -211,9 +214,11 @@ export default function WorksheetDetail() {
         <BackButton fallback="/worksheets" />
         <span className="gchip num">{ws.no}</span>
         <span className="gchip">{wsTypesLabel(ws)}</span>
+        {ws.urgent && <span className="gchip urgent" title={ws.urgentBy ? `${ws.urgentBy} ${fmtDate(ws.urgentAt)} 标为紧急` : undefined}><Icon name="warn" size={14} stroke={2.4} />紧急</span>}
         <span className="gchip dark"><i style={{ background: `var(--${s.tone})` }} />{s.label}</span>
         {ws.source && <Link className="gchip" to={ws.source.kind === 'inspection' ? `/inspections/${ws.source.id}` : `/rentals/${ws.machineCode || ''}`}><Icon name={ws.source.kind === 'inspection' ? 'insp' : 'rent'} size={14} />{ws.source.label} ›</Link>}
-        <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+        <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+          <UrgentButton w={ws} className="gbtn" />
           <a className="iconbtn" href={`/worksheets/${ws.id}/print`} target="_blank" rel="noreferrer" aria-label="打印 / PDF" title="打印 / PDF"><Icon name="print" /></a>
           {ws.driveUrl && <a className="iconbtn" href={ws.driveUrl} target="_blank" rel="noreferrer" aria-label="Google Drive 文件夹" title="Google Drive 文件夹"><Icon name="folder" /></a>}
         </span>
@@ -224,7 +229,9 @@ export default function WorksheetDetail() {
           <span className="k">{ws.customer && <><CustomerLink name={ws.customer} />{' · '}</>}{[ws.model, `建立于 ${fmtDate(ws.createdAt)} · ${ws.createdByName || ''}`].filter(Boolean).join(' · ')}</span>
           <h1 className={`plate-big ${ws.plate ? '' : 'noplate'}`}>{ws.plate ? ws.plate.split(/\s+/).map((x, i) => <span key={i} style={{ display: 'block' }}>{x}</span>) : (ws.model || ws.no)}</h1>
           <div className="chips">
-            <div className="infochip"><span>维修员</span><b>{ws.assigneeName || '未派工'}</b></div>
+            {can('ws.assign') && !closed
+              ? <button type="button" className="infochip edit" onClick={() => setAssigning(true)} aria-label={`维修员：${ws.assigneeName || '未派工'}，更换维修员`}><span>维修员</span><b>{ws.assigneeName || '未派工'}<Icon name="edit" size={13} /></b></button>
+              : <div className="infochip"><span>维修员</span><b>{ws.assigneeName || '未派工'}</b></div>}
             <div className="infochip"><span>{closed ? '在厂' : '进厂'}</span><b>{closed ? '' : '第 '}{inShopDays(ws, fields)} 天</b></div>
             <div className={`infochip ${ws.waitingParts ? 'amber' : ''}`}><span>零件</span><b>{parts?.length ?? 0} 项{ws.waitingParts ? ` · ${ws.waitingParts} 待料` : ''}</b></div>
             <div className="infochip"><span>维修事项</span><b>{entries?.length ?? 0} 条</b></div>
@@ -405,6 +412,7 @@ export default function WorksheetDetail() {
           <button className="btn" type="button" disabled={busy} onClick={doNext}>{next![1]}<Icon name="right" /></button>
         </div>
       )}
+      {assigning && <AssignDialog w={ws} onClose={() => setAssigning(false)} />}
       {adding && parts && <AddPartDialog title={`${ws.no} · ${ws.plate || ws.model || ''}`} onClose={() => setAdding(false)} onAdd={async (ls) => {
         await Promise.all(ls.map((l) => store.add(`worksheets/${ws.id}/parts`, l)));
         await recountParts(ws.id, [...parts, ...ls.map((l, i) => ({ ...l, id: `n${i}` }))]);

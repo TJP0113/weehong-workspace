@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { UrgentTag } from '../components/WsAssign';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
@@ -6,7 +7,7 @@ import { DarkZone, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glas
 import { useOpenWorksheets } from '../components/Layout';
 import { Loading, useUi } from '../components/ui';
 import { useWsActions, WsSheet } from '../components/WsSheet';
-import { changeStatus } from '../lib/actions';
+import { changeStatus, urgentFirst } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
 import { isAssignedTo, roleLabel, wsTypesLabel, type StatusDef, type Worksheet } from '../lib/types';
@@ -65,7 +66,8 @@ export default function Board() {
             {cols.map((s) => {
               const inCol = rows.filter((w) => colOf(w.status) === s.key);
               // 维修中 also holds 等待零件 / 等待顾客确认 cards (they carry a tag); no sub-filter inside the column
-              const list = [...inCol].sort((a, b) => (a.statusSince > b.statusSince ? 1 : -1));
+              // urgent ones on top, then the longest waiting
+              const list = urgentFirst([...inCol].sort((a, b) => (a.statusSince > b.statusSince ? 1 : -1)));
               const valid = isNextOf(dragged, s.key);
               return (
                 <section key={s.key} aria-label={s.label}
@@ -82,13 +84,13 @@ export default function Board() {
                   {list.map((w) => {
                     return (
                       <button key={w.id} type="button"
-                        className={`dkcard ${dragId === w.id ? 'dragging' : ''}`}
+                        className={`dkcard ${dragId === w.id ? 'dragging' : ''} ${w.urgent ? 'urgent' : ''}`}
                         draggable={canMove(w)}
                         onDragStart={(e) => { setDragId(w.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', w.id); }}
                         onDragEnd={() => { setDragId(null); setOverKey(null); }}
                         onClick={() => setSelId(w.id)}>
                         {/* 进厂天数 is shown in the slide-out sheet */}
-                        <span><span className="dplate">{w.plate || w.machineCode || w.no}</span></span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><span className="dplate">{w.plate || w.machineCode || w.no}</span>{w.urgent && <UrgentTag dark />}</span>
                         <b style={{ fontSize: '0.93rem', lineHeight: 1.35 }}>{w.customer}</b>
                         <span className="kd ell">{w.model}{w.assigneeName ? ` · ${w.assigneeName}` : ''}</span>
                         {HOLD_STATES.includes(w.status) && <span className="dchip hold">{statusOf(statuses, w.status).label}</span>}

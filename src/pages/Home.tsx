@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { urgentFirst } from '../lib/actions';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { WsSheet } from '../components/WsSheet';
@@ -155,7 +156,7 @@ export default function Home() {
   const PER = 8;
   const pages = Math.max(1, Math.ceil(list.length / PER));
   const pg = Math.min(page, pages - 1);
-  const shown = wsSort.apply(list).slice(pg * PER, pg * PER + PER);
+  const shown = wsSort.apply(urgentFirst(list)).slice(pg * PER, pg * PER + PER);
   const types = [...new Set(ws.flatMap((w) => wsTypesOf(w)))];
 
   return (

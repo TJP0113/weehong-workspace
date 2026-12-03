@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { urgentFirst } from '../lib/actions';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DarkZone, DSearch, DSeg, FSelect, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
@@ -22,8 +23,10 @@ export default function Worksheets() {
   const monthClosed = useCount('worksheets', { where: [['status', '==', 'closed'], ['updatedAt', '>=', `${new Date().toISOString().slice(0, 7)}-01`]] });
   const rows = tab === 'open' ? openRows : closedRows;
   const list = (rows || []).filter((w) => (!typeF || wsTypesOf(w).includes(typeF as any)) && includesAny([w.no, w.plate, w.customer, w.model, w.serial], q)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  // system order: urgent ones first
+  const ordered = urgentFirst(list);
   const sorter = useWsSort('worksheets');
-  const { shown, pager, reset } = usePaged(sorter.apply(list), 20);
+  const { shown, pager, reset } = usePaged(sorter.apply(ordered), 20);
   const month = today().slice(0, 7);
   const o = openRows || [];
   return (

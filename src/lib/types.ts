@@ -103,6 +103,10 @@ export interface Worksheet {
   assignee?: string; // first assigned mechanic (older worksheets only have this)
   assignees?: string[];
   assigneeName?: string; // all assigned names joined with 、
+  /** marked 紧急: shown first and in red on every list */
+  urgent?: boolean;
+  urgentBy?: string;
+  urgentAt?: string;
   createdBy: string;
   createdByName: string;
   createdAt: string;
@@ -343,6 +347,7 @@ export type Perm =
   | 'ws.entry'
   | 'ws.status'
   | 'ws.review'
+  | 'ws.assign'
   | 'rent.order'
   | 'rent.ship'
   | 'rent.renew'
@@ -361,6 +366,7 @@ export const PERM_GROUPS: { group: string; items: { key: Perm; label: string }[]
       { key: 'ws.entry', label: '输入维修事项' },
       { key: 'ws.status', label: '更新工作状态' },
       { key: 'ws.review', label: '检查工作表、结案' },
+      { key: 'ws.assign', label: '更换维修员、标为紧急' },
     ],
   },
   {

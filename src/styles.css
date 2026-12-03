@@ -224,7 +224,9 @@ dl.kv .full { grid-column: 1 / -1; }
   --lime: #D2F45C;
   color-scheme: light;
 }
-[data-theme='glass'] body { background: #0E3059; }
+/* the page background also fills the scrollbar gutter (html has scrollbar-gutter: stable): a flat dark colour there
+   showed as a dark stripe down the right edge, so the gutter gets the gradient's right-hand colour */
+[data-theme='glass'] body { background: linear-gradient(90deg, #0E3059 0%, #2D4C76 25%, #4A6896 50%, #6986B4 75%, #86A2D4 100%) fixed #86A2D4; }
 [data-theme='glass'] body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(70vw 50vh at 60% 30%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 70%), linear-gradient(90deg, #0E3059 0%, #2D4C76 25%, #4A6896 50%, #6986B4 75%, #86A2D4 100%); }
 /* text sitting on the gradient stays white; glass surfaces switch to dark ink */
@@ -255,8 +257,9 @@ dl.kv .full { grid-column: 1 / -1; }
 [data-theme='glass'] .me-avatar { background: #0B1A30 !important; color: var(--lime) !important; }
 [data-theme='glass'] .pagehead h1 { font-size: 3rem; font-weight: 300; letter-spacing: -0.02em; line-height: 1.05; }
 [data-theme='glass'] body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background-image: linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px); background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(ellipse at 55% 30%, #000 15%, transparent 70%); mask-image: radial-gradient(ellipse at 55% 30%, #000 15%, transparent 70%); }
+  /* the grid and its fade are drawn inside one SVG picture: a CSS mask here made Chrome paint light seams and
+     rectangles through the glass cards (their backdrop blur samples this layer) */
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='1000'><defs><pattern id='g' width='56' height='56' patternUnits='userSpaceOnUse'><path d='M56 .5H.5V56' fill='none' stroke='%23fff' stroke-opacity='.1'/></pattern><radialGradient id='f' cx='.55' cy='.3' r='.62'><stop offset='.2' stop-color='%23fff'/><stop offset='1' stop-color='%23fff' stop-opacity='0'/></radialGradient><mask id='m'><rect width='1600' height='1000' fill='url(%23f)'/></mask></defs><rect width='1600' height='1000' fill='url(%23g)' mask='url(%23m)'/></svg>") center / cover no-repeat; }
 [data-theme='glass'] .stat b { font-weight: 300; font-size: 2.1rem; letter-spacing: -0.02em; }
 [data-theme='glass'] :is(.searchbox, .iconbtn, .seg) { background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.7); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 [data-theme='glass'] .iconbtn.on { background: #0B1A30; color: var(--lime); }
@@ -452,12 +455,13 @@ html, body { overflow-x: clip; }
 /* faint workshop photo behind the top of every page (glass theme) */
 .shell { position: relative; }
 .bgphoto { display: none; }
-/* The photo is pre-toned (bg-workshop-soft.webp = the old grayscale + contrast + luminosity blend baked in),
+/* The photo is pre-toned and pre-faded (bg-workshop-fade.webp: the old grayscale + contrast + luminosity blend and the fade baked in),
    so no mix-blend-mode / filter / transform is needed: under the glass cards' backdrop-filter those made
    Chrome draw light rectangles and streaks (GPU tile seams) across the page. */
 [data-theme='glass'] .bgphoto { display: block; position: absolute; top: 0; left: calc(50% - 50vw); right: calc(50% - 50vw); height: 640px; z-index: 0; pointer-events: none;
-  background: url('/bg-workshop-soft.webp') center 38% / cover no-repeat; opacity: 0.2;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.75) 45%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.75) 45%, transparent 100%); }
+  /* the downward fade is baked into the picture's transparency (bg-workshop-fade.webp) instead of a CSS mask, for the
+     same reason as the grid. The box is never shorter than the picture's own proportion, so the fade is never cut off. */
+  height: max(640px, 42.7vw); background: url('/bg-workshop-fade.webp') center top / cover no-repeat; opacity: 0.2; }
 .shell > .main { position: relative; z-index: 1; }
 
 /* worksheet mobile action bar */
@@ -484,7 +488,7 @@ html, body { overflow-x: clip; }
   .home-hero .hero-col, .home-hero .hero-col.right { max-width: none; flex-basis: 100%; }
   .darkzone { padding: 20px 12px 40px; }
   .pager { margin-left: 0; }
-  [data-theme='glass'] .bgphoto { height: 460px; background-position: 44% 40%; opacity: 0.24; }
+  [data-theme='glass'] .bgphoto { height: 460px; background-position: 44% top; opacity: 0.24; }
   .dsearch { flex: 1 1 100%; }
   .ddl { grid-template-columns: minmax(0, 1fr); }
   .home-hero.nophoto .hero-col.right { margin-left: 0; }
@@ -938,3 +942,23 @@ body:has(.actionbar):has(.updbar) .toasts { bottom: calc(var(--abh, 72px) + 28px
   .loader { animation-delay: 0s; }
 }
 .loader.page svg { width: 60px; height: 60px; } .loader.page { font-size: 0.95rem; gap: 14px; }
+
+/* 紧急: the one loud colour in the system — solid signal red, used only for this */
+.urgtag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px; background: #D93036; color: #fff; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; flex: none; }
+.xdot .urgtag { margin-right: 8px; }
+.xrow.urgent { border-color: rgba(255, 90, 95, 0.55); box-shadow: inset 4px 0 0 #FF5A5F; }
+.dkcard.urgent { border-color: rgba(255, 90, 95, 0.6); box-shadow: inset 4px 0 0 #FF5A5F; }
+.gchip.urgent, [data-theme='glass'] .gchip.urgent { background: #D93036; color: #fff; border-color: transparent; font-weight: 700; }
+.dchip.urgent { background: #D93036; border-color: transparent; color: #fff; font-weight: 700; }
+/* head button next to print: same shape as the chips beside it */
+.gbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 0.87rem; font-weight: 600; cursor: pointer; white-space: nowrap; background: rgba(255, 255, 255, 0.55); color: #0B1A30; border: 1px solid rgba(255, 255, 255, 0.7); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.gbtn:hover { background: rgba(255, 255, 255, 0.75); }
+.gbtn.urgbtn { color: #B4232A; }
+.btn.urgbtn { color: #FF8A8F; }
+/* 维修员 chip that opens 更换维修员 */
+button.infochip.edit { font: inherit; text-align: left; cursor: pointer; color: inherit; }
+button.infochip.edit b { display: inline-flex; align-items: center; gap: 6px; }
+button.infochip.edit:hover { border-color: rgba(11, 26, 48, 0.35); }
+button.infochip.edit svg { opacity: 0.55; }
+.linkbtn { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--lime); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (max-width: 760px) { .gbtn { min-height: 36px; padding: 0 12px; } }

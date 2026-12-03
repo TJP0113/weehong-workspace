@@ -10,6 +10,8 @@ import { daysSince, fmtDate, statusOf, inShopDays } from '../lib/utils';
 import { Icon } from './Icon';
 import { Sheet, SheetRow, Steps } from './Sheet';
 import { useUi } from './ui';
+import { useState } from 'react';
+import { AssignDialog, UrgentButton } from './WsAssign';
 
 const FLOW = ['pending', 'repairing', 'clerk', 'review', 'closed'];
 const FLOW_LABEL = ['建表', '维修中', '文员处理', '管理员检查', '结案'];
@@ -31,8 +33,9 @@ export function useWsActions() {
 }
 
 export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
-  const { statuses, fields } = useApp();
+  const { statuses, fields, can } = useApp();
   const { canMove, canHold, move } = useWsActions();
+  const [assigning, setAssigning] = useState(false);
   const s = statusOf(statuses, w.status);
   const next = NEXT_STEP[w.status];
   const nextOwner = next ? statusOf(statuses, next[0]).owner : '';
@@ -41,6 +44,7 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
   return (
     <Sheet label={`工作表 ${w.no}`} onClose={onClose} badge={w.plate || w.machineCode || w.no} title={w.customer || '—'} sub={`${w.no}${w.model ? ` · ${w.model}` : ''}`}
       chips={<>
+        {w.urgent && <span className="dchip urgent">紧急</span>}
         <span className="dchip">{s.label}</span>
         <span className="dchip">进厂第 {inShopDays(w, fields)} 天</span>
         <span className="dchip">{wsTypesLabel(w)}</span>
@@ -51,18 +55,20 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
         {holds.map((k) => <button key={k} className="btn ghost" type="button" onClick={() => move(w, k)}>{statusOf(statuses, k).label}</button>)}
         {next && !canMove(w) && <span className="qnote">这一步由{roleLabel(nextOwner)}处理</span>}
         {!next && <span className="qnote">这张工作表目前没有可以直接推进的步骤</span>}
+        <UrgentButton w={w} className="btn ghost" />
         <Link className="btn ghost" to={`/worksheets/${w.id}`}>打开完整工作表</Link>
       </>}>
       {/* progress through the five steps */}
       <Steps labels={FLOW_LABEL} cur={step} />
       <div>
         <SheetRow k="顾客"><CustomerLink name={w.customer} /></SheetRow>
-        <SheetRow k="维修员">{w.assigneeName || '未派工'}</SheetRow>
+        <SheetRow k="维修员">{w.assigneeName || '未派工'}{can('ws.assign') && w.status !== 'closed' && <button type="button" className="linkbtn" onClick={() => setAssigning(true)}>更换</button>}</SheetRow>
         <SheetRow k="零件">{w.partsCount || 0} 项{(w.waitingParts || 0) > 0 ? ` · ${w.waitingParts} 项待料` : ''}</SheetRow>
         <SheetRow k="说明">{w.description || '—'}</SheetRow>
         {w.source?.label && <SheetRow k="来自">{w.source.label}</SheetRow>}
         <SheetRow k="建立">{fmtDate(w.createdAt)} · {w.createdByName || '—'}</SheetRow>
       </div>
+      {assigning && <AssignDialog w={w} onClose={() => setAssigning(false)} />}
     </Sheet>
   );
 }

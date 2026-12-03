@@ -117,3 +117,26 @@ async function shrink(file: File): Promise<Blob> {
     return file;
   }
 }
+
+/** Change who repairs this worksheet. Mechanics newly added are notified. */
+export async function setAssignees(ws: Worksheet, mechs: Staff[]) {
+  const before = assigneesOf(ws);
+  const ids = mechs.map((m) => m.id);
+  const names = mechs.map((m) => m.name).join('、');
+  await store.update(`worksheets/${ws.id}`, { assignee: ids[0] || null, assignees: ids, assigneeName: names || null, updatedAt: now() });
+  const added = ids.filter((id) => !before.includes(id));
+  await Promise.all(added.map((id) => notify(id, `${ws.no} 派给你了${ws.urgent ? '（紧急）' : ''}`, `${ws.customer || ''} · ${ws.plate || ws.model || ''}`, `/worksheets/${ws.id}`, ws.urgent ? 'red' : 'blue')));
+  return { before };
+}
+
+/** Mark a worksheet urgent (or not). Its mechanics — or all mechanics when nobody is assigned — and the admin are told. */
+export async function setUrgent(ws: Worksheet, on: boolean, staff: Staff) {
+  await store.update(`worksheets/${ws.id}`, { urgent: on, urgentBy: on ? staff.name : null, urgentAt: on ? now() : null, updatedAt: now() });
+  if (!on) return;
+  const who: (string | { role: Role })[] = assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
+  // the admins hear about it too, unless an admin marked it
+  await Promise.all([...who, ...(staff.role === 'admin' ? [] : [{ role: 'admin' as Role }])].map((w) => notify(w, `紧急：${ws.no} ${ws.plate || ws.model || ''}`, `${staff.name} 标为紧急 · ${ws.customer || ''}`, `/worksheets/${ws.id}`, 'red')));
+}
+
+/** Urgent worksheets first, everything else keeps its order. */
+export const urgentFirst = <T extends { urgent?: boolean }>(l: T[]) => [...l.filter((w) => w.urgent), ...l.filter((w) => !w.urgent)];

@@ -68,6 +68,14 @@ service cloud.firestore {
       allow update: if staff() && (
         // 结案和检查结果只有「检查工作表、结案」可以写
         can('ws.review', ['admin']) || (request.resource.data.status != 'closed' && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['review']))
+      ) && (
+        // 维修员和紧急标记只有「更换维修员、标为紧急」可以改；
+        // 例外：维修员开始维修一张还没派工的单，会把自己设为维修员（也可以撤销）
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignee', 'assignees', 'assigneeName', 'urgent', 'urgentBy', 'urgentAt'])
+        || can('ws.assign', ['admin', 'warehouse'])
+        || (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['urgent', 'urgentBy', 'urgentAt'])
+            && resource.data.get('assignees', []).hasOnly([email()])
+            && request.resource.data.get('assignees', []).hasOnly([email()]))
       );
       allow delete: if isAdmin();
       // 零件清单：建表时一起写入（创建工作表），之后由「编辑零件清单」修改
