@@ -40,14 +40,30 @@ export default function CustomerDetail() {
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [name]);
 
-  const by = (f: string) => [[f, '==', name]] as [string, '==', string][];
-  const ws = useCollection<Worksheet>(name ? 'worksheets' : null, { where: by('customer'), orderBy: ['createdAt', 'desc'], limit });
-  const wsTotal = useCount(name ? 'worksheets' : null, { where: by('customer') });
+  // Records are found by AutoCount code when this customer has one (so a customer renamed in AutoCount keeps its
+  // history) and by name otherwise (walk-ins, or records saved before codes were kept).
+  const ready = cust !== undefined;
+  const code = cust?.code || '';
+  const eq = (f: string, v: string) => [[f, '==', v]] as [string, '==', string][];
+  const nByCode = useCount(ready && code ? 'worksheets' : null, { where: eq('customerCode', code) });
+  const wsKey: [string, string] | null = !ready || (code && nByCode === null) ? null : code && nByCode ? ['customerCode', code] : ['customer', name];
+  const wsWhere = wsKey ? eq(wsKey[0], wsKey[1]) : [];
+  const ws = useCollection<Worksheet>(wsKey ? 'worksheets' : null, { where: wsWhere, orderBy: ['createdAt', 'desc'], limit });
+  const wsTotal = useCount(wsKey ? 'worksheets' : null, { where: wsWhere });
   const open = statuses.filter((s) => s.key !== 'closed').map((s) => s.key).slice(0, 30);
-  const inShop = useCount(name && open.length ? 'worksheets' : null, { where: [...by('customer'), ['status', 'in', open]] });
-  const insp = useCollection<Inspection>(name ? 'inspections' : null, { where: by('customer'), orderBy: ['createdAt', 'desc'], limit: 50 });
-  const fleet = useCollection<FleetCar>(name ? 'inspFleet' : null, { where: by('customer'), limit: 200 });
-  const rent = useCollection<RentalOrder>(name ? 'rentalOrders' : null, { where: by('client'), orderBy: ['createdAt', 'desc'], limit: 50 });
+  const inShop = useCount(wsKey && open.length ? 'worksheets' : null, { where: [...wsWhere, ['status', 'in', open]] });
+  // the shorter lists: both ways, merged
+  const both = <T extends { id: string }>(a: T[] | null, b: T[] | null) => (a && (b || !code) ? [...new Map([...a, ...(b || [])].map((x) => [x.id, x])).values()] : null);
+  const newest = <T extends { createdAt?: string }>(l: T[] | null) => l && [...l].sort((x, y) => ((x.createdAt || '') < (y.createdAt || '') ? 1 : -1));
+  const inspN = useCollection<Inspection>(name ? 'inspections' : null, { where: eq('customer', name), orderBy: ['createdAt', 'desc'], limit: 50 });
+  const inspC = useCollection<Inspection>(code ? 'inspections' : null, { where: eq('customerCode', code), orderBy: ['createdAt', 'desc'], limit: 50 });
+  const insp = newest(both(inspN, inspC));
+  const fleetN = useCollection<FleetCar>(name ? 'inspFleet' : null, { where: eq('customer', name), limit: 200 });
+  const fleetC = useCollection<FleetCar>(code ? 'inspFleet' : null, { where: eq('customerCode', code), limit: 200 });
+  const fleet = both(fleetN, fleetC);
+  const rentN = useCollection<RentalOrder>(name ? 'rentalOrders' : null, { where: eq('client', name), orderBy: ['createdAt', 'desc'], limit: 50 });
+  const rentC = useCollection<RentalOrder>(code ? 'rentalOrders' : null, { where: eq('customerCode', code), orderBy: ['createdAt', 'desc'], limit: 50 });
+  const rent = newest(both(rentN, rentC));
 
   const wsSort = useWsSort('customer-ws');
   const cars = useMemo(() => {

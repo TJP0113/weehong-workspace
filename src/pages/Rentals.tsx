@@ -13,6 +13,7 @@ import { tr } from '../lib/autoTranslate';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
 import { CustomerInput } from '../components/CustomerInput';
+import { customerCodeOf } from '../lib/customers';
 import { RATE_LABEL, type Machine, type RentRate, type RentalOrder, type Staff, type Tone } from '../lib/types';
 import { daysBetween, fmtDate, fmtMD, includesAny, now, today } from '../lib/utils';
 import { AutoCountBanner } from '../components/AutoCountBanner';
@@ -142,7 +143,7 @@ function NewOrderDialog({ machines, onClose }: { machines: Machine[]; onClose: (
     const picked = (mechanics || []).filter((x) => mechs.includes(x.id));
     const names = picked.map((x) => x.name).join('、');
     const no = await nextNo('RO');
-    await store.add('rentalOrders', { no, client: f.client, machineCode: m.code, machineName: m.name, start: f.start, end: f.end, rate: f.rate, location: f.location, step: 1, mechanic: picked[0]?.id || null, mechanics: picked.map((x) => x.id), mechanicName: names || null, note: '', createdAt: now(), log: [{ step: 0, at: now(), byName: staff!.name, note: names ? `委派${names}检查 ${m.code}` : '' }] });
+    await store.add('rentalOrders', { no, client: f.client, customerCode: await customerCodeOf(f.client), machineCode: m.code, machineName: m.name, start: f.start, end: f.end, rate: f.rate, location: f.location, step: 1, mechanic: picked[0]?.id || null, mechanics: picked.map((x) => x.id), mechanicName: names || null, note: '', createdAt: now(), log: [{ step: 0, at: now(), byName: staff!.name, note: names ? `委派${names}检查 ${m.code}` : '' }] });
     if (picked.length) await Promise.all(picked.map((x) => notify(x.id, `${no} 出租前检查 ${m.code}`, `${f.client} · ${f.start} 起`, `/rentals/${m.code}`)));
     else await notify({ role: 'mechanic' }, `${no} 出租前检查 ${m.code}`, `${f.client} · ${f.start} 起`, `/rentals/${m.code}`);
     await notify({ role: 'warehouse' }, `${no} 需要开出租前检查工作表`, `${m.code} ${m.name}`, `/rentals/${m.code}`);

@@ -13,7 +13,11 @@
     {"collectionGroup": "worksheets", "queryScope": "COLLECTION", "fields": [{"fieldPath": "customer", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}]},
     {"collectionGroup": "worksheets", "queryScope": "COLLECTION", "fields": [{"fieldPath": "customer", "order": "ASCENDING"}, {"fieldPath": "status", "order": "ASCENDING"}]},
     {"collectionGroup": "inspections", "queryScope": "COLLECTION", "fields": [{"fieldPath": "customer", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}]},
-    {"collectionGroup": "rentalOrders", "queryScope": "COLLECTION", "fields": [{"fieldPath": "client", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}]}
+    {"collectionGroup": "rentalOrders", "queryScope": "COLLECTION", "fields": [{"fieldPath": "client", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}]},
+    {"collectionGroup": "worksheets", "queryScope": "COLLECTION", "fields": [{"fieldPath": "customerCode", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}]},
+    {"collectionGroup": "worksheets", "queryScope": "COLLECTION", "fields": [{"fieldPath": "customerCode", "order": "ASCENDING"}, {"fieldPath": "status", "order": "ASCENDING"}]},
+    {"collectionGroup": "inspections", "queryScope": "COLLECTION", "fields": [{"fieldPath": "customerCode", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}]},
+    {"collectionGroup": "rentalOrders", "queryScope": "COLLECTION", "fields": [{"fieldPath": "customerCode", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}]}
   ],
   "fieldOverrides": []
 }

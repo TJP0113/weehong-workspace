@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { CustomerLink } from '../components/CustomerLink';
 import { CustomerInput } from '../components/CustomerInput';
-import { phoneAfterPick, rememberPhone } from '../lib/customers';
+import { customerCodeOf, phoneAfterPick, rememberPhone } from '../lib/customers';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
@@ -59,7 +59,7 @@ export default function InspectionDetail() {
     }
     steps.push({ k: svcDone ? 'done' : s === 'service' && (n > 0 || !!i.receivedAt || !!w) ? 'cur' : '', title: n ? '再维修' : '维修 / 保养', who: w ? `维修员 · ${w.assigneeName || '未派工'}` : svcDone ? '—' : '货仓管理员开工作表', note: w ? `${w.no} · ${statusOf(statuses, w.status).label}` : svcDone ? '没有开工作表，直接验车' : current && n === 0 && !i.receivedAt ? '车送到厂当天开保养工作表' : '还没开工作表', when: n === 0 && i.receivedAt ? `到场 ${fmtDate(i.receivedAt)}` : undefined, ws: w });
     if (h) steps.push({ k: h.result === 'pass' ? 'done' : 'fail', title: re, who: `CLERK 记录结果${h.by ? ` · ${h.by}` : ''}`, note: h.result === 'pass' ? `通过${h.note ? ` · ${h.note}` : ''}` : `不通过：${h.note || ''}`, when: fmtDate(h.date), files: h.reports });
-    else steps.push({ k: s === 'inspect' ? 'cur' : '', title: re, who: '送去验车 · CLERK 记录结果', note: i.date ? `预约 ${fmtDate(i.date)}${i.place ? ` · ${i.place}` : ''}${s === 'inspect' ? (i.sentAt ? ` · 已送验 ${fmtTime(i.sentAt)}，等结果` : ' · 待送验') : ''}` : '还没预定日期' });
+    else steps.push({ k: s === 'inspect' ? 'cur' : '', title: re, who: '送去验车 · CLERK 记录结果', note: i.date ? `预约 ${fmtDate(i.date)}${i.place ? ` · ${i.place}` : ''}${s === 'inspect' ? (i.sentAt ? ` · 已送验 ${fmtTime(i.sentAt)}，等结果` : ' · 待送验') : ''}` : '还没预约日期' });
     if (!h || h.result === 'pass') break;
   }
   const passed = idx >= 4;
@@ -97,7 +97,7 @@ export default function InspectionDetail() {
       {s !== 'done' && <section className="card only-mobile" style={{ marginBottom: 16 }}><h2>下一步</h2><div className="col" style={{ gap: 10 }}><InspActions i={i} ws={latest} big /></div></section>}
       <div className="row">
         <section className="card grow">
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><div className="col" style={{ gap: 4 }}><h2>验车流程进度</h2><span className="k">{red ? '验车不通过，维修后复验' : '通知顾客 → 预定 → 维修保养 → 验车 → 交车开单'}</span></div><span className="small muted">{steps.filter((x) => x.k === 'done' || x.k === 'fail').length} / {steps.length} 步完成</span></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><div className="col" style={{ gap: 4 }}><h2>验车流程进度</h2><span className="k">{red ? '验车不通过，维修后复验' : '通知顾客 → 预约 → 维修保养 → 验车 → 开单'}</span></div><span className="small muted">{steps.filter((x) => x.k === 'done' || x.k === 'fail').length} / {steps.length} 步完成</span></div>
           <ol className="steps">
             {steps.map((x, n) => (
               <li key={n} className={`step ${x.k}`}>
@@ -162,7 +162,7 @@ function EditInfo({ i, onClose }: { i: Inspection; onClose: () => void }) {
         <div className="field"><label htmlFor="e-x">验车到期日</label><input id="e-x" type="date" className="input" value={f.expiry} onChange={(e) => set('expiry', e.target.value)} /></div>
         <div className="field"><label htmlFor="e-pl">验车地点</label><input id="e-pl" className="input" value={f.place} onChange={(e) => set('place', e.target.value)} /></div>
       </div>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate.trim() || !f.customer.trim()} onClick={async () => { await store.update(`inspections/${i.id}`, { ...f, plate: f.plate.trim().toUpperCase() }); rememberPhone(f.customer, f.phone, staff?.name || ''); toast('已保存'); onClose(); }}>保存</button></div>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate.trim() || !f.customer.trim()} onClick={async () => { await store.update(`inspections/${i.id}`, { ...f, plate: f.plate.trim().toUpperCase(), customerCode: f.customer === i.customer && i.customerCode ? i.customerCode : await customerCodeOf(f.customer) }); rememberPhone(f.customer, f.phone, staff?.name || ''); toast('已保存'); onClose(); }}>保存</button></div>
     </Modal>
   );
 }

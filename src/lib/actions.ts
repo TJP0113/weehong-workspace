@@ -1,4 +1,5 @@
 import { notifyShort } from './partsNotify';
+import { customerCodeOf } from './customers';
 import { notify } from './notify';
 import { store } from './store';
 import { assigneesOf, type FieldDef, type Role, type Staff, type StatusDef, type Worksheet, type WorksheetType, type WsPart } from './types';
@@ -22,9 +23,10 @@ export async function createWorksheet(opts: {
   const { staff, fields, values } = opts;
   const no = await nextNo('WS');
   const t = now();
+  const customerCode = await customerCodeOf(byRole(fields, values, 'customer'));
   const id = await store.add('worksheets', {
     no, type: opts.types[0], types: opts.types, status: 'pending', statusSince: t, fields: values,
-    plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), customerLower: byRole(fields, values, 'customer').toLowerCase(), model: byRole(fields, values, 'model'),
+    plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), customerLower: byRole(fields, values, 'customer').toLowerCase(), customerCode, model: byRole(fields, values, 'model'),
     serial: byRole(fields, values, 'serial'), mileage: byRole(fields, values, 'mileage'),
     description: opts.description || '', createdBy: staff.id, createdByName: staff.name, createdAt: t, updatedAt: t,
     assignee: opts.assignees?.[0]?.id || null, assignees: (opts.assignees || []).map((a) => a.id), assigneeName: (opts.assignees || []).map((a) => a.name).join('、') || null,

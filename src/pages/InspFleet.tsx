@@ -11,10 +11,10 @@ import { useApp } from '../lib/app';
 import { dueCars, NOTIFY_DAYS, plateKey, readSheet, rowsToCars, TEMPLATE_CSV, type FleetCar, type ParsedCar } from '../lib/fleet';
 import { stageLabel, stageOf } from '../lib/inspection';
 import { store, useCollection, useCount } from '../lib/store';
-import { phoneAfterPick, rememberPhone } from '../lib/customers';
+import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPhone } from '../lib/customers';
 import { CustomerInput } from '../components/CustomerInput';
 import { qFleetDue, upperPrefix, useDebounced } from '../lib/queries';
-import type { Inspection } from '../lib/types';
+import type { Customer, Inspection } from '../lib/types';
 import { addDays, daysBetween, fmtDate, fmtMD, includesAny, now, today } from '../lib/utils';
 import { WhatsAppDialog } from './Inspections';
 
@@ -68,7 +68,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
 
   const sent = (c: FleetCar) => async (kind: string, phone: string) => {
     const mark = { at: now(), by: staff!.name, kind };
-    const id = await store.add('inspections', { plate: c.plate, customer: c.customer, model: c.model || '', phone, expiry: c.expiry, date: '', place: '', result: 'unbooked', stage: 'book', note: '', attempt: 1, history: [], notified: [mark], createdAt: now() });
+    const id = await store.add('inspections', { plate: c.plate, customer: c.customer, customerCode: c.customerCode || await customerCodeOf(c.customer), model: c.model || '', phone, expiry: c.expiry, date: '', place: '', result: 'unbooked', stage: 'book', note: '', attempt: 1, history: [], notified: [mark], createdAt: now() });
     await store.update(`inspFleet/${c.id}`, { phone, notified: [...(c.notified || []), mark], updatedAt: now() });
     toast(`已通知 ${c.plate}，已加入验车流程（等顾客确认日期）`);
     return void id;
@@ -172,11 +172,19 @@ function UploadDialog({ onClose, onTemplate }: { onClose: () => void; onTemplate
     if (!res) return;
     setBusy(true);
     const t = now();
+    // each customer name in the file is looked up once in the AutoCount index: its code, and its phone for rows without one
+    const names = [...new Set(res.cars.map((c) => c.customer.trim()).filter(Boolean))];
+    const acc = new Map<string, Customer | null>();
+    for (let i = 0; i < names.length; i += 20) {
+      const got = await Promise.all(names.slice(i, i + 20).map((n) => findCustomer(n)));
+      got.forEach((g, j) => acc.set(names[i + j], g));
+    }
     for (const c of res.cars) {
       const id = plateKey(c.plate);
       const old = known.get(id);
+      const ac = acc.get(c.customer.trim()) || null;
       // empty cells in the file keep what we already have
-      await store.set(`inspFleet/${id}`, { plate: c.plate, customer: c.customer || old?.customer || '', phone: c.phone || old?.phone || '', model: c.model || old?.model || '', expiry: c.expiry, updatedAt: t, ...(old ? {} : { importedAt: t, notified: [] }) }, true);
+      await store.set(`inspFleet/${id}`, { plate: c.plate, customer: c.customer || old?.customer || '', customerCode: ac?.code || old?.customerCode || '', phone: c.phone || old?.phone || customerPhone(ac) || '', model: c.model || old?.model || '', expiry: c.expiry, updatedAt: t, ...(old ? {} : { importedAt: t, notified: [] }) }, true);
     }
     toast(`已导入 ${res.cars.length} 辆：新增 ${fresh.length}，更新 ${changed.length}`);
     setBusy(false);
@@ -227,7 +235,7 @@ function EditCar({ car, onClose }: { car: FleetCar | null; onClose: () => void }
   const save = async () => {
     const id = plateKey(f.plate);
     if (car && car.id !== id) await store.remove(`inspFleet/${car.id}`);
-    await store.set(`inspFleet/${id}`, { ...f, plate: f.plate.trim().toUpperCase(), updatedAt: now(), ...(car ? {} : { importedAt: now(), notified: [] }) }, true);
+    await store.set(`inspFleet/${id}`, { ...f, plate: f.plate.trim().toUpperCase(), customerCode: await customerCodeOf(f.customer), updatedAt: now(), ...(car ? {} : { importedAt: now(), notified: [] }) }, true);
     rememberPhone(f.customer, f.phone, staff?.name || '');
     toast('已保存');
     onClose();

@@ -14,7 +14,7 @@ import { expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, S
 import { NOTIFY_DAYS, plateKey, type FleetCar } from '../lib/fleet';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
-import { customerPhone, findCustomer, phoneAfterPick, rememberPhone } from '../lib/customers';
+import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPhone } from '../lib/customers';
 import { CustomerInput } from '../components/CustomerInput';
 import { FleetView } from './InspFleet';
 import { dueCars } from '../lib/fleet';
@@ -90,7 +90,7 @@ export function useInspectionActions() {
     // 10: invoicing also records the next 验车到期日, so the roster reminds again 3 weeks before it
     async invoice(i: Inspection, no: string, nextExpiry: string) {
       await up(i, { stage: 'done', invoiceNo: no, invoicedAt: now(), nextExpiry });
-      await store.set(`inspFleet/${plateKey(i.plate)}`, { plate: i.plate, customer: i.customer, model: i.model || '', phone: i.phone || '', expiry: nextExpiry, notified: [], updatedAt: now() }, true);
+      await store.set(`inspFleet/${plateKey(i.plate)}`, { plate: i.plate, customer: i.customer, customerCode: i.customerCode || '', model: i.model || '', phone: i.phone || '', expiry: nextExpiry, notified: [], updatedAt: now() }, true);
       toast(`已开单 ${no}，这次验车完成；下一次到期 ${nextExpiry} 已记在顾客名单`);
     },
   };
@@ -265,8 +265,9 @@ function AddInspection({ onClose }: { onClose: () => void }) {
     await rememberPhone(f.customer, f.phone, staff?.name || '', cust && cust.name === f.customer ? cust : undefined);
     const stage: InspStage = f.date ? 'service' : 'book';
     const plate = f.plate.trim().toUpperCase();
-    await store.add('inspections', { ...f, plate, result: f.date ? 'booked' : 'unbooked', stage, note: '', attempt: 1, history: [], notified: [], createdAt: now(), ...(f.date ? { bookedAt: now() } : {}) });
-    if (f.expiry) await store.set(`inspFleet/${plateKey(plate)}`, { plate, customer: f.customer, phone: f.phone, model: f.model, expiry: f.expiry, updatedAt: now() }, true);
+    const customerCode = cust && cust.name === f.customer ? cust.code || '' : await customerCodeOf(f.customer);
+    await store.add('inspections', { ...f, plate, customerCode, result: f.date ? 'booked' : 'unbooked', stage, note: '', attempt: 1, history: [], notified: [], createdAt: now(), ...(f.date ? { bookedAt: now() } : {}) });
+    if (f.expiry) await store.set(`inspFleet/${plateKey(plate)}`, { plate, customer: f.customer, customerCode, phone: f.phone, model: f.model, expiry: f.expiry, updatedAt: now() }, true);
     // the service worksheet is opened when the car comes in, so nobody is told at registration
     toast(f.date ? '已登记 PUSPAKOM 预约，车会在验车前一两天送到厂' : '已登记，下一步：记录顾客要的日期，再到 PUSPAKOM 预约');
     onClose();

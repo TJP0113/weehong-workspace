@@ -7,6 +7,7 @@ export interface FleetCar {
   id: string; // plate without spaces, upper case
   plate: string;
   customer: string;
+  customerCode?: string;
   phone?: string;
   model?: string;
   expiry: string;

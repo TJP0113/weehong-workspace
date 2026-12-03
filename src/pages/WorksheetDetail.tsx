@@ -14,6 +14,7 @@ function useBarSpace() {
     ro.current.observe(el);
   }, []);
 }
+import { customerCodeOf } from '../lib/customers';
 import { CustomerLink } from '../components/CustomerLink';
 import { Link, useParams } from 'react-router-dom';
 import { AddPartDialog } from '../components/AddPartDialog';
@@ -103,7 +104,7 @@ export default function WorksheetDetail() {
   const saveInfo = async () => {
     const merged = { ...ws.fields, ...vals };
     const byRole = (r: string) => { const f = fields.find((x) => x.role === r); return f ? merged[f.id] || '' : ''; };
-    await store.update(`worksheets/${ws.id}`, { fields: merged, plate: byRole('plate'), customer: byRole('customer'), customerLower: byRole('customer').toLowerCase(), model: byRole('model'), serial: byRole('serial'), mileage: byRole('mileage'), updatedAt: new Date().toISOString() });
+    await store.update(`worksheets/${ws.id}`, { fields: merged, plate: byRole('plate'), customer: byRole('customer'), customerLower: byRole('customer').toLowerCase(), customerCode: await customerCodeOf(byRole('customer')), model: byRole('model'), serial: byRole('serial'), mileage: byRole('mileage'), updatedAt: new Date().toISOString() });
     setEditInfo(false);
     toast('已保存资料');
   };

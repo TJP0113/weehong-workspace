@@ -94,6 +94,8 @@ export interface Worksheet {
   fields: Record<string, string>;
   plate?: string;
   customer?: string;
+  /** AutoCount code of the customer (empty for walk-ins) */
+  customerCode?: string;
   model?: string;
   serial?: string;
   mileage?: string;
@@ -206,6 +208,8 @@ export interface RentalOrder {
   id: string;
   no: string;
   client: string;
+  /** AutoCount code of the client */
+  customerCode?: string;
   machineCode: string;
   machineName: string;
   start: string;
@@ -230,6 +234,8 @@ export interface Inspection {
   id: string;
   plate: string;
   customer: string;
+  /** AutoCount code of the customer */
+  customerCode?: string;
   model?: string;
   /** WhatsApp number of the customer */
   phone?: string;

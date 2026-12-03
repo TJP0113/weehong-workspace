@@ -166,7 +166,11 @@ export function demoSeed(): Record<string, any> {
 
 /** Lower-case copies used for prefix search (the system writes the same fields when saving). */
 function addSearchFields(D: Record<string, any>) {
+  // AutoCount codes on records, the way the system saves them
+  const codes = new Map(Object.entries(D).filter(([p]) => /^customers\/[^/]+$/.test(p)).map(([, d]) => [d.name, d.code]));
   Object.entries(D).forEach(([p, d]) => {
+    if (/^(worksheets|inspections|inspFleet)\/[^/]+$/.test(p) && codes.has(d.customer)) d.customerCode = codes.get(d.customer);
+    if (/^rentalOrders\/[^/]+$/.test(p) && codes.has(d.client)) d.customerCode = codes.get(d.client);
     if (/^(parts|customers)\/[^/]+$/.test(p)) d.nameLower = String(d.name || '').toLowerCase();
     if (/^(parts)\/[^/]+$/.test(p)) d.hasPos = (d.groups || []).length > 0;
     if (/^worksheets\/[^/]+$/.test(p)) d.customerLower = String(d.customer || '').toLowerCase();

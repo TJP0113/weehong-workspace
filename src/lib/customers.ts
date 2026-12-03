@@ -28,6 +28,20 @@ export function findCustomer(name: string): Promise<Customer | null> {
   });
 }
 
+/** AutoCount code for a customer name ('' for walk-ins and names not in the AutoCount list). Saved on worksheets,
+ *  inspections, the roster and rental orders, so the customer page still finds them if AutoCount renames the customer.
+ *  Answers are kept for the session, so saving many records for one customer reads the index once. */
+const codeCache = new Map<string, string>();
+export async function customerCodeOf(name?: string): Promise<string> {
+  const n = (name || '').trim();
+  if (!n || n === '本公司') return '';
+  if (codeCache.has(n)) return codeCache.get(n)!;
+  const c = await findCustomer(n);
+  const code = c?.code || '';
+  codeCache.set(n, code);
+  return code;
+}
+
 /** After someone types a WhatsApp number for a customer: keep it on the customer when it differs from what we have,
  *  so next time it fills itself in. Customers not in the AutoCount list are skipped. */
 export async function rememberPhone(name: string, phone: string, by: string, known?: Customer | null) {
