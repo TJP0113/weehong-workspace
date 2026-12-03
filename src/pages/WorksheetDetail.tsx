@@ -129,6 +129,20 @@ export default function WorksheetDetail() {
     } else toast(`已记录顾客${ok ? '同意' : '不同意'}`);
   };
   const pendingConfirm = (entries || []).filter((x) => x.confirm === 'pending').length;
+  // delete a work note (author or admin, like 修改); undo puts it back as it was, photos included
+  const removeEntry = async (e: WsEntry) => {
+    if (!(await confirm({ title: '删除这条维修事项？', body: `「${e.text.slice(0, 40)}${e.text.length > 40 ? '…' : ''}」${e.photos?.length ? `和 ${e.photos.length} 张照片` : ''}会从工作表拿掉。`, ok: '删除', danger: true }))) return;
+    const { id: eid, ...data } = e;
+    await store.remove(`worksheets/${ws.id}/entries/${eid}`);
+    // the last note still waiting for the customer is gone: the worksheet no longer waits for the customer
+    const stillPending = (entries || []).some((x) => x.id !== eid && x.confirm === 'pending');
+    let undoStatus: (() => Promise<void>) | undefined;
+    if (e.confirm === 'pending' && !stillPending && ws.status === 'waiting_customer') undoStatus = await changeStatus(ws, 'repairing', staff!, statuses, '要顾客确认的事项已删除');
+    toast(undoStatus ? `已删除，没有事项要等顾客确认，改回「${statusOf(statuses, 'repairing').label}」` : '已删除这条维修事项', async () => {
+      await store.set(`worksheets/${ws.id}/entries/${eid}`, data);
+      if (undoStatus) await undoStatus();
+    });
+  };
   const pickPhoto = (target: 'draft' | 'edit' | 'gallery') => { photoTarget.current = target; fileRef.current?.click(); };
   const onPhotos = async (files: File[]) => {
     if (!files.length) return;
@@ -291,7 +305,12 @@ export default function WorksheetDetail() {
                 <div className="col" style={{ gap: 6, flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                     <b>{e.byName}</b><span className="small muted">{roleLabel(e.role)} · {fmtTime(e.at)}{e.editedAt ? ' · 已修改' : ''}</span>
-                    {canEditEntry(e) && editId !== e.id && <button className="btn ghost sm" style={{ marginLeft: 'auto' }} type="button" onClick={() => startEdit(e)}><Icon name="edit" />修改</button>}
+                    {canEditEntry(e) && editId !== e.id && (
+                      <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6 }}>
+                        <button className="btn ghost sm" type="button" onClick={() => startEdit(e)}><Icon name="edit" />修改</button>
+                        <button className="btn ghost sm" type="button" style={{ color: 'var(--red-ink)' }} onClick={() => removeEntry(e)} aria-label={`删除这条维修事项：${e.text.slice(0, 20)}`}><Icon name="trash" />删除</button>
+                      </span>
+                    )}
                   </div>
                   {editId === e.id ? (
                     <div className="col" style={{ gap: 8 }}>

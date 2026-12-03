@@ -517,5 +517,12 @@
   "现在由小到大，改为由大到小": ["Now ascending; switch to descending", "Kini menaik; tukar ke menurun"],
   "现在由大到小，改为由小到大": ["Now descending; switch to ascending", "Kini menurun; tukar ke menaik"],
   "代号、种类、系列号码、租赁公司": ["Code, kind, serial no., rental company", "Kod, jenis, no. siri, syarikat sewa"],
-  "点卡片查看详情并推进；也可以把卡片拖到亮起的一栏": ["Tap a card for details and the next step, or drag it to the highlighted column", "Ketik kad untuk butiran dan langkah seterusnya, atau seret ke lajur yang menyala"]
+  "点卡片查看详情并推进；也可以把卡片拖到亮起的一栏": ["Tap a card for details and the next step, or drag it to the highlighted column", "Ketik kad untuk butiran dan langkah seterusnya, atau seret ke lajur yang menyala"],
+  "删除这条维修事项？": ["Delete this work note?", "Padam nota kerja ini?"],
+  "已删除这条维修事项": ["Work note deleted", "Nota kerja dipadam"],
+  "已删除，没有事项要等顾客确认，改回「{0}」": ["Deleted; nothing waits for the customer now, back to “{0}”", "Dipadam; tiada lagi menunggu pelanggan, kembali ke “{0}”"],
+  "「{0}」会从工作表拿掉。": ["“{0}” will be removed from the job sheet.", "“{0}” akan dibuang dari borang kerja."],
+  "「{0}」和 {1} 张照片会从工作表拿掉。": ["“{0}” and {1} photos will be removed from the job sheet.", "“{0}” dan {1} foto akan dibuang dari borang kerja."],
+  "删除这条维修事项：{0}": ["Delete this work note: {0}", "Padam nota kerja: {0}"],
+  "要顾客确认的事项已删除": ["The note awaiting the customer was deleted", "Nota yang menunggu pelanggan dipadam"]
 }
