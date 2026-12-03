@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
+import { CustomerInput } from '../components/CustomerInput';
+import { phoneAfterPick, rememberPhone } from '../lib/customers';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
@@ -145,19 +147,21 @@ export default function InspectionDetail() {
 
 function EditInfo({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const { toast } = useUi();
+  const { staff } = useApp();
+  const lastAuto = useRef({ v: '' });
   const [f, setF] = useState({ plate: i.plate, customer: i.customer, model: i.model || '', phone: i.phone || '', expiry: i.expiry || '', place: i.place || '' });
   const set = (k: string, v: string) => setF({ ...f, [k]: v });
   return (
     <Modal title="修改车辆资料" sub={i.plate} onClose={onClose}>
       <div className="grid2">
         <div className="field"><label htmlFor="e-p">车牌</label><input id="e-p" className="input" value={f.plate} onChange={(e) => set('plate', e.target.value)} /></div>
-        <div className="field"><label htmlFor="e-c">顾客公司</label><input id="e-c" className="input" value={f.customer} onChange={(e) => set('customer', e.target.value)} /></div>
+        <div className="field"><label htmlFor="e-c">顾客公司</label><CustomerInput id="e-c" value={f.customer} onChange={(v) => set('customer', v)} onPick={(c) => setF((x) => ({ ...x, customer: c.name, phone: phoneAfterPick(c, x.phone, lastAuto.current) }))} /></div>
         <div className="field"><label htmlFor="e-m">车型</label><input id="e-m" className="input" value={f.model} onChange={(e) => set('model', e.target.value)} /></div>
         <div className="field"><label htmlFor="e-ph">顾客 WhatsApp 电话</label><input id="e-ph" className="input" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></div>
         <div className="field"><label htmlFor="e-x">验车到期日</label><input id="e-x" type="date" className="input" value={f.expiry} onChange={(e) => set('expiry', e.target.value)} /></div>
         <div className="field"><label htmlFor="e-pl">验车地点</label><input id="e-pl" className="input" value={f.place} onChange={(e) => set('place', e.target.value)} /></div>
       </div>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate.trim() || !f.customer.trim()} onClick={async () => { await store.update(`inspections/${i.id}`, { ...f, plate: f.plate.trim().toUpperCase() }); toast('已保存'); onClose(); }}>保存</button></div>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate.trim() || !f.customer.trim()} onClick={async () => { await store.update(`inspections/${i.id}`, { ...f, plate: f.plate.trim().toUpperCase() }); rememberPhone(f.customer, f.phone, staff?.name || ''); toast('已保存'); onClose(); }}>保存</button></div>
     </Modal>
   );
 }

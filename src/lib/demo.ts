@@ -36,8 +36,9 @@ export function demoSeed(): Record<string, any> {
     google: { connected: false },
   };
 
-  ['宏利建筑工程', '恒发物流有限公司', '顺通货运', '联合运输', '新柔建筑', '南方机械租赁'].forEach((n, i) => {
-    D[`customers/C${100 + i}`] = { name: n };
+  // 顾客精简索引（正式版由 AutoCount 同步）：编号、名字、电话
+  ([['宏利建筑工程', '016-772 1390'], ['恒发物流有限公司', '012-718 2045'], ['顺通货运', ''], ['联合运输', '019-701 2268'], ['新柔建筑', '017-765 3321'], ['南方机械租赁', '013-772 8890']] as const).forEach(([n, ph], i) => {
+    D[`customers/300-C${100 + i}`] = { code: `300-C${100 + i}`, name: n, phone: ph, active: true };
   });
 
   SEED_PARTS.forEach((p) => { D[`parts/${p[0]}`] = { ...seedPart(p), updatedAt: at(-30, 9, 0), updatedBy: '陈文杰' }; });
@@ -181,7 +182,7 @@ function addBigData(D: Record<string, any>) {
     const name = `${words[i % 20]} ${words[(i * 7) % 20]} ${100 + (i % 900)}`;
     D[`parts/BIG-${i}`] = { code: `BIG-${i}`, name, nameLower: name.toLowerCase(), spec: '', unit: '个', groups: [], hasPos: false, category: cats[i % 3] };
   }
-  for (let i = 0; i < 1500; i++) { const n = `Customer ${i} Sdn Bhd`; D[`customers/BC${i}`] = { name: n, nameLower: n.toLowerCase() }; }
+  for (let i = 0; i < 1500; i++) { const n = `Customer ${i} Sdn Bhd`; D[`customers/300-B${i}`] = { code: `300-B${i}`, name: n, nameLower: n.toLowerCase(), phone: '', active: true }; }
   for (let i = 0; i < 2000; i++) D[`inspections/old${i}`] = { plate: `JZ${String(1000 + i)}`, customer: `Customer ${i % 1500} Sdn Bhd`, result: 'pass', stage: 'done', attempt: 1, history: [{ date: day(-30 - i), result: 'pass' }], invoicedAt: `${day(-30 - (i % 700))}T10:00:00.000Z`, createdAt: `${day(-40 - i)}T10:00:00.000Z` };
   for (let i = 0; i < 2500; i++) D[`inspFleet/JF${1000 + i}`] = { plate: `JF ${1000 + i}`, customer: `Customer ${i % 1500} Sdn Bhd`, phone: '012-000 0000', model: 'Isuzu NPR', expiry: day(20 + (i % 365)), notified: [] };
   for (let i = 0; i < 3000; i++) D[`worksheets/old${i}`] = { no: `WS-2025-${String(i).padStart(4, '0')}`, type: 'repair', types: ['repair'], status: 'closed', statusSince: `${day(-20 - (i % 600))}T10:00:00.000Z`, updatedAt: `${day(-20 - (i % 600))}T10:00:00.000Z`, createdAt: `${day(-25 - (i % 600))}T10:00:00.000Z`, plate: `JW ${1000 + i}`, customer: `Customer ${i % 1500} Sdn Bhd`, customerLower: `customer ${i % 1500} sdn bhd`, model: 'Hino 300', fields: {}, partsCount: 3, waitingParts: 0 };

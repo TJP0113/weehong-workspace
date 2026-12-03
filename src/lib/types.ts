@@ -301,10 +301,22 @@ export interface AppNotification {
   pushed?: boolean;
 }
 
+/** 顾客精简索引：从 AutoCount 同步，只读。顾客资料要在 AutoCount 改。 */
 export interface Customer {
   id: string;
+  /** AutoCount debtor code (AccNo) */
+  code?: string;
   name: string;
+  nameLower?: string;
+  /** phone from AutoCount */
   phone?: string;
+  /** WhatsApp number kept in this system only (filled in when AutoCount has none or a different one); never written back */
+  phoneOwn?: string;
+  phoneOwnBy?: string;
+  phoneOwnAt?: string;
+  /** false when the debtor is gone or inactive in AutoCount (hidden from the picker) */
+  active?: boolean;
+  syncedAt?: string;
 }
 
 export interface GeneralSettings {

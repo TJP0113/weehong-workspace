@@ -11,6 +11,8 @@ import { useApp } from '../lib/app';
 import { NOTIFY_DAYS, plateKey, readSheet, rowsToCars, TEMPLATE_CSV, type FleetCar, type ParsedCar } from '../lib/fleet';
 import { stageLabel, stageOf } from '../lib/inspection';
 import { store, useCollection, useCount } from '../lib/store';
+import { phoneAfterPick, rememberPhone } from '../lib/customers';
+import { CustomerInput } from '../components/CustomerInput';
 import { qFleetDue, upperPrefix, useDebounced } from '../lib/queries';
 import type { Inspection } from '../lib/types';
 import { addDays, daysBetween, fmtDate, fmtMD, includesAny, now, today } from '../lib/utils';
@@ -223,13 +225,15 @@ function UploadDialog({ onClose, onTemplate }: { onClose: () => void; onTemplate
 
 function EditCar({ car, onClose }: { car: FleetCar | null; onClose: () => void }) {
   const { toast, confirm } = useUi();
-  const { role } = useApp();
+  const { role, staff } = useApp();
+  const lastAuto = useRef({ v: '' });
   const [f, setF] = useState({ plate: car?.plate || '', customer: car?.customer || '', phone: car?.phone || '', model: car?.model || '', expiry: car?.expiry || '' });
   const set = (k: string, v: string) => setF({ ...f, [k]: v });
   const save = async () => {
     const id = plateKey(f.plate);
     if (car && car.id !== id) await store.remove(`inspFleet/${car.id}`);
     await store.set(`inspFleet/${id}`, { ...f, plate: f.plate.trim().toUpperCase(), updatedAt: now(), ...(car ? {} : { importedAt: now(), notified: [] }) }, true);
+    rememberPhone(f.customer, f.phone, staff?.name || '');
     toast('已保存');
     onClose();
   };
@@ -238,7 +242,7 @@ function EditCar({ car, onClose }: { car: FleetCar | null; onClose: () => void }
       <div className="grid2">
         <div className="field"><label htmlFor="fc-p">车牌</label><input id="fc-p" className="input" value={f.plate} onChange={(e) => set('plate', e.target.value)} /></div>
         <div className="field"><label htmlFor="fc-x">验车到期日</label><input id="fc-x" type="date" className="input" value={f.expiry} onChange={(e) => set('expiry', e.target.value)} /></div>
-        <div className="field"><label htmlFor="fc-c">顾客公司</label><input id="fc-c" className="input" value={f.customer} onChange={(e) => set('customer', e.target.value)} /></div>
+        <div className="field"><label htmlFor="fc-c">顾客公司</label><CustomerInput id="fc-c" value={f.customer} onChange={(v) => set('customer', v)} onPick={(c) => setF((x) => ({ ...x, customer: c.name, phone: phoneAfterPick(c, x.phone, lastAuto.current) }))} /></div>
         <div className="field"><label htmlFor="fc-ph">WhatsApp 电话</label><input id="fc-ph" className="input" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></div>
         <div className="field"><label htmlFor="fc-m">车型</label><input id="fc-m" className="input" value={f.model} onChange={(e) => set('model', e.target.value)} /></div>
       </div>

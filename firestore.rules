@@ -32,8 +32,12 @@ service cloud.firestore {
       allow read, write: if staff();
     }
     match /customers/{id} {
+      // 顾客精简索引由 AutoCount 同步（Worker 用服务帐号写入，不经过这里），网页只读。
+      // 唯一例外：任何员工都可以补上 / 修改本系统自己的 WhatsApp 电话。
       allow read: if staff();
-      allow write: if isAdmin();
+      allow update: if staff() && only(['phoneOwn', 'phoneOwnBy', 'phoneOwnAt'])
+        && request.resource.data.phoneOwn is string && request.resource.data.phoneOwn.size() <= 40
+        && request.resource.data.phoneOwnBy is string && request.resource.data.phoneOwnAt is string;
     }
     match /parts/{id} {
       allow read: if staff();

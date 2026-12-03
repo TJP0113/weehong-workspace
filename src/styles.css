@@ -826,3 +826,12 @@ body:has(.actionbar) .toasts, body:has(.actionbar) .updbar { bottom: calc(var(--
 /* 更新提醒在的时候，提示讯息叠在它上面 */
 body:has(.updbar) .toasts { bottom: calc(24px + var(--udh, 64px) + 12px); }
 body:has(.actionbar):has(.updbar) .toasts { bottom: calc(var(--abh, 72px) + 28px + var(--udh, 64px) + 12px + env(safe-area-inset-bottom)); }
+
+/* customer picker (AutoCount index search) */
+.cpick { position: relative; }
+.cpick-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; max-height: 280px; overflow-y: auto; border-radius: 14px; background: var(--panel); border: 1px solid var(--line2); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); }
+.cpick-list li { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border-radius: 10px; cursor: pointer; min-height: 44px; justify-content: center; }
+.cpick-list li:hover, .cpick-list li.on { background: var(--accent-soft); }
+[data-theme='glass'] .cpick-list { background: rgba(248, 250, 253, 0.97); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); border-color: rgba(11, 26, 48, 0.12); color: #0B1A30; }
+[data-theme='glass'] .cpick-list .muted { color: #3A4A62; }
+[data-theme='glass'] .cpick-list li:hover, [data-theme='glass'] .cpick-list li.on { background: rgba(14, 48, 89, 0.08); }

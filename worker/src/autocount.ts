@@ -79,15 +79,30 @@ export async function syncAutoCount(env: Env) {
     }));
     await upsertMany(env, machineWrites);
 
+    // Customers: a slim read-only index (AutoCount code, name, phone) for search and WhatsApp numbers.
+    // Addresses, credit terms and balances stay in AutoCount. Only changed debtors are written; a debtor that
+    // is gone or set inactive in AutoCount is marked inactive (not deleted, so a WhatsApp number kept here survives).
     let customers = 0;
+    let customerWrites = 0;
     if (env.AUTOCOUNT_DEBTORS_PATH) {
       const debtors = await getList(env, env.AUTOCOUNT_DEBTORS_PATH, headers);
-      const list = debtors.map((d: any) => ({ code: String(pick(d, 'AccNo', 'DebtorCode', 'code') || ''), name: String(pick(d, 'CompanyName', 'Name', 'name') || '') })).filter((d) => d.code && d.name);
-      await upsertMany(env, changed(list.map((d) => ({ path: `customers/${safeId(d.code)}`, data: { name: d.name, nameLower: d.name.toLowerCase() } }))));
+      const isActive = (d: any) => { const v = pick(d, 'IsActive', 'isActive', 'Active', 'active'); return v === undefined || v === true || /^(t|true|y|yes|1)$/i.test(String(v)); };
+      const phoneOf = (d: any) => String(pick(d, 'Mobile', 'MobileNo', 'Phone1', 'Phone', 'phone', 'Phone2') || '').trim();
+      const list = debtors.filter(isActive).map((d: any) => ({
+        code: String(pick(d, 'AccNo', 'DebtorCode', 'code') || '').trim(),
+        name: String(pick(d, 'CompanyName', 'Name', 'name') || '').trim(),
+        phone: phoneOf(d),
+      })).filter((d) => d.code && d.name);
+      const writes = changed(list.map((d) => ({ path: `customers/${safeId(d.code)}`, data: { code: d.code.toUpperCase(), name: d.name, nameLower: d.name.toLowerCase(), phone: d.phone, active: true, syncedAt: t } })));
+      // gone from AutoCount (or inactive): only when the list came back non-empty, so an API hiccup can't hide everyone
+      const gone = list.length ? Object.keys(prev).filter((p) => p.startsWith('customers/') && !(p in next)) : [];
+      if (!list.length) Object.keys(prev).filter((p) => p.startsWith('customers/')).forEach((p) => { next[p] = prev[p]; });
+      await upsertMany(env, [...writes, ...gone.map((path) => ({ path, data: { active: false, syncedAt: t } }))]);
       customers = list.length;
+      customerWrites = writes.length + gone.length;
     }
     await env.KV.put('autocount_hashes', JSON.stringify(next));
-    const counts = { machines: machinesIn.length, customers, written: machineWrites.length };
+    const counts = { machines: machinesIn.length, customers, written: machineWrites.length + customerWrites };
     await status({ configured: true, lastRun: t, lastSuccess: t, lastError: '', counts });
     return counts;
   } catch (e: any) {

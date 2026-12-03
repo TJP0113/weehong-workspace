@@ -77,7 +77,7 @@ export default function Integrations() {
           {row('连接方式', 'AOTG API（经 Cloudflare Worker）')}
           {row('同步频率', '每 15 分钟')}
           {row('最近成功同步', ac?.lastSuccess ? fmtTime(ac.lastSuccess) : '—')}
-          {ac?.counts && row('上次同步', `零件 ${ac.counts.parts ?? 0} · 机械 ${ac.counts.machines ?? 0} · 顾客 ${ac.counts.customers ?? 0}`)}
+          {ac?.counts && row('上次同步', `机械 ${ac.counts.machines ?? 0} · 顾客 ${ac.counts.customers ?? 0}（只同步编号、名字、电话）`)}
           {ac?.lastError && <span className="small" style={{ color: 'var(--amber-ink)' }}>上次出错：{ac.lastError}</span>}
           <div className="chips"><button className="btn ghost sm" type="button" disabled={busy === 'ac'} onClick={() => run('ac', '/api/autocount/sync', '同步完成')}><Icon name="sync" />立即同步</button></div>
           <span className="small muted">AutoCount 的 API Key 只放在 Cloudflare Worker 的机密变量里，不放在网页。</span>

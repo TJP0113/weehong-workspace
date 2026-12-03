@@ -595,5 +595,9 @@
   "保险 / 路税都更新好了，下一步：开单": ["Insurance / road tax renewed; next: invoice", "Insurans / cukai jalan diperbaharui; seterusnya: invois"],
   "已开单 {0}，这次验车完成；下一次到期 {1} 已记在顾客名单": ["Invoiced {0}; inspection complete; next due {1} saved to the customer list", "Invois {0}; selesai; tarikh tamat seterusnya {1} disimpan"],
   "{0}已更新": ["{0} renewed", "{0} diperbaharui"],
-  "{0}已更新，下一步：开单": ["{0} renewed; next: invoice", "{0} diperbaharui; seterusnya: invois"]
+  "{0}已更新，下一步：开单": ["{0} renewed; next: invoice", "{0} diperbaharui; seterusnya: invois"],
+  "输入顾客名字或 AutoCount 编号": ["Type a customer name or AutoCount code", "Taip nama pelanggan atau kod AutoCount"],
+  "AutoCount 顾客": ["AutoCount customers", "Pelanggan AutoCount"],
+  "电话取自顾客资料": ["Number taken from the customer record", "Nombor diambil daripada rekod pelanggan"],
+  "机械 {0} · 顾客 {1}（只同步编号、名字、电话）": ["Machines {0} · Customers {1} (code, name and phone only)", "Mesin {0} · Pelanggan {1} (kod, nama dan telefon sahaja)"]
 }

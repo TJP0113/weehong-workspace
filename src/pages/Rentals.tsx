@@ -12,6 +12,7 @@ import { useApp } from '../lib/app';
 import { tr } from '../lib/autoTranslate';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
+import { CustomerInput } from '../components/CustomerInput';
 import { RATE_LABEL, type Machine, type RentRate, type RentalOrder, type Staff, type Tone } from '../lib/types';
 import { daysBetween, fmtDate, fmtMD, includesAny, now, today } from '../lib/utils';
 import { AutoCountBanner } from '../components/AutoCountBanner';
@@ -154,7 +155,7 @@ function NewOrderDialog({ machines, onClose }: { machines: Machine[]; onClose: (
     <Modal title="新租赁订单" sub="接收客户订单，委派维修员检查机械" onClose={onClose}>
       <div className="grid2">
         <div className="field"><label htmlFor="o-m">机械（在闲置）</label><select id="o-m" className="input" value={f.machine} onChange={(e) => set('machine', e.target.value)}>{idle.map((m) => <option key={m.code} value={m.code}>{m.code} · {m.name}</option>)}</select></div>
-        <div className="field"><label htmlFor="o-c">租赁公司</label><input id="o-c" className="input" value={f.client} onChange={(e) => set('client', e.target.value)} /></div>
+        <div className="field"><label htmlFor="o-c">租赁公司</label><CustomerInput id="o-c" value={f.client} onChange={(v) => set('client', v)} /></div>
         <div className="field"><label htmlFor="o-s">开始日期</label><input id="o-s" type="date" className="input" value={f.start} onChange={(e) => set('start', e.target.value)} /></div>
         <div className="field"><label htmlFor="o-e">结束日期</label><input id="o-e" type="date" className="input" value={f.end} onChange={(e) => set('end', e.target.value)} /></div>
         <div className="field"><span className="lbl">租赁性质</span><div className="chips">{(Object.keys(RATE_LABEL) as RentRate[]).map((r) => <button key={r} type="button" className={`choice ${f.rate === r ? 'on' : ''}`} aria-pressed={f.rate === r} onClick={() => set('rate', r)}>{RATE_LABEL[r]}</button>)}</div></div>
