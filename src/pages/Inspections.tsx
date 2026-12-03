@@ -75,11 +75,14 @@ export function useInspectionActions() {
       await notify({ role: 'admin' }, `${i.plate} 验车不通过`, `${i.customer} · ${o.note}`, `/inspections/${i.id}`, 'red');
       toast('已记录不通过：请重新到 PUSPAKOM 预约复验；已通知货仓管理员开维修工作表');
     },
-    async renewed(i: Inspection, renew: NonNullable<Inspection['renew']>) {
-      const left = (['insurance', 'roadtax'] as const).some((k) => renew[k] === 'todo');
+    // 7: each of insurance / road tax is confirmed with one tap; when both are done the clerk invoices
+    async renewDone(i: Inspection, k: 'insurance' | 'roadtax') {
+      const renew = { ...(i.renew || {}), [k]: 'done' as const };
+      const left = (['insurance', 'roadtax'] as const).some((x) => renew[x] === 'todo');
       await up(i, { renew, ...(left ? {} : { stage: 'invoice' as InspStage }) });
       if (!left) await notify({ role: 'clerk' }, `${i.plate} 保险 / 路税已更新，请开单`, i.customer, `/inspections/${i.id}`, 'amber');
-      toast(left ? '已保存' : '保险 / 路税都更新好了，下一步：开单');
+      const label = k === 'insurance' ? '保险' : '路税';
+      toast(left ? `${label}已更新` : `${label}已更新，下一步：开单`, () => up(i, { renew: i.renew, stage: 'renew' }));
     },
     // 10: invoicing also records the next 验车到期日, so the roster reminds again 3 weeks before it
     async invoice(i: Inspection, no: string, nextExpiry: string) {
@@ -94,7 +97,7 @@ export function useInspectionActions() {
 export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big?: boolean }) {
   const { can, statuses, general } = useApp();
   const act = useInspectionActions();
-  const [dlg, setDlg] = useState<'wa' | 'want' | 'book' | 'result' | 'renew' | 'invoice' | null>(null);
+  const [dlg, setDlg] = useState<'wa' | 'want' | 'book' | 'result' | 'invoice' | null>(null);
   const { confirm } = useUi();
   const s = stageOf(i);
   const edit = can('inspection.edit');
@@ -144,7 +147,9 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
     else btns.push(<button key="rs" className={cls} type="button" onClick={() => setDlg('result')}>记录{retest ? '复验' : '验车'}结果</button>);
   }
   if (edit) {
-    if (s === 'renew') btns.push(<button key="rn" className={cls} type="button" onClick={() => setDlg('renew')}>更新保险 / 路税</button>);
+    if (s === 'renew') (['insurance', 'roadtax'] as const).filter((k) => i.renew?.[k] === 'todo').forEach((k) => btns.push(
+      <button key={`rn-${k}`} className={cls} type="button" onClick={() => act.renewDone(i, k)}><Icon name="check" />{k === 'insurance' ? '保险已更新' : '路税已更新'}</button>,
+    ));
     if (s === 'invoice') btns.push(<button key="iv" className={cls} type="button" onClick={() => setDlg('invoice')}>开单</button>);
   }
   if (edit && s !== 'notify' && s !== 'done' && big) btns.push(<button key="wa2" className="btn ghost" type="button" onClick={() => setDlg('wa')}><Icon name="bell" />WhatsApp 顾客</button>);
@@ -155,7 +160,6 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
       {dlg === 'want' && <WantDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'book' && <BookDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'result' && <ResultDialog i={i} onClose={() => setDlg(null)} />}
-      {dlg === 'renew' && <InsureDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'invoice' && <InvoiceDialog i={i} onClose={() => setDlg(null)} />}
     </>
   );
@@ -399,28 +403,6 @@ export function ResultDialog({ i, onClose }: { i: Inspection; onClose: () => voi
   );
 }
 
-function InsureDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
-  const { renewed } = useInspectionActions();
-  const [r, setR] = useState({ ...(i.renew || {}) });
-  const items = ([['insurance', '保险'], ['roadtax', '路税']] as const).filter(([k]) => r[k]);
-  return (
-    <Modal title={`更新保险 / 路税 · ${i.plate}`} sub={i.customer} onClose={onClose}>
-      {items.map(([k, l]) => {
-        const done = r[k] === 'done';
-        const ek = `${k}Expiry` as 'insuranceExpiry' | 'roadtaxExpiry';
-        return (
-          <div key={k} className="sub" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: 14 }}>
-            <b style={{ width: 48 }}>{l}</b>
-            <button type="button" aria-pressed={done} className={`choice ${done ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setR({ ...r, [k]: done ? 'todo' : 'done' })}>{done && <Icon name="check" size={13} stroke={3} />}已更新</button>
-            <label className="small muted" htmlFor={`ex-${k}`}>新到期日</label>
-            <input id={`ex-${k}`} type="date" className="input" style={{ width: 170 }} value={r[ek] || ''} onChange={(e) => setR({ ...r, [ek]: e.target.value })} />
-          </div>
-        );
-      })}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" onClick={async () => { await renewed(i, r); onClose(); }}>保存</button></div>
-    </Modal>
-  );
-}
 
 function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const { invoice } = useInspectionActions();

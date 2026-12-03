@@ -593,5 +593,7 @@
   "已记录不通过：请重新到 PUSPAKOM 预约复验；已通知货仓管理员开维修工作表": ["Fail recorded: book a retest on PUSPAKOM; the storekeeper was told to open a repair job sheet", "Gagal direkod: tempah ujian semula di PUSPAKOM; penjaga stor dimaklumkan"],
   "已记录通过，下一步：开单": ["Pass recorded; next: invoice", "Lulus direkod; seterusnya: invois"],
   "保险 / 路税都更新好了，下一步：开单": ["Insurance / road tax renewed; next: invoice", "Insurans / cukai jalan diperbaharui; seterusnya: invois"],
-  "已开单 {0}，这次验车完成；下一次到期 {1} 已记在顾客名单": ["Invoiced {0}; inspection complete; next due {1} saved to the customer list", "Invois {0}; selesai; tarikh tamat seterusnya {1} disimpan"]
+  "已开单 {0}，这次验车完成；下一次到期 {1} 已记在顾客名单": ["Invoiced {0}; inspection complete; next due {1} saved to the customer list", "Invois {0}; selesai; tarikh tamat seterusnya {1} disimpan"],
+  "{0}已更新": ["{0} renewed", "{0} diperbaharui"],
+  "{0}已更新，下一步：开单": ["{0} renewed; next: invoice", "{0} diperbaharui; seterusnya: invois"]
 }
