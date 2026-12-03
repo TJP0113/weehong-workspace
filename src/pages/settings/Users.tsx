@@ -80,9 +80,9 @@ export default function Users() {
           {PERM_GROUPS.map((g) => (
             <div key={g.group}>
               <div style={{ padding: '14px 14px 6px', fontSize: '0.87rem', fontWeight: 600, color: 'var(--blue-ink)' }}>{g.group}</div>
-              <div className="lhead" style={{ gridTemplateColumns: `minmax(0,2fr) repeat(4, 72px)` }}><span /> {ROLES.map((r) => <span key={r.key} style={{ textAlign: 'center' }}>{r.label}</span>)}</div>
+              <div className="lhead permrow" style={{ gridTemplateColumns: `minmax(0,2fr) repeat(4, 72px)` }}><span /> {ROLES.map((r) => <span key={r.key} style={{ textAlign: 'center' }}>{r.label}</span>)}</div>
               {g.items.map((it) => (
-                <div key={it.key} className="lrow" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) repeat(4, 72px)', gap: 12, alignItems: 'center', padding: '6px 14px' }}>
+                <div key={it.key} className="lrow permrow" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) repeat(4, 72px)', gap: 12, alignItems: 'center', padding: '6px 14px' }}>
                   <span>{it.label}</span>
                   {ROLES.map((r) => { const on = (permissions[it.key] || []).includes(r.key); return <button key={r.key} type="button" role="checkbox" aria-checked={on} aria-label={`${r.label}：${it.label}`} disabled={!edit} onClick={() => togglePerm(it.key, r.key)} className={`check ${on ? 'on' : ''}`} style={{ width: 36, height: 36, borderRadius: 10, justifySelf: 'center', cursor: edit ? 'pointer' : 'default' }}>{on && <Icon name="check" size={14} stroke={3} />}</button>; })}
                 </div>

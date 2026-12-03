@@ -3,7 +3,6 @@ import { CustomerLink } from '../components/CustomerLink';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
-import { TRUCK_PHOTO } from '../components/TruckArt';
 import { Empty, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { notify } from '../lib/notify';
@@ -73,7 +72,6 @@ export default function RentalDetail() {
             <div className="infochip"><span>下次保养</span><b>{m.provider === 'own' ? fmtDate(m.nextMaintenance) : '供应商负责'}</b></div>
           </div>
         </div>
-        <div className="hero-photo"><img src={TRUCK_PHOTO} alt="" width={1280} height={487} /></div>
       </section>
       <div className="row">
         <section className="card grow">

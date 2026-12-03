@@ -77,7 +77,7 @@ export default function Transport() {
         {!trips ? <Loading /> : list.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有行程。按“新增行程”安排员工去取货或送货。</p> : (
           <Rows rows={sorter.apply(list)} label="行程" onOpen={(x) => setSel(x.id)} sort={sorter.sort} onSort={sorter.choose} tone={(x) => (x.status === 'done' ? 'dim' : '')} rowLabel={(x) => `${x.no} ${x.title}，查看路线`}
             cols={[
-              { h: '日期', w: '112px', m: 'side', cls: 'k', sk: 'date', c: (x) => `${fmtMD(x.date)} ${x.date === t0 ? '今天' : fmtWeekday(x.date)}${x.time ? ` ${x.time}` : ''}` },
+              { h: '日期', w: '168px', m: 'side', cls: 'k', sk: 'date', c: (x) => `${fmtMD(x.date)} ${x.date === t0 ? '今天' : fmtWeekday(x.date)}${x.time ? ` ${x.time}` : ''}` },
               { h: '行程', w: 'minmax(180px, 1.8fr)', m: 'main', cls: 'b', sk: 'title', c: (x) => x.title },
               { h: '状态', w: 'minmax(90px, 0.7fr)', sk: 'status', c: (x) => <Dot tone={ST[x.status][1]}>{ST[x.status][0]}</Dot> },
               { h: '负责员工', w: 'minmax(90px, 0.8fr)', cls: 'k', sk: 'driver', c: (x) => x.driverName || '未指派' },

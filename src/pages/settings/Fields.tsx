@@ -26,15 +26,15 @@ export default function Fields() {
           {edit && <button className="btn" type="button" onClick={() => setForm({ id: uid(), label: '', type: 'text', required: false, enabled: true, role: '', editors: ['admin', 'warehouse'] })}><Icon name="plus" />新增字段</button>}
         </div>
         {!edit && <ReadOnlyNote />}
-        <div className="lhead" style={{ gridTemplateColumns: '64px minmax(0,1.4fr) minmax(0,1fr) 52px 52px 40px' }}><span>顺序</span><span>字段名称</span><span>类型</span><span>必填</span><span>启用</span><span /></div>
+        <div className="lhead ftbl-head" style={{ gridTemplateColumns: '64px minmax(0,1.4fr) minmax(0,1fr) 52px 52px 40px' }}><span>顺序</span><span>字段名称</span><span>类型</span><span>必填</span><span>启用</span><span /></div>
         {fields.map((f, i) => (
-          <div key={f.id} className="sub" style={{ display: 'grid', gridTemplateColumns: '64px minmax(0,1.4fr) minmax(0,1fr) 52px 52px 40px', gap: 12, alignItems: 'center', opacity: f.enabled ? 1 : 0.55 }}>
-            <span style={{ display: 'flex', gap: 2 }}>{edit && <><button className="iconbtn" style={{ width: 30, height: 30, borderRadius: 8 }} type="button" aria-label={`上移 ${f.label}`} onClick={() => move(i, -1)}><Icon name="up" size={14} /></button><button className="iconbtn" style={{ width: 30, height: 30, borderRadius: 8 }} type="button" aria-label={`下移 ${f.label}`} onClick={() => move(i, 1)}><Icon name="down" size={14} /></button></>}</span>
-            <span className="two"><b className="ell">{f.label}</b><span className="ell">{f.role ? `用作：${ROLE_TAG.find((r) => r[0] === f.role)?.[1]}` : ''}{f.unit ? ` · 单位 ${f.unit}` : ''}</span></span>
-            <span className="tag" style={{ justifySelf: 'start' }}>{TYPES.find((t) => t[0] === f.type)?.[1]}</span>
-            {edit ? <Switch on={f.required} label={`${f.label} 必填`} onChange={(v) => patch(f.id, { required: v })} /> : <span>{f.required ? '是' : '否'}</span>}
-            {edit ? <Switch on={f.enabled} label={`${f.label} 启用`} onChange={(v) => patch(f.id, { enabled: v })} /> : <span>{f.enabled ? '是' : '否'}</span>}
-            {edit && <button className="iconbtn" style={{ width: 36, height: 36 }} type="button" aria-label={`编辑 ${f.label}`} onClick={() => setForm(f)}><Icon name="edit" size={14} /></button>}
+          <div key={f.id} className="sub frow" style={{ display: 'grid', gridTemplateColumns: '64px minmax(0,1.4fr) minmax(0,1fr) 52px 52px 40px', gap: 12, alignItems: 'center', opacity: f.enabled ? 1 : 0.55 }}>
+            <span className="f-ord" style={{ display: 'flex', gap: 2 }}>{edit && <><button className="iconbtn" style={{ width: 30, height: 30, borderRadius: 8 }} type="button" aria-label={`上移 ${f.label}`} onClick={() => move(i, -1)}><Icon name="up" size={14} /></button><button className="iconbtn" style={{ width: 30, height: 30, borderRadius: 8 }} type="button" aria-label={`下移 ${f.label}`} onClick={() => move(i, 1)}><Icon name="down" size={14} /></button></>}</span>
+            <span className="two f-name"><b className="ell">{f.label}</b><span className="ell">{f.role ? `用作：${ROLE_TAG.find((r) => r[0] === f.role)?.[1]}` : ''}{f.unit ? ` · 单位 ${f.unit}` : ''}</span></span>
+            <span className="tag f-type" style={{ justifySelf: 'start' }}>{TYPES.find((t) => t[0] === f.type)?.[1]}</span>
+            <span className="f-req"><span className="mlbl" aria-hidden="true">必填</span>{edit ? <Switch on={f.required} label={`${f.label} 必填`} onChange={(v) => patch(f.id, { required: v })} /> : <span>{f.required ? '是' : '否'}</span>}</span>
+            <span className="f-on"><span className="mlbl" aria-hidden="true">启用</span>{edit ? <Switch on={f.enabled} label={`${f.label} 启用`} onChange={(v) => patch(f.id, { enabled: v })} /> : <span>{f.enabled ? '是' : '否'}</span>}</span>
+            {edit && <button className="iconbtn f-edit" style={{ width: 36, height: 36 }} type="button" aria-label={`编辑 ${f.label}`} onClick={() => setForm(f)}><Icon name="edit" size={14} /></button>}
           </div>
         ))}
       </section>

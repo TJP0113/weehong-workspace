@@ -851,3 +851,69 @@ body:has(.actionbar):has(.updbar) .toasts { bottom: calc(var(--abh, 72px) + 28px
 .readerr a { color: #8A1C22; font-weight: 600; }
 .readerr-icon { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #F8D3D5; color: #B4232A; }
 .readerr .btn { flex: none; }
+
+/* Inner pages: a short header, so the list is on screen straight away. The big two-line title stays on 我的工作 only. */
+.pagehero { align-items: flex-end; gap: 12px 28px; }
+.pagehero h1 { font-size: 3rem; line-height: 1.05; }
+.pagehero h1 br { display: none; }
+.pagehero .hero-col { gap: 10px; }
+.pagehero .card { padding: 16px 20px; gap: 8px; }
+.pagehero .bignums b { font-size: 2rem; }
+@media (max-width: 760px) {
+  .pagehero { gap: 10px; }
+  .pagehero h1 { font-size: 2rem; }
+  /* the hint chip and the one-line description are for a first visit; on a phone the list matters more */
+  .pagehero .hero-col:first-child > div:first-child:not(:only-child), .pagehero .hero-sub { display: none !important; }
+  .pagehero .card { padding: 10px 14px; border-radius: 18px; }
+  .pagehero .card h2 { display: none; }
+  .pagehero .bignums b { font-size: 1.45rem; }
+  .pagehero .bignums span { font-size: 0.74rem; }
+  /* 我的工作 on a phone: today's numbers, then straight to the to-do list */
+  .homehero h1 { font-size: 2.4rem; }
+  .homehero h1 br { display: none; }
+  .homehero .hero-col { gap: 12px; }
+}
+/* detail pages on a phone: no picture, smaller plate, so the flow and the parts are on the first screen */
+.plate-big.noplate { font-size: 3.6rem !important; }
+@media (max-width: 760px) {
+  .hero:not(.home-hero) .hero-photo { display: none; }
+  .plate-big { font-size: 2.8rem !important; }
+  .plate-big.noplate { font-size: 2.1rem !important; }
+  .hero:not(.home-hero) .chips { gap: 8px; }
+  .hero:not(.home-hero) .infochip { padding: 8px 12px; }
+}
+
+/* settings on a phone */
+.mlbl { display: none; }
+.xscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 760px) {
+  /* the section list becomes one sideways-scrolling row instead of half a screen */
+  .setnav { flex-direction: row !important; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px !important; }
+  .setnav::-webkit-scrollbar { display: none; }
+  .setnav .nav { flex: none; flex-direction: row; min-width: 0; white-space: nowrap; font-size: 0.9rem; padding: 0 14px !important; min-height: 40px !important; }
+  /* 工作表字段: name and edit on top, type and the two switches underneath */
+  .ftbl-head { display: none !important; }
+  .frow { grid-template-columns: auto minmax(0, 1fr) auto !important; grid-template-areas: "name name edit" "type req on" "ord ord ord"; row-gap: 10px !important; }
+  .frow .f-name { grid-area: name; }
+  .frow .f-edit { grid-area: edit; }
+  .frow .f-type { grid-area: type; align-self: center; }
+  .frow .f-req { grid-area: req; }
+  .frow .f-on { grid-area: on; }
+  .frow .f-ord { grid-area: ord; }
+  .frow .f-ord:empty { display: none !important; }
+  .frow .f-req, .frow .f-on { display: inline-flex; align-items: center; gap: 8px; justify-self: end; }
+  .mlbl { display: inline; font-size: 0.82rem; color: var(--muted); }
+  /* 工作状态: name on its own line, colour and owner side by side */
+  .strow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+  .strow > :first-child { grid-column: 1 / -1; }
+  .strow > :last-child { justify-self: start; }
+  /* 角色权限: narrower role columns so the permission names stay readable */
+  .permrow { grid-template-columns: minmax(0, 1fr) repeat(4, 44px) !important; gap: 6px !important; padding-left: 10px !important; padding-right: 10px !important; font-size: 0.86rem; }
+  .lhead.permrow span { font-size: 0.72rem; }
+}
+
+/* sort buttons in list headers: a bigger target than the label itself, without moving the label */
+.xrow.xhead .xsort, .lhead .xsort { padding: 8px 6px; margin: -8px -6px; min-height: 16px; }
+/* 工作表字段 rows sit on light glass: dark text */
+[data-theme='glass'] .frow { color: #0B1A30; }
+[data-theme='glass'] .frow .two span { color: #2E3E56; }

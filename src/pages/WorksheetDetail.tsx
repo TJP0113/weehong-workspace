@@ -221,7 +221,7 @@ export default function WorksheetDetail() {
       <section className="hero" aria-label="工作表概要">
         <div className="hero-text">
           <span className="k">{ws.customer && <><CustomerLink name={ws.customer} />{' · '}</>}{[ws.model, `建立于 ${fmtDate(ws.createdAt)} · ${ws.createdByName || ''}`].filter(Boolean).join(' · ')}</span>
-          <h1 className="plate-big">{ws.plate ? ws.plate.split(/\s+/).map((x, i) => <span key={i} style={{ display: 'block' }}>{x}</span>) : (ws.model || ws.no)}</h1>
+          <h1 className={`plate-big ${ws.plate ? '' : 'noplate'}`}>{ws.plate ? ws.plate.split(/\s+/).map((x, i) => <span key={i} style={{ display: 'block' }}>{x}</span>) : (ws.model || ws.no)}</h1>
           <div className="chips">
             <div className="infochip"><span>维修员</span><b>{ws.assigneeName || '未派工'}</b></div>
             <div className="infochip"><span>{closed ? '在厂' : '进厂'}</span><b>{closed ? '' : '第 '}{inShopDays(ws, fields)} 天</b></div>
@@ -229,7 +229,8 @@ export default function WorksheetDetail() {
             <div className="infochip"><span>维修事项</span><b>{entries?.length ?? 0} 条</b></div>
           </div>
         </div>
-        <div className="hero-photo"><img src={TRUCK_PHOTO} alt="" width={1280} height={487} /></div>
+        {/* the truck picture only for vehicles; machines (excavators, forklifts…) get no picture rather than a wrong one */}
+        {ws.plate && <div className="hero-photo"><img src={TRUCK_PHOTO} alt="" width={1280} height={487} /></div>}
       </section>
 
       <section className="card flow" aria-label="工作表流程">

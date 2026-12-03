@@ -18,7 +18,7 @@ export default function Statuses() {
       <div className="col" style={{ gap: 6 }}><h2>工作状态</h2><p className="small muted" style={{ margin: 0 }}>可以改名称、颜色和由谁处理。流程顺序固定：待维修 → 维修中（可改为等待零件）→ 维修完成 → 文员处理中 → 待管理员检查 → 已结案。</p></div>
       {!edit && <ReadOnlyNote />}
       {list.map((s, i) => (
-        <div key={s.key} className="sub" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto', gap: 12, alignItems: 'center' }}>
+        <div key={s.key} className="sub strow" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto', gap: 12, alignItems: 'center' }}>
           <input className="input" aria-label="状态名称" value={s.label} disabled={!edit} onChange={(e) => set(i, { label: e.target.value })} />
           <select className="input" aria-label="颜色" value={s.tone} disabled={!edit} onChange={(e) => set(i, { tone: e.target.value as Tone })}>{TONES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           <select className="input" aria-label="由谁处理" value={s.owner} disabled={!edit} onChange={(e) => set(i, { owner: e.target.value as Role })}>{ROLES.map((r) => <option key={r.key} value={r.key}>由{r.label}处理</option>)}</select>

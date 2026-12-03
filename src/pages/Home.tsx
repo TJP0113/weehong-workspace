@@ -160,7 +160,7 @@ export default function Home() {
 
   return (
     <>
-      <section className="hero home-hero nophoto" aria-label="今天">
+      <section className="hero home-hero homehero nophoto" aria-label="今天">
         <div className="hero-col">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
             <span className="datechip">{fmtMD(t0)} · {fmtWeekday(t0)}</span>
@@ -168,7 +168,7 @@ export default function Home() {
           </div>
           <h1 data-i18n-join="">今日<br />工作</h1>
           {(role === 'admin' || role === 'warehouse') && <Link className="btn" style={{ alignSelf: 'flex-start' }} to="/worksheets/new"><Icon name="plus" />新建工作表</Link>}
-          <section className="card" aria-label="本周结案趋势" style={{ maxWidth: 380 }}>
+          <section className="card hide-sm" aria-label="本周结案趋势" style={{ maxWidth: 380 }}>
             <h2>本周结案趋势</h2>
             {Math.max(...week) === 0 ? <p className="k" style={{ margin: 0, padding: '18px 0' }}>本周还没有结案的工作表，结案后会显示每天的数量。</p> : <svg viewBox="-6 -4 332 114" width="100%" role="img" aria-label={`本周每天结案数：${week.join('、')}`}>
               <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="7" fill="rgba(11,26,48,0.4)" /></pattern></defs>
@@ -196,7 +196,7 @@ export default function Home() {
               {([['all', '全部'], ['mine', '我负责'], ['parts', '有待料']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={scope === k} className={scope === k ? 'on' : ''} style={{ flex: 1 }} onClick={() => { setScope(k); setPage(0); setTab('ws'); }}>{l}</button>)}
             </div>
           </section>
-          <div className="duo">
+          <div className="duo hide-sm">
             <section className="card" aria-label="有零件待料">
               <h2>有零件待料</h2>
               <b className="bigone num">{short.length}<small style={{ color: short.length ? 'var(--amber-ink)' : undefined }}> 张</small></b>

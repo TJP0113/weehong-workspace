@@ -13,7 +13,7 @@ export function PageHero({ kicker, title, sub, actions, photo = false, left, sid
   kicker?: ReactNode; title: ReactNode; sub?: ReactNode; actions?: ReactNode; photo?: string | false; left?: ReactNode; side?: ReactNode; label?: string;
 }) {
   return (
-    <section className={`hero home-hero ${photo ? '' : 'nophoto'}`} aria-label={label}>
+    <section className={`hero home-hero pagehero ${photo ? '' : 'nophoto'}`} aria-label={label}>
       <div className="hero-col">
         {kicker && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>{kicker}</div>}
         <h1 data-i18n-join="">{title}</h1>
