@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon';
 import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
 import { Dot, Rows } from '../components/Rows';
 import { Sheet, SheetRow, Steps } from '../components/Sheet';
+import { useSort, type SortState } from '../lib/useSort';
 import { Loading, Modal, useUi } from '../components/ui';
 import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
@@ -183,7 +184,15 @@ export default function Inspections() {
   const order = (x: Inspection) => `${String(stageIdx(stageOf(x)) === 7 ? 9 : 0)}${x.date || x.expiry || '9999'}`;
   const sorted = [...all].sort((a, b) => (order(a) > order(b) ? 1 : -1));
   const list = sorted.filter((x) => inView(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
-  const { shown, pager, reset } = usePaged(list, 12);
+  const sorter = useSort<Inspection>('inspections', [
+    { k: 'date', l: '验车日期', v: (x) => x.date },
+    { k: 'expiry', l: '到期日', v: (x) => x.expiry },
+    { k: 'plate', l: '车牌', v: (x) => x.plate },
+    { k: 'customer', l: '顾客', v: (x) => x.customer },
+    { k: 'stage', l: '阶段', v: (x) => stageIdx(stageOf(x)) },
+    { k: 'created', l: '登记日期', v: (x) => x.createdAt, dir: 'desc' },
+  ]);
+  const { shown, pager, reset } = usePaged(sorter.apply(list), 12);
   // latest worksheet made for this inspection
   // a linked worksheet that is not among the open ones has been closed, so its work is done
   const wsOf = (i: Inspection) => (wss || []).find((w) => w.id === i.worksheetId) || (wss || []).find((w) => w.source?.kind === 'inspection' && w.source.id === i.id)
@@ -211,11 +220,12 @@ export default function Inspections() {
           { k: 'retest', l: '需复验', n: n('retest'), red: true },
         ]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
+        {sorter.pill}
         {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="登记验车" />}
         {pager}
       </>}>
         {!rows || !wss ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的车辆</p> : (
-          <InspRows rows={shown} wsOf={wsOf} />
+          <InspRows rows={shown} wsOf={wsOf} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} />
         )}
       </DarkZone>}
       {add && <AddInspection onClose={() => setAdd(false)} />}
@@ -409,21 +419,21 @@ function inspInfo(i: Inspection, w: Worksheet | undefined, statuses: ReturnType<
   return { s, idx, left, red, when, meta, tone };
 }
 
-function InspRows({ rows, wsOf }: { rows: Inspection[]; wsOf: (i: Inspection) => Worksheet | undefined }) {
+function InspRows({ rows, wsOf, sort, onSort }: { rows: Inspection[]; wsOf: (i: Inspection) => Worksheet | undefined; sort?: SortState | null; onSort?: (k: string) => void }) {
   const { statuses } = useApp();
   const [sel, setSel] = useState<string | null>(null);
   const cur = rows.find((i) => i.id === sel);
   const steps = STAGES.filter((x) => x.k !== 'done');
   return (
     <>
-      <Rows rows={rows} label="验车车辆" onOpen={(i) => setSel(i.id)}
+      <Rows rows={rows} label="验车车辆" onOpen={(i) => setSel(i.id)} sort={sort} onSort={onSort}
         tone={(i) => (needsRetest(i) ? 'late' : '')}
         rowLabel={(i) => `${i.plate} ${i.customer}，查看验车流程`}
         cols={[
-          { h: '车牌', w: '112px', m: 'main', c: (i) => <span className="dplate">{i.plate}</span> },
-          { h: '顾客', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', c: (i) => i.customer || '—' },
-          { h: '阶段', w: 'minmax(130px, 1.1fr)', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <Dot tone={f.tone}>{stageLabel(i)}{(i.attempt || 1) > 1 ? ` · 第 ${i.attempt} 次` : ''}</Dot>; } },
-          { h: '日期', w: 'minmax(150px, 1.3fr)', cls: 'k', c: (i) => inspInfo(i, wsOf(i), statuses).when || '—' },
+          { h: '车牌', w: '112px', m: 'main', sk: 'plate', c: (i) => <span className="dplate">{i.plate}</span> },
+          { h: '顾客', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', sk: 'customer', c: (i) => i.customer || '—' },
+          { h: '阶段', w: 'minmax(130px, 1.1fr)', sk: 'stage', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <Dot tone={f.tone}>{stageLabel(i)}{(i.attempt || 1) > 1 ? ` · 第 ${i.attempt} 次` : ''}</Dot>; } },
+          { h: '日期', w: 'minmax(150px, 1.3fr)', cls: 'k', sk: 'date', c: (i) => inspInfo(i, wsOf(i), statuses).when || '—' },
           { h: '进度', w: 'minmax(170px, 1.5fr)', m: 'none', cls: 'k', c: (i) => inspInfo(i, wsOf(i), statuses).meta },
           { h: '流程', w: '56px', m: 'side', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <b className={`num ${f.red ? 'red' : ''}`}>{f.s === 'done' ? '完成' : `${f.idx + 1}/${steps.length}`}</b>; } },
         ]} />

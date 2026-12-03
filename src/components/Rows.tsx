@@ -3,6 +3,7 @@
    `sub` columns underneath, `none` columns hidden. */
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
+import type { SortState } from '../lib/useSort';
 
 export interface Col<T> {
   h: ReactNode;
@@ -13,9 +14,11 @@ export interface Col<T> {
   m?: 'main' | 'side' | 'sub' | 'none';
   /** b = bold, k = quiet, r = right-aligned. */
   cls?: string;
+  /** sort key (a key of the page's useSort options): the header becomes a sort button */
+  sk?: string;
 }
 
-export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone, rowLabel }: {
+export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone, rowLabel, sort, onSort }: {
   rows: T[];
   cols: Col<T>[];
   onOpen: (r: T) => void;
@@ -24,11 +27,28 @@ export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone
   tone?: (r: T) => string | undefined;
   /** Screen-reader name of a row's button. */
   rowLabel?: (r: T) => string;
+  /** current sort and the picker from useSort: headers with `sk` sort the list */
+  sort?: SortState | null;
+  onSort?: (k: string) => void;
 }) {
   const grid = { gridTemplateColumns: `${cols.map((c) => c.w).join(' ')} 20px` };
   return (
     <div className="xrows" role="table" aria-label={label}>
-      <div className="xrow xhead" role="row" style={grid}>{cols.map((c, i) => <span key={i} role="columnheader" className={`xc ${c.cls?.includes('r') ? 'r' : ''}`}>{c.h}</span>)}<span /></div>
+      <div className="xrow xhead" role="row" style={grid}>
+        {cols.map((c, i) => {
+          const on = !!sort && !!c.sk && sort.k === c.sk;
+          return (
+            <span key={i} role="columnheader" aria-sort={on ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : undefined} className={`xc ${c.cls?.includes('r') ? 'r' : ''}`}>
+              {c.sk && onSort ? (
+                <button type="button" className={`xsort ${on ? 'on' : ''}`} onClick={() => onSort(c.sk!)} title="按这一栏排序，再按一次反过来">
+                  {c.h}<Icon name={on ? (sort!.dir === 'asc' ? 'up' : 'down') : 'sort'} size={12} stroke={on ? 2.6 : 2} />
+                </button>
+              ) : c.h}
+            </span>
+          );
+        })}
+        <span />
+      </div>
       {rows.map((r) => (
         <button key={r.id} type="button" role="row" className={`xrow ${tone?.(r) || ''}`} style={grid} onClick={() => onOpen(r)} aria-label={rowLabel?.(r)}>
           {cols.map((c, i) => <span key={i} role="cell" className={`xc m-${c.m || 'sub'} ${c.cls || ''}`}>{c.c(r)}</span>)}

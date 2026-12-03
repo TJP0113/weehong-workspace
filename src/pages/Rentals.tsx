@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon';
 import { DarkZone, DSearch, DSeg, FSelect, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
 import { Dot, Rows } from '../components/Rows';
 import { Sheet, SheetRow, Steps } from '../components/Sheet';
+import { useSort, type SortState } from '../lib/useSort';
 import { Loading, Modal, useUi } from '../components/ui';
 import { nextNo } from '../lib/actions';
 import { useBackState } from '../lib/useBackState';
@@ -33,7 +34,23 @@ export default function Rentals() {
   const ending = all.filter((m) => m.status === 'rented' && m.rentEnd && daysBetween(t0, m.rentEnd) >= 0 && daysBetween(t0, m.rentEnd) <= 7).sort((a, b) => (a.rentEnd! > b.rentEnd! ? 1 : -1));
   const list = all.filter((m) => (!tab || m.status === tab) && (!src || m.provider === src) && (!kind || m.kind === kind) && includesAny([m.code, m.name, m.serial, m.client, m.kind], q))
     .sort((a, b) => ((a.status === 'rented' ? a.rentEnd || '9' : '9' + a.code) > (b.status === 'rented' ? b.rentEnd || '9' : '9' + b.code) ? 1 : -1));
-  const { shown, pager, reset } = usePaged(list, 20);
+  const mSort = useSort<Machine>('rent-machines', [
+    { k: 'code', l: '代号', v: (m) => m.code },
+    { k: 'name', l: '机械', v: (m) => m.name },
+    { k: 'kind', l: '种类', v: (m) => m.kind },
+    { k: 'status', l: '状态', v: (m) => m.status },
+    { k: 'client', l: '租给 / 地点', v: (m) => m.client || m.location },
+    { k: 'end', l: '租期到期', v: (m) => (m.status === 'rented' ? m.rentEnd : '') },
+    { k: 'service', l: '下次保养', v: (m) => m.nextMaintenance },
+  ]);
+  const oSort = useSort<RentalOrder>('rent-orders', [
+    { k: 'start', l: '开始日期', v: (o) => o.start },
+    { k: 'client', l: '顾客', v: (o) => o.client },
+    { k: 'machine', l: '机械', v: (o) => o.machineCode },
+    { k: 'no', l: '单号', v: (o) => o.no, dir: 'desc' },
+    { k: 'step', l: '步骤', v: (o) => o.step },
+  ]);
+  const { shown, pager, reset } = usePaged(mSort.apply(list), 20);
   const kinds = [...new Set(all.map((m) => m.kind).filter(Boolean))] as string[];
   const thisMonth = due.filter((m) => m.nextMaintenance!.slice(0, 7) === t0.slice(0, 7)).length;
   return (
@@ -78,18 +95,20 @@ export default function Rentals() {
           <FSelect label="种类" value={kind} onChange={(v) => { setKind(v); reset(); }} all="全部种类" options={kinds.map((k) => ({ v: k, l: k }))} />
           <FSelect label="来源" value={src} onChange={(v) => { setSrc(v); reset(); }} all="全部来源" options={[{ v: 'own', l: '本公司' }, { v: 'supplier', l: '供应商' }]} />
           <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="代号、系列号码、租赁公司" />
+          {mSort.pill}
         </>}
+        {view === 'orders' && oSort.pill}
         {can('rent.order') && <LimeAdd onClick={() => setNewOrder(true)} label="新租赁订单" />}
         {view === 'machines' && pager}
       </>}>
         {!machines || !orders ? <Loading /> : view === 'machines' ? (
           shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的机械</p> : <>
-            <MachineRows rows={shown} />
+            <MachineRows rows={shown} sort={mSort.sort} onSort={(k) => { mSort.choose(k); reset(); }} />
             <p className="kd" style={{ margin: 0 }}>机械代号、名称、种类、系列号码、提供方、租赁公司名来自 AutoCount（只读）；状态、地点、租期、性质和保养由本系统记录。</p>
           </>
         ) : (
           orders.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有进行中的订单</p> : (
-            <OrderRows rows={orders} />
+            <OrderRows rows={oSort.apply(orders)} sort={oSort.sort} onSort={oSort.choose} />
           )
         )}
       </DarkZone>
@@ -160,21 +179,21 @@ function rentInfo(m: Machine) {
   return { rented, left, soon: rented && left <= 7, st: M_STATUS[m.status] || ['—', 'grey'] as [string, Tone] };
 }
 
-function MachineRows({ rows }: { rows: Machine[] }) {
+function MachineRows({ rows, sort, onSort }: { rows: Machine[]; sort?: SortState | null; onSort?: (k: string) => void }) {
   const { can } = useApp();
   const [sel, setSel] = useState<string | null>(null);
   const cur = rows.find((m) => m.code === sel);
   const withId = rows.map((m) => ({ ...m, id: m.code }));
   return (
     <>
-      <Rows rows={withId} label="机械" onOpen={(m) => setSel(m.code)} tone={(m) => (rentInfo(m).soon ? 'warn' : '')} rowLabel={(m) => `${m.code} ${m.name}，查看详情`}
+      <Rows rows={withId} label="机械" onOpen={(m) => setSel(m.code)} sort={sort} onSort={onSort} tone={(m) => (rentInfo(m).soon ? 'warn' : '')} rowLabel={(m) => `${m.code} ${m.name}，查看详情`}
         cols={[
-          { h: '代号', w: '104px', m: 'main', c: (m) => <span className="dplate">{m.code}</span> },
-          { h: '机械', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', c: (m) => m.name },
-          { h: '种类', w: 'minmax(80px, 0.8fr)', m: 'none', cls: 'k', c: (m) => m.kind || '—' },
-          { h: '状态', w: 'minmax(96px, 0.8fr)', c: (m) => { const f = rentInfo(m); return <Dot tone={f.st[1]}>{f.st[0]}</Dot>; } },
-          { h: '租给 / 地点', w: 'minmax(140px, 1.3fr)', cls: 'k', c: (m) => m.client || m.location || '公司场地' },
-          { h: '租期', w: 'minmax(110px, 0.9fr)', m: 'side', c: (m) => { const f = rentInfo(m); return f.rented ? <b className={`num ${f.soon ? 'amber-t' : ''}`}>{f.left < 0 ? `过期 ${-f.left} 天` : `剩 ${f.left} 天`}</b> : <span className="kd">—</span>; } },
+          { h: '代号', w: '104px', m: 'main', sk: 'code', c: (m) => <span className="dplate">{m.code}</span> },
+          { h: '机械', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', sk: 'name', c: (m) => m.name },
+          { h: '种类', w: 'minmax(80px, 0.8fr)', m: 'none', cls: 'k', sk: 'kind', c: (m) => m.kind || '—' },
+          { h: '状态', w: 'minmax(96px, 0.8fr)', sk: 'status', c: (m) => { const f = rentInfo(m); return <Dot tone={f.st[1]}>{f.st[0]}</Dot>; } },
+          { h: '租给 / 地点', w: 'minmax(140px, 1.3fr)', cls: 'k', sk: 'client', c: (m) => m.client || m.location || '公司场地' },
+          { h: '租期', w: 'minmax(110px, 0.9fr)', m: 'side', sk: 'end', c: (m) => { const f = rentInfo(m); return f.rented ? <b className={`num ${f.soon ? 'amber-t' : ''}`}>{f.left < 0 ? `过期 ${-f.left} 天` : `剩 ${f.left} 天`}</b> : <span className="kd">—</span>; } },
           { h: '来源', w: 'minmax(80px, 0.7fr)', m: 'none', cls: 'k', c: (m) => (m.provider === 'own' ? '本公司' : '供应商') },
         ]} />
       {cur && (() => {
@@ -204,20 +223,20 @@ function MachineRows({ rows }: { rows: Machine[] }) {
   );
 }
 
-function OrderRows({ rows }: { rows: RentalOrder[] }) {
+function OrderRows({ rows, sort, onSort }: { rows: RentalOrder[]; sort?: SortState | null; onSort?: (k: string) => void }) {
   const [sel, setSel] = useState<string | null>(null);
   const cur = rows.find((o) => o.id === sel);
   return (
     <>
-      <Rows rows={rows} label="租赁订单" onOpen={(o) => setSel(o.id)} rowLabel={(o) => `${o.no} ${o.client}，查看订单`}
+      <Rows rows={rows} label="租赁订单" onOpen={(o) => setSel(o.id)} sort={sort} onSort={onSort} rowLabel={(o) => `${o.no} ${o.client}，查看订单`}
         cols={[
-          { h: '机械', w: '104px', m: 'main', c: (o) => <span className="dplate">{o.machineCode}</span> },
-          { h: '顾客', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', c: (o) => o.client },
-          { h: '单号', w: 'minmax(110px, 0.9fr)', m: 'none', cls: 'k', c: (o) => o.no },
+          { h: '机械', w: '104px', m: 'main', sk: 'machine', c: (o) => <span className="dplate">{o.machineCode}</span> },
+          { h: '顾客', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', sk: 'client', c: (o) => o.client },
+          { h: '单号', w: 'minmax(110px, 0.9fr)', m: 'none', cls: 'k', sk: 'no', c: (o) => o.no },
           { h: '现在', w: 'minmax(120px, 1fr)', c: (o) => <Dot tone="blue">{ORDER_STEPS[o.step] || ''}</Dot> },
-          { h: '开始', w: 'minmax(90px, 0.7fr)', cls: 'k', c: (o) => `${fmtMD(o.start)} 起` },
+          { h: '开始', w: 'minmax(90px, 0.7fr)', cls: 'k', sk: 'start', c: (o) => `${fmtMD(o.start)} 起` },
           { h: '检查', w: 'minmax(96px, 0.8fr)', cls: 'k', c: (o) => o.mechanicName || '未委派' },
-          { h: '步骤', w: '52px', m: 'side', c: (o) => <b className="num">{o.step + 1}/{ORDER_STEPS.length}</b> },
+          { h: '步骤', w: '52px', m: 'side', sk: 'step', c: (o) => <b className="num">{o.step + 1}/{ORDER_STEPS.length}</b> },
         ]} />
       {cur && (
         <Sheet label={`租赁订单 ${cur.no}`} badge={cur.machineCode} title={cur.client} sub={`${cur.no} · ${cur.machineName}`} onClose={() => setSel(null)}

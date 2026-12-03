@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DarkZone, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glass';
 import { Dot, Rows } from '../components/Rows';
+import { useSort } from '../lib/useSort';
 import { Sheet } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
 import { nextNo } from '../lib/actions';
@@ -36,6 +37,13 @@ export default function Transport() {
   }, []);
 
   const list = (trips || []).filter((x) => tab === 'done' || x.status !== 'done').sort((a, b) => (a.date + (a.time || '') > b.date + (b.time || '') ? 1 : -1));
+  const sorter = useSort<Trip>('trips', [
+    { k: 'date', l: '日期', v: (x) => `${x.date} ${x.time || ''}` },
+    { k: 'title', l: '行程', v: (x) => x.title },
+    { k: 'status', l: '状态', v: (x) => ({ planned: 0, active: 1, done: 2 } as Record<string, number>)[x.status] },
+    { k: 'driver', l: '负责员工', v: (x) => x.driverName },
+    { k: 'vehicle', l: '车辆', v: (x) => x.vehicle },
+  ]);
   const cur = list.find((x) => x.id === sel);
   const edit = can('transport.edit');
   const save = (stops: TripStop[]) => store.update(`trips/${cur!.id}`, { stops });
@@ -63,16 +71,17 @@ export default function Transport() {
       />
       <DarkZone label="行程" bar={<>
         <DSeg value={tab} onChange={(k) => { setTab(k); setSel(null); }} tabs={[{ k: 'week', l: '本周' }, { k: 'today', l: '今天' }, { k: 'done', l: '已完成' }]} />
+        {sorter.pill}
         {edit && <LimeAdd onClick={() => setNewTrip(null)} label="新增行程" />}
       </>}>
         {!trips ? <Loading /> : list.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有行程。按“新增行程”安排员工去取货或送货。</p> : (
-          <Rows rows={list} label="行程" onOpen={(x) => setSel(x.id)} tone={(x) => (x.status === 'done' ? 'dim' : '')} rowLabel={(x) => `${x.no} ${x.title}，查看路线`}
+          <Rows rows={sorter.apply(list)} label="行程" onOpen={(x) => setSel(x.id)} sort={sorter.sort} onSort={sorter.choose} tone={(x) => (x.status === 'done' ? 'dim' : '')} rowLabel={(x) => `${x.no} ${x.title}，查看路线`}
             cols={[
-              { h: '日期', w: '112px', m: 'side', cls: 'k', c: (x) => `${fmtMD(x.date)} ${x.date === t0 ? '今天' : fmtWeekday(x.date)}${x.time ? ` ${x.time}` : ''}` },
-              { h: '行程', w: 'minmax(180px, 1.8fr)', m: 'main', cls: 'b', c: (x) => x.title },
-              { h: '状态', w: 'minmax(90px, 0.7fr)', c: (x) => <Dot tone={ST[x.status][1]}>{ST[x.status][0]}</Dot> },
-              { h: '负责员工', w: 'minmax(90px, 0.8fr)', cls: 'k', c: (x) => x.driverName || '未指派' },
-              { h: '车辆', w: 'minmax(90px, 0.8fr)', m: 'none', cls: 'k', c: (x) => x.vehicle || '—' },
+              { h: '日期', w: '112px', m: 'side', cls: 'k', sk: 'date', c: (x) => `${fmtMD(x.date)} ${x.date === t0 ? '今天' : fmtWeekday(x.date)}${x.time ? ` ${x.time}` : ''}` },
+              { h: '行程', w: 'minmax(180px, 1.8fr)', m: 'main', cls: 'b', sk: 'title', c: (x) => x.title },
+              { h: '状态', w: 'minmax(90px, 0.7fr)', sk: 'status', c: (x) => <Dot tone={ST[x.status][1]}>{ST[x.status][0]}</Dot> },
+              { h: '负责员工', w: 'minmax(90px, 0.8fr)', cls: 'k', sk: 'driver', c: (x) => x.driverName || '未指派' },
+              { h: '车辆', w: 'minmax(90px, 0.8fr)', m: 'none', cls: 'k', sk: 'vehicle', c: (x) => x.vehicle || '—' },
               { h: '地点', w: 'minmax(80px, 0.6fr)', cls: 'k', c: (x) => `${x.stops.filter((st) => st.done).length}/${x.stops.length} 个地点` },
             ]} />
         )}

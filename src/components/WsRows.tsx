@@ -4,24 +4,41 @@ import { useApp } from '../lib/app';
 import { wsTypesLabel, type Worksheet } from '../lib/types';
 import { daysSince, statusOf, inShopDays } from '../lib/utils';
 import { Dot, Rows, type Col } from './Rows';
+import { useSort, type SortState } from '../lib/useSort';
 import { WsSheet } from './WsSheet';
 
-export function WsRows({ rows, label = '工作表' }: { rows: Worksheet[]; label?: string }) {
+/** Sort options for worksheet lists (工作表 page, 我的工作). Status sorts by the flow order. */
+export function useWsSort(id: string) {
+  const { statuses, fields } = useApp();
+  return useSort<Worksheet>(id, [
+    { k: 'days', l: '进厂天数', v: (w) => inShopDays(w, fields), dir: 'desc' },
+    { k: 'created', l: '建表日期', v: (w) => w.createdAt, dir: 'desc' },
+    { k: 'no', l: '工作表号', v: (w) => w.no, dir: 'desc' },
+    { k: 'plate', l: '车牌 / 代号', v: (w) => w.plate || w.machineCode || w.no },
+    { k: 'customer', l: '顾客', v: (w) => w.customer },
+    { k: 'model', l: '车型', v: (w) => w.model },
+    { k: 'type', l: '类型', v: (w) => wsTypesLabel(w) },
+    { k: 'status', l: '状态', v: (w) => Math.max(0, statuses.findIndex((s) => s.key === w.status)) },
+    { k: 'mech', l: '维修员', v: (w) => w.assigneeName },
+  ]);
+}
+
+export function WsRows({ rows, label = '工作表', sort, onSort }: { rows: Worksheet[]; label?: string; sort?: SortState | null; onSort?: (k: string) => void }) {
   const { statuses, fields } = useApp();
   const [sel, setSel] = useState<string | null>(null);
   const cur = rows.find((w) => w.id === sel);
   const cols: Col<Worksheet>[] = [
-    { h: '车牌 / 代号', w: '136px', m: 'main', c: (w) => <span className="dplate">{w.plate || w.machineCode || w.no}</span> },
-    { h: '顾客', w: 'minmax(140px, 1.6fr)', m: 'main', cls: 'b', c: (w) => w.customer || '—' },
-    { h: '车型', w: 'minmax(100px, 1.1fr)', m: 'none', cls: 'k', c: (w) => w.model || '—' },
-    { h: '类型', w: 'minmax(84px, 0.9fr)', m: 'none', cls: 'k', c: (w) => wsTypesLabel(w) },
-    { h: '状态', w: 'minmax(150px, 1.3fr)', c: (w) => { const s = statusOf(statuses, w.status); return <span className="xdot"><Dot tone={s.tone}>{s.label}</Dot>{(w.waitingParts || 0) > 0 && w.status !== 'closed' && <span className="xmini amber">{w.waitingParts} 待料</span>}</span>; } },
-    { h: '进厂', w: '64px', m: 'side', c: (w) => <b className="num">{inShopDays(w, fields)} 天</b> },
-    { h: '维修员', w: 'minmax(84px, 0.9fr)', cls: 'k', c: (w) => w.assigneeName || '未派工' },
+    { h: '车牌 / 代号', w: '136px', m: 'main', sk: 'plate', c: (w) => <span className="dplate">{w.plate || w.machineCode || w.no}</span> },
+    { h: '顾客', w: 'minmax(140px, 1.6fr)', m: 'main', cls: 'b', sk: 'customer', c: (w) => w.customer || '—' },
+    { h: '车型', w: 'minmax(100px, 1.1fr)', m: 'none', cls: 'k', sk: 'model', c: (w) => w.model || '—' },
+    { h: '类型', w: 'minmax(84px, 0.9fr)', m: 'none', cls: 'k', sk: 'type', c: (w) => wsTypesLabel(w) },
+    { h: '状态', w: 'minmax(150px, 1.3fr)', sk: 'status', c: (w) => { const s = statusOf(statuses, w.status); return <span className="xdot"><Dot tone={s.tone}>{s.label}</Dot>{(w.waitingParts || 0) > 0 && w.status !== 'closed' && <span className="xmini amber">{w.waitingParts} 待料</span>}</span>; } },
+    { h: '进厂', w: '64px', m: 'side', sk: 'days', c: (w) => <b className="num">{inShopDays(w, fields)} 天</b> },
+    { h: '维修员', w: 'minmax(84px, 0.9fr)', cls: 'k', sk: 'mech', c: (w) => w.assigneeName || '未派工' },
   ];
   return (
     <>
-      <Rows rows={rows} cols={cols} label={label} onOpen={(w) => setSel(w.id)} rowLabel={(w) => `${w.plate || w.machineCode || w.no} ${w.customer || ''}，查看进度`} />
+      <Rows rows={rows} cols={cols} label={label} sort={sort} onSort={onSort} onOpen={(w) => setSel(w.id)} rowLabel={(w) => `${w.plate || w.machineCode || w.no} ${w.customer || ''}，查看进度`} />
       {cur && <WsSheet w={cur} onClose={() => setSel(null)} />}
     </>
   );

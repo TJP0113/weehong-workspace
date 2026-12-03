@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { WsSheet } from '../components/WsSheet';
-import { WsRows } from '../components/WsRows';
+import { useWsSort, WsRows } from '../components/WsRows';
+import { useSort } from '../lib/useSort';
 import { Dot, Rows } from '../components/Rows';
 import { Sheet } from '../components/Sheet';
 import { useMyNotifications, useOpenWorksheets } from '../components/Layout';
@@ -15,7 +16,7 @@ import { expiryLeft, failedBefore, stageLabel, stageOf } from '../lib/inspection
 import { dueCars } from './InspFleet';
 import { enablePush } from '../lib/notify';
 import { store, useCollection, useCount } from '../lib/store';
-import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
+import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type AppNotification, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
 import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today, inShopDays } from '../lib/utils';
 
 /* 验车：已预定日期、车还没送到厂（按验车日期排，快到的先） */
@@ -52,6 +53,17 @@ export default function Home() {
   const [whoF, setWhoF] = useState('');
   const [stF, setStF] = useState('');
   const [page, setPage] = useState(0);
+  const wsSort = useWsSort('home-ws');
+  const todoSort = useSort<Todo & { id: string }>('home-todo', [
+    { k: 'tag', l: '类别', v: (t) => t.tag },
+    { k: 'title', l: '事项', v: (t) => t.title },
+    { k: 'urgent', l: '紧急程度', v: (t) => ({ red: 0, amber: 1, blue: 2, green: 3, grey: 4 } as Record<string, number>)[t.tone] ?? 5 },
+  ]);
+  const noteSort = useSort<AppNotification>('home-notes', [
+    { k: 'time', l: '时间', v: (n) => n.createdAt, dir: 'desc' },
+    { k: 'title', l: '通知', v: (n) => n.title },
+    { k: 'unread', l: '未读在前', v: (n) => ((n.readBy || []).includes(staff?.id || '') ? 1 : 0) },
+  ]);
   const [selId, setSelId] = useState<string | null>(null);
   const [selTodo, setSelTodo] = useState<Todo | null>(null);
   const [selNote, setSelNote] = useState<string | null>(null);
@@ -144,7 +156,7 @@ export default function Home() {
   const PER = 8;
   const pages = Math.max(1, Math.ceil(list.length / PER));
   const pg = Math.min(page, pages - 1);
-  const shown = list.slice(pg * PER, pg * PER + PER);
+  const shown = wsSort.apply(list).slice(pg * PER, pg * PER + PER);
   const types = [...new Set(ws.flatMap((w) => wsTypesOf(w)))];
 
   return (
@@ -213,6 +225,9 @@ export default function Home() {
             <label className="fpill"><span className="sr">维修员</span><select value={whoF} onChange={(e) => { setWhoF(e.target.value); setPage(0); }}><option value="">维修员：全部</option>{people.map((p) => <option key={p} value={p}>{p}</option>)}</select><Icon name="chev" size={14} /></label>
             <label className="fpill"><span className="sr">状态</span><select value={stF} onChange={(e) => { setStF(e.target.value); setPage(0); }}><option value="">状态：进行中</option>{statuses.filter((x) => x.key !== 'closed').map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select><Icon name="chev" size={14} /></label>
           </>}
+          {curTab === 'ws' && wsSort.pill}
+          {curTab === 'todo' && todoSort.pill}
+          {curTab === 'notes' && noteSort.pill}
           {curTab === 'notes' && unread.length > 0 && <button className="fpill" type="button" onClick={markAll}>全部标为已读</button>}
           {(role === 'admin' || role === 'warehouse') && <Link className="limebtn" to="/worksheets/new" aria-label="新建工作表" title="新建工作表"><Icon name="plus" size={18} stroke={2.4} /></Link>}
           {curTab === 'ws' && (
@@ -225,29 +240,29 @@ export default function Home() {
         </div>
 
         {curTab === 'todo' && (!data ? <Loading /> : todos.length === 0 ? <p className="kd" style={{ margin: 0 }}>都处理完了，新的工作会在这里出现，也会弹窗通知你。</p> : (
-          <Rows rows={todos.map((t, i) => ({ ...t, id: `${i}|${t.title}` }))} label="要处理" onOpen={(t) => (t.wsId && (open || []).some((w) => w.id === t.wsId) ? setSelId(t.wsId) : setSelTodo(t))}
+          <Rows rows={todoSort.apply(todos.map((t, i) => ({ ...t, id: `${i}|${t.title}` })))} label="要处理" sort={todoSort.sort} onSort={todoSort.choose} onOpen={(t) => (t.wsId && (open || []).some((w) => w.id === t.wsId) ? setSelId(t.wsId) : setSelTodo(t))}
             tone={(t) => (t.tone === 'red' ? 'late' : '')}
             cols={[
-              { h: '类别', w: '120px', m: 'side', c: (t) => <Pill tone={t.tone}>{t.tag}</Pill> },
-              { h: '事项', w: 'minmax(180px, 1.3fr)', m: 'main', cls: 'b', c: (t) => t.title },
+              { h: '类别', w: '120px', m: 'side', sk: 'tag', c: (t) => <Pill tone={t.tone}>{t.tag}</Pill> },
+              { h: '事项', w: 'minmax(180px, 1.3fr)', m: 'main', cls: 'b', sk: 'title', c: (t) => t.title },
               { h: '说明', w: 'minmax(200px, 2fr)', cls: 'k', c: (t) => t.sub },
               { h: '下一步', w: 'minmax(96px, 0.6fr)', m: 'none', c: (t) => <span className="xmini green">{t.cta}</span> },
             ]} />
         ))}
 
         {curTab === 'ws' && (!open ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的工作表</p> : (
-          <WsRows rows={shown} />
+          <WsRows rows={shown} sort={wsSort.sort} onSort={(k) => { wsSort.choose(k); setPage(0); }} />
         ))}
 
         {curTab === 'notes' && (
           <div className="col" style={{ gap: 14 }}>
             {!notes ? <Loading n={2} /> : notes.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有通知</p> : (
-              <Rows rows={notes} label="通知" onOpen={(n) => { setSelNote(n.id); if (!(n.readBy || []).includes(staff!.id)) store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] }); }}
+              <Rows rows={noteSort.apply(notes)} label="通知" sort={noteSort.sort} onSort={noteSort.choose} onOpen={(n) => { setSelNote(n.id); if (!(n.readBy || []).includes(staff!.id)) store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] }); }}
                 tone={(n) => ((n.readBy || []).includes(staff!.id) ? 'dim' : '')}
                 cols={[
-                  { h: '通知', w: 'minmax(200px, 1.4fr)', m: 'main', c: (n) => <Dot tone={n.tone || 'grey'}><b style={{ fontWeight: (n.readBy || []).includes(staff!.id) ? 500 : 700 }}>{n.title}</b></Dot> },
+                  { h: '通知', w: 'minmax(200px, 1.4fr)', m: 'main', sk: 'title', c: (n) => <Dot tone={n.tone || 'grey'}><b style={{ fontWeight: (n.readBy || []).includes(staff!.id) ? 500 : 700 }}>{n.title}</b></Dot> },
                   { h: '内容', w: 'minmax(200px, 2fr)', cls: 'k', c: (n) => n.body || '—' },
-                  { h: '时间', w: '110px', m: 'side', cls: 'k', c: (n) => fmtTime(n.createdAt) },
+                  { h: '时间', w: '110px', m: 'side', cls: 'k', sk: 'time', c: (n) => fmtTime(n.createdAt) },
                 ]} />
             )}
             <div className="pushbar">

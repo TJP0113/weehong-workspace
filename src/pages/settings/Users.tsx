@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { ExpandList, Loading, Pill, Two, useUi } from '../../components/ui';
+import { useSort } from '../../lib/useSort';
 import { useApp } from '../../lib/app';
 import { DEFAULT_PERMISSIONS } from '../../lib/defaults';
 import { DEMO } from '../../lib/firebase';
@@ -17,8 +18,15 @@ export default function Users() {
   const [roleTab, setRoleTab] = useState<'all' | Role>('all');
   const [f, setF] = useState({ name: '', email: '', phone: '', role: 'mechanic' as Role });
   const [editing, setEditing] = useState<Staff | null>(null);
+  // hooks before the loading return
+  const sorter = useSort<Staff>('staff', [
+    { k: 'name', l: '姓名', v: (u) => u.name },
+    { k: 'role', l: '角色', v: (u) => ROLES.findIndex((r) => r.key === u.role) },
+    { k: 'active', l: '状态', v: (u) => (u.active ? 0 : 1) },
+    { k: 'login', l: '最近登录', v: (u) => u.lastLogin, dir: 'desc' },
+  ]);
   if (!users) return <Loading />;
-  const list = users.filter((u) => roleTab === 'all' || u.role === roleTab);
+  const list = sorter.apply(users.filter((u) => roleTab === 'all' || u.role === roleTab));
   const add = async () => {
     const email = f.email.trim().toLowerCase();
     if (users.some((u) => u.id === email)) { toast('这个账号已经在名单里'); return; }
@@ -46,7 +54,8 @@ export default function Users() {
             <div className="col" style={{ gap: 6 }}><h2>人员名单</h2><p className="small muted" style={{ margin: 0 }}>{users.filter((u) => u.active).length} 人使用中 · {users.filter((u) => !u.active).length} 人已停用。停用后无法登录，但过去的记录会保留。</p></div>
             <div className="seg" role="tablist">{([['all', '全部'], ...ROLES.map((r) => [r.key, r.label])] as [string, string][]).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={roleTab === k} className={roleTab === k ? 'on' : ''} onClick={() => setRoleTab(k as any)}>{l}</button>)}</div>
           </div>
-          <ExpandList rows={list} cols="minmax(0,1.6fr) minmax(0,1fr) minmax(0,0.7fr)" head={['姓名', '角色', '状态']}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 12px 10px' }}>{sorter.pill}</div>
+          <ExpandList rows={list} cols="minmax(0,1.6fr) minmax(0,1fr) minmax(0,0.7fr)" head={['姓名', '角色', '状态']} sortKeys={['name', 'role', 'active']} sort={sorter.sort} onSort={sorter.choose}
             sheet={(u) => ({ label: `员工 ${u.name}`, title: u.name, sub: `${roleLabel(u.role)}${u.email ? ` · ${u.email}` : ''}`, chips: <span className={`dchip ${u.active ? '' : 'red'}`}>{u.active ? '启用中' : '已停用'}</span> })}
             summary={(u) => <>
               <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, opacity: u.active ? 1 : 0.55 }}><span className="avatar notranslate sm">{initial(u.name)}</span><b className="ell">{u.name}</b></span>

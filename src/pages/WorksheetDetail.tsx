@@ -7,6 +7,7 @@ import { BackButton } from '../components/BackButton';
 import { TRUCK_PHOTO } from '../components/TruckArt';
 import { Empty, ExpandList, Loading, Pill, useUi } from '../components/ui';
 import { addEntry, addPhoto, changeStatus, editEntry, recountParts, review } from '../lib/actions';
+import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
 import { store, useCollection, useDoc } from '../lib/store';
@@ -22,7 +23,13 @@ const FLOW_LABEL = ['建表', '维修中', '文员处理', '管理员检查', '�
 export default function WorksheetDetail() {
   const { id } = useParams();
   const ws = useDoc<Worksheet>(`worksheets/${id}`);
-  const parts = useCollection<WsPart>(`worksheets/${id}/parts`);
+  const partsRaw = useCollection<WsPart>(`worksheets/${id}/parts`);
+  const partSort = useSort<WsPart>('ws-parts', [
+    { k: 'name', l: '零件名称', v: (p) => `${p.name} ${p.position || ''}` },
+    { k: 'qty', l: '数量', v: (p) => p.qty },
+    { k: 'state', l: '状态（待料在前）', v: (p) => (p.state === 'waiting' ? 0 : 1) },
+  ]);
+  const parts = partsRaw && partSort.apply(partsRaw);
   const entries = useCollection<WsEntry>(`worksheets/${id}/entries`, { orderBy: ['at', 'desc'] });
   const logs = useCollection<WsLog>(`worksheets/${id}/logs`, { orderBy: ['at', 'desc'] });
   const { staff, role, can, statuses, fields } = useApp();
@@ -211,10 +218,13 @@ export default function WorksheetDetail() {
           <section className="card tight" aria-labelledby="parts-h">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 12px 10px' }}>
               <h2 id="parts-h">零件清单</h2>
-              {can('ws.parts') && !closed && <button className="btn ghost sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />加入零件</button>}
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                {partSort.pill}
+                {can('ws.parts') && !closed && <button className="btn ghost sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />加入零件</button>}
+              </div>
             </div>
             {!parts ? <Loading /> : (
-              <ExpandList rows={parts} cols="minmax(0,2.2fr) minmax(0,0.7fr) minmax(0,0.8fr)" head={['零件 · 位置', '数量', '状态']}
+              <ExpandList rows={parts} cols="minmax(0,2.2fr) minmax(0,0.7fr) minmax(0,0.8fr)" head={['零件 · 位置', '数量', '状态']} sortKeys={['name', 'qty', 'state']} sort={partSort.sort} onSort={partSort.choose}
                 sheet={(p) => ({ label: `零件 ${p.name}`, badge: p.code, title: p.name, sub: `${p.position ? `${p.position} · ` : ''}${p.qty} ${p.unit || ''}`, chips: <span className={`dchip ${p.state === 'waiting' ? 'hold' : ''}`}>{p.state === 'waiting' ? '待料' : '已领料'}</span> })}
                 empty={<p className="muted" style={{ padding: '0 14px' }}>还没有零件</p>}
                 summary={(p) => <>

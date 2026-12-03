@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DarkZone, DSearch, DSeg, usePaged } from '../components/glass';
 import { Rows } from '../components/Rows';
+import { useSort } from '../lib/useSort';
 import { Sheet, SheetRow } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
@@ -46,8 +47,16 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const all = cars || [];
   const due = dueCars(dueRows || [], insp);
   const list = (f === 'due' ? due : f === 'flow' ? all.filter((c) => activeOf(c)) : all).filter((c) => f === 'all' || includesAny([c.plate, c.customer, c.phone, c.model], q));
-  const { shown: paged, pager, reset } = usePaged(list, 30);
-  const shown = f === 'all' ? list : paged;
+  const sorter = useSort<FleetCar>('insp-fleet', [
+    { k: 'expiry', l: '到期日', v: (c) => c.expiry },
+    { k: 'plate', l: '车牌', v: (c) => c.plate },
+    { k: 'customer', l: '顾客', v: (c) => c.customer },
+    { k: 'model', l: '车型', v: (c) => c.model },
+    { k: 'notified', l: '最近通知', v: (c) => (c.notified?.length ? c.notified[c.notified.length - 1].at : ''), dir: 'desc' },
+  ]);
+  const sortedList = sorter.apply(list);
+  const { shown: paged, pager, reset } = usePaged(sortedList, 30);
+  const shown = f === 'all' ? sortedList : paged;
   const canMore = f === 'all' && (allRows?.length || 0) >= 30 * more;
   // whoever handles inspections (admins and clerks by default) sends the WhatsApp
   const isAdmin = can('inspection.edit');
@@ -80,6 +89,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
         {switcher}
         <DSeg value={f} onChange={(k) => { setF(k); setMore(1); reset(); }} label="名单筛选" tabs={[{ k: 'due', l: `${NOTIFY_DAYS} 天内到期`, n: due.length, red: true }, { k: 'flow', l: '流程中', n: flowPlates.length }, { k: 'all', l: '全部名单', n: total ?? undefined }]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
+        {sorter.pill}
         {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setUpload(true)}><Icon name="plus" size={16} />上传 Excel</button>}
         {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setEdit('new')}>加一辆</button>}
         {f !== 'all' && pager}
@@ -87,15 +97,15 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
       {!cars ? <Loading /> : shown.length === 0 ? (
         <p className="kd" style={{ margin: 0 }}>{total === 0 ? '名单还是空的。按「上传 Excel」导入车牌和验车到期日。' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>
       ) : (
-        <Rows rows={shown} label="验车顾客名单" onOpen={(c) => setSel(c.id)} rowLabel={(c) => `${c.plate} ${c.customer || ''}，查看`}
+        <Rows rows={shown} label="验车顾客名单" onOpen={(c) => setSel(c.id)} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} rowLabel={(c) => `${c.plate} ${c.customer || ''}，查看`}
           tone={(c) => { const left = daysBetween(t0, c.expiry); return activeOf(c) ? '' : left < 0 ? 'late' : left <= NOTIFY_DAYS ? 'warn' : ''; }}
           cols={[
-            { h: '车牌', w: '112px', m: 'main', c: (c) => <span className="dplate">{c.plate}</span> },
-            { h: '顾客', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', c: (c) => c.customer || '—' },
-            { h: '车型', w: 'minmax(90px, 0.9fr)', m: 'none', cls: 'k', c: (c) => c.model || '—' },
+            { h: '车牌', w: '112px', m: 'main', sk: 'plate', c: (c) => <span className="dplate">{c.plate}</span> },
+            { h: '顾客', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', sk: 'customer', c: (c) => c.customer || '—' },
+            { h: '车型', w: 'minmax(90px, 0.9fr)', m: 'none', cls: 'k', sk: 'model', c: (c) => c.model || '—' },
             { h: 'WhatsApp', w: 'minmax(110px, 0.9fr)', m: 'none', cls: 'k', c: (c) => c.phone || '—' },
-            { h: '到期日', w: '104px', c: (c) => fmtDate(c.expiry) },
-            { h: '剩余', w: '88px', m: 'side', c: (c) => { const left = daysBetween(t0, c.expiry); return <b className={`num ${left < 0 ? 'red' : left <= NOTIFY_DAYS && !activeOf(c) ? 'amber-t' : ''}`}>{left < 0 ? `过期 ${-left} 天` : left === 0 ? '今天' : `${left} 天`}</b>; } },
+            { h: '到期日', w: '104px', sk: 'expiry', c: (c) => fmtDate(c.expiry) },
+            { h: '剩余', w: '88px', m: 'side', sk: 'expiry', c: (c) => { const left = daysBetween(t0, c.expiry); return <b className={`num ${left < 0 ? 'red' : left <= NOTIFY_DAYS && !activeOf(c) ? 'amber-t' : ''}`}>{left < 0 ? `过期 ${-left} 天` : left === 0 ? '今天' : `${left} 天`}</b>; } },
             { h: '状态', w: 'minmax(140px, 1.2fr)', cls: 'k', c: (c) => statusText(c) },
           ]} />
       )}

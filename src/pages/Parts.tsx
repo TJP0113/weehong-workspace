@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glass';
 import { PartForm } from '../components/PartForm';
 import { Rows } from '../components/Rows';
+import { useSort } from '../lib/useSort';
 import { Sheet, SheetRow } from '../components/Sheet';
 import { Loading, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
@@ -34,7 +35,15 @@ export default function Parts() {
   const nAll = useCount('parts', undefined, byName?.length); // refreshed when the list changes (add, delete, import)
   const nPos = useCount('parts', { where: [['hasPos', '==', true]] }, byName?.length);
   const canMore = !!byName && byName.length >= 50 * more;
-  const list = parts || [];
+  const sorter = useSort<Part>('parts', [
+    { k: 'name', l: '零件名称', v: (p) => p.name },
+    { k: 'category', l: '分类', v: (p) => p.category },
+    { k: 'pos', l: '位置区分', v: (p) => (p.groups || []).length },
+    { k: 'unit', l: '单位', v: (p) => p.unit },
+    { k: 'code', l: '编号', v: (p) => p.code },
+    { k: 'updated', l: '最后修改', v: (p) => p.updatedAt, dir: 'desc' },
+  ]);
+  const list = sorter.apply(parts || []);
   const cur = list.find((p) => p.id === sel);
   const posName = (p: Part) => (p.groups || []).map((g) => positions.find((x) => x.id === g)?.name).filter(Boolean).join(' · ');
   const [importing, setImporting] = useState(false);
@@ -66,6 +75,7 @@ export default function Parts() {
       <DarkZone label="零件" bar={<>
         <DSeg value={tab} onChange={(k) => { setTab(k); setMore(1); }} label="零件筛选" tabs={[{ k: 'all', l: '全部', n: nAll ?? undefined }, { k: 'pos', l: '有位置区分' }, { k: 'none', l: '无位置区分' }]} />
         <DSearch value={q} onChange={(v) => { setQ(v); setMore(1); }} placeholder="搜索零件名称或编号开头" />
+        {sorter.pill}
         {edit && <LimeAdd onClick={() => setForm('new')} label="新增零件" />}
       </>}>
         {!parts ? <Loading /> : list.length === 0 ? (
@@ -77,12 +87,12 @@ export default function Parts() {
             )}
           </div>
         ) : (
-          <Rows rows={list} label="零件" onOpen={(p) => setSel(p.id)} rowLabel={(p) => `${p.name}，查看零件`}
+          <Rows rows={list} label="零件" onOpen={(p) => setSel(p.id)} sort={sorter.sort} onSort={sorter.choose} rowLabel={(p) => `${p.name}，查看零件`}
             cols={[
-              { h: '零件', w: 'minmax(200px, 2fr)', m: 'main', cls: 'b', c: (p) => p.name },
-              { h: '分类', w: 'minmax(120px, 1fr)', cls: 'k', c: (p) => p.category || '不分类' },
-              { h: '位置区分', w: 'minmax(140px, 1.2fr)', c: (p) => (posName(p) ? <span className="xmini">{posName(p)}</span> : <span className="kd">—</span>) },
-              { h: '单位', w: '70px', m: 'side', cls: 'k', c: (p) => p.unit || '—' },
+              { h: '零件', w: 'minmax(200px, 2fr)', m: 'main', cls: 'b', sk: 'name', c: (p) => p.name },
+              { h: '分类', w: 'minmax(120px, 1fr)', cls: 'k', sk: 'category', c: (p) => p.category || '不分类' },
+              { h: '位置区分', w: 'minmax(140px, 1.2fr)', sk: 'pos', c: (p) => (posName(p) ? <span className="xmini">{posName(p)}</span> : <span className="kd">—</span>) },
+              { h: '单位', w: '70px', m: 'side', cls: 'k', sk: 'unit', c: (p) => p.unit || '—' },
             ]} />
         )}
         {canMore && <button className="btn ghost" type="button" style={{ alignSelf: 'center' }} onClick={() => setMore(more + 1)}>显示更多零件</button>}

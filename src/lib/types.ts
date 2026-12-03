@@ -18,6 +18,8 @@ export interface Staff {
   phone?: string;
   active: boolean;
   lastLogin?: string;
+  /** each person's own default sort per list (null = the system order) */
+  sortDefaults?: Record<string, { k: string; dir: 'asc' | 'desc' } | null>;
 }
 
 export type FieldType = 'text' | 'number' | 'date' | 'select' | 'customer';
