@@ -1,4 +1,19 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+
+/* The floating 下一步 bar covers the bottom of the page: keep its real height (it changes with the
+   language and the number of buttons) in --abh, so the page leaves that much room under the last card. */
+function useBarSpace() {
+  const ro = useRef<ResizeObserver | null>(null);
+  return useCallback((el: HTMLElement | null) => {
+    ro.current?.disconnect();
+    const root = document.documentElement;
+    if (!el) { root.style.removeProperty('--abh'); return; }
+    const set = () => root.style.setProperty('--abh', `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    set();
+    ro.current = new ResizeObserver(set);
+    ro.current.observe(el);
+  }, []);
+}
 import { Link, useParams } from 'react-router-dom';
 import { AddPartDialog } from '../components/AddPartDialog';
 import { FieldInput } from '../components/FieldInput';
@@ -23,6 +38,7 @@ const FLOW_LABEL = ['建表', '维修中', '文员处理', '管理员检查', '�
 export default function WorksheetDetail() {
   const { id } = useParams();
   const ws = useDoc<Worksheet>(`worksheets/${id}`);
+  const barSpace = useBarSpace();
   const partsRaw = useCollection<WsPart>(`worksheets/${id}/parts`);
   const partSort = useSort<WsPart>('ws-parts', [
     { k: 'name', l: '零件名称', v: (p) => `${p.name} ${p.position || ''}` },
@@ -216,8 +232,8 @@ export default function WorksheetDetail() {
         <div className="col grow" style={{ gap: 20 }}>
 
           <section className="card tight" aria-labelledby="parts-h">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 12px 10px' }}>
-              <h2 id="parts-h">零件清单</h2>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 12px 10px' }}>
+              <h2 id="parts-h" style={{ flex: 'none', margin: 0 }}>零件清单</h2>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 {partSort.pill}
                 {can('ws.parts') && !closed && <button className="btn ghost sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />加入零件</button>}
@@ -360,7 +376,7 @@ export default function WorksheetDetail() {
         </aside>
       </div>
       {canNext && !closed && (
-        <div className="actionbar noprint" role="region" aria-label="下一步">
+        <div className="actionbar noprint" role="region" aria-label="下一步" ref={barSpace}>
           <span className="hint">{nextOwner ? `按下去会通知${roleLabel(nextOwner)}（手机和电脑弹窗）` : '下一步'}</span>
           {canPartsHold && <button className="btn ghost" type="button" onClick={() => setHold('waiting_parts')}>等待零件</button>}
           {canCustomerHold && <button className="btn ghost" type="button" onClick={() => setHold('waiting_customer')}>等待顾客确认</button>}

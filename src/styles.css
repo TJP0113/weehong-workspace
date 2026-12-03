@@ -475,7 +475,6 @@ html, body { overflow-x: clip; }
   .actionbar:has(.btn.ghost + .btn.ghost) { flex-wrap: wrap; border-radius: 28px; }
   .actionbar:has(.btn.ghost + .btn.ghost) .btn.ghost { flex: 1 1 0; }
   .actionbar:has(.btn.ghost + .btn.ghost) .btn:not(.ghost) { flex: 1 1 100%; }
-  .main:has(.actionbar) { padding-bottom: 150px; }
   .plate-big { font-size: 3.4rem !important; }
   .flow li span { display: none; }
   .flow li.cur span { display: inline; overflow: visible; }
@@ -814,3 +813,16 @@ html { scrollbar-gutter: stable; }
 .fpill.sortstar.on { color: #D2F45C; cursor: default; }
 .fpill.sortstar:not(.on):hover { color: #D2F45C; border-color: rgba(210, 244, 92, 0.5); }
 .card .fpill.sortstar.on { color: var(--accent); }
+
+/* 工作表底部的「下一步」浮动栏：页面底部留出它的实际高度，不会盖住最后一张卡片 */
+.main:has(.actionbar) { padding-bottom: calc(var(--abh, 72px) + 40px); }
+@media (min-width: 761px) {
+  .actionbar { width: min(1040px, calc(100vw - 48px)); flex-wrap: nowrap; }
+  .actionbar .hint { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .actionbar .btn { flex: none; white-space: nowrap; }
+}
+/* 有「下一步」浮动栏时，提示讯息和更新提醒升到它上面，不会重叠 */
+body:has(.actionbar) .toasts, body:has(.actionbar) .updbar { bottom: calc(var(--abh, 72px) + 28px + env(safe-area-inset-bottom)); }
+/* 更新提醒在的时候，提示讯息叠在它上面 */
+body:has(.updbar) .toasts { bottom: calc(24px + var(--udh, 64px) + 12px); }
+body:has(.actionbar):has(.updbar) .toasts { bottom: calc(var(--abh, 72px) + 28px + var(--udh, 64px) + 12px + env(safe-area-inset-bottom)); }

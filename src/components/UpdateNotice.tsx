@@ -1,5 +1,5 @@
 /* Bottom pop-up: a new version of the system has been deployed, press Refresh to load it. */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Icon } from './Icon';
 
@@ -36,23 +36,20 @@ export function UpdateNotice() {
   useEffect(() => { check(); }, [loc.pathname]);
 
   const show = !!latest && latest !== later;
-  // sit above a page's floating action bar (worksheet next step) instead of covering it
-  const [lift, setLift] = useState(0);
-  useLayoutEffect(() => {
-    if (!show) return;
-    const place = () => {
-      const bar = document.querySelector<HTMLElement>('.actionbar');
-      setLift(bar ? Math.max(0, window.innerHeight - bar.getBoundingClientRect().top) : 0);
-    };
-    place();
-    const t = setInterval(place, 800);
-    window.addEventListener('resize', place);
-    return () => { clearInterval(t); window.removeEventListener('resize', place); };
-  }, [show, loc.pathname]);
-
+  // toasts stack above this notice: keep its height in --udh
+  const ro = useRef<ResizeObserver | null>(null);
+  const keepHeight = useCallback((el: HTMLDivElement | null) => {
+    ro.current?.disconnect();
+    const root = document.documentElement;
+    if (!el) { root.style.removeProperty('--udh'); return; }
+    const set = () => root.style.setProperty('--udh', `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    set();
+    ro.current = new ResizeObserver(set);
+    ro.current.observe(el);
+  }, []);
   if (!show) return null;
   return (
-    <div className="updbar noprint" role="status" aria-live="polite" style={lift ? { bottom: lift + 12 } : undefined}>
+    <div className="updbar noprint" role="status" aria-live="polite" ref={keepHeight}>
       <span className="updicon" aria-hidden="true"><Icon name="sync" size={18} stroke={2.2} /></span>
       <span className="col" style={{ gap: 1, minWidth: 0 }}><b>系统有更新</b><span className="small">刷新后就是最新版本，没保存的输入会不见</span></span>
       <button className="btn ghost sm" type="button" onClick={() => setLater(latest)}>稍后</button>
