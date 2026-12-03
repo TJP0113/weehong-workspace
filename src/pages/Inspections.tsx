@@ -16,7 +16,8 @@ import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
 import { customerPhone, findCustomer, phoneAfterPick, rememberPhone } from '../lib/customers';
 import { CustomerInput } from '../components/CustomerInput';
-import { dueCars, FleetView } from './InspFleet';
+import { FleetView } from './InspFleet';
+import { dueCars } from '../lib/fleet';
 import type { Customer, Inspection, InspFile, InspStage, Tone, Worksheet } from '../lib/types';
 import { addMonths, daysBetween, fmtDate, fmtMD, includesAny, now, relDay, statusOf, today } from '../lib/utils';
 

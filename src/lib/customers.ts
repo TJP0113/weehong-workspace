@@ -22,7 +22,7 @@ export function findCustomer(name: string): Promise<Customer | null> {
     let off: (() => void) | undefined;
     const finish = (c: Customer | null) => { if (done) return; done = true; resolve(c); setTimeout(() => off?.(), 0); };
     try {
-      off = store.watch<Customer>('customers', { where: [['name', '==', n]], limit: 1 }, (rows) => finish(rows[0] || null));
+      off = store.watch<Customer>('customers', { where: [['name', '==', n]], limit: 1 }, (rows) => finish(rows[0] || null), () => finish(null));
     } catch { finish(null); }
     setTimeout(() => finish(null), 5000);
   });

@@ -13,7 +13,7 @@ import { useApp } from '../lib/app';
 import { NOTIFY_DAYS, type FleetCar } from '../lib/fleet';
 import { qFleetDue, qInspActive } from '../lib/queries';
 import { expiryLeft, failedBefore, stageLabel, stageOf } from '../lib/inspection';
-import { dueCars } from './InspFleet';
+import { dueCars } from '../lib/fleet';
 import { enablePush } from '../lib/notify';
 import { store, useCollection, useCount } from '../lib/store';
 import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type AppNotification, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';

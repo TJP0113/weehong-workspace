@@ -8,7 +8,7 @@ import { useSort } from '../lib/useSort';
 import { Sheet, SheetRow } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
-import { NOTIFY_DAYS, plateKey, readSheet, rowsToCars, TEMPLATE_CSV, type FleetCar, type ParsedCar } from '../lib/fleet';
+import { dueCars, NOTIFY_DAYS, plateKey, readSheet, rowsToCars, TEMPLATE_CSV, type FleetCar, type ParsedCar } from '../lib/fleet';
 import { stageLabel, stageOf } from '../lib/inspection';
 import { store, useCollection, useCount } from '../lib/store';
 import { phoneAfterPick, rememberPhone } from '../lib/customers';
@@ -21,11 +21,6 @@ import { WhatsAppDialog } from './Inspections';
 type F = 'due' | 'all' | 'flow';
 
 /** Vehicles that are inside the 14-day window and not yet in the inspection flow. */
-export function dueCars(cars: FleetCar[], insp: Inspection[]) {
-  const active = new Set(insp.filter((i) => stageOf(i) !== 'done').map((i) => plateKey(i.plate)));
-  return cars.filter((c) => !active.has(c.id) && daysBetween(today(), c.expiry) <= NOTIFY_DAYS);
-}
-
 export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JSX.Element }) {
   const { role, can, staff } = useApp();
   const { toast } = useUi();

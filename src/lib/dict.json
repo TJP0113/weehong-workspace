@@ -644,5 +644,21 @@
   "AutoCount 名单里没有「{0}」开头的顾客": ["No AutoCount customer starts with “{0}”", "Tiada pelanggan AutoCount bermula dengan “{0}”"],
   "上次由 {0} 在 {1} 修改": ["Last changed by {0} on {1}", "Kali terakhir diubah oleh {0} pada {1}"],
   "车辆按已载入的 {0} 张工作表和验车名单整理；载入更多维修历史会补上更早的车辆。": ["Vehicles come from the {0} loaded job sheets and the inspection roster; load more repair history to add older vehicles.", "Kenderaan diambil daripada {0} helaian kerja yang dimuat dan senarai pemeriksaan; muat lebih banyak sejarah untuk kenderaan lama."],
-  "{0}，查看顾客资料": ["{0}, view customer", "{0}, lihat pelanggan"]
+  "{0}，查看顾客资料": ["{0}, view customer", "{0}, lihat pelanggan"],
+  "没有权限读取这部分资料": ["No permission to read this data", "Tiada kebenaran untuk membaca data ini"],
+  "请管理员在「设置 · 人员与角色」检查你的角色，或确认数据库规则已经部署。": ["Ask an admin to check your role in Settings · People and roles, or to confirm the database rules are deployed.", "Minta pentadbir semak peranan anda dalam Tetapan · Kakitangan dan peranan, atau pastikan peraturan pangkalan data sudah dipasang."],
+  "数据库还缺少索引，这部分资料暂时读不到": ["A database index is missing, so this data can't be read yet", "Indeks pangkalan data belum ada, jadi data ini belum boleh dibaca"],
+  "请管理员部署 firestore.indexes.json（索引建好要几分钟），然后按重试。": ["Ask an admin to deploy firestore.indexes.json (indexes take a few minutes to build), then press Retry.", "Minta pentadbir pasang firestore.indexes.json (indeks mengambil beberapa minit), kemudian tekan Cuba lagi."],
+  "连不上服务器": ["Can't reach the server", "Tidak dapat menghubungi pelayan"],
+  "请检查网络，恢复后按重试。": ["Check the connection, then press Retry.", "Semak sambungan, kemudian tekan Cuba lagi."],
+  "数据库今天的读取量已经用完": ["Today's database read quota is used up", "Kuota bacaan pangkalan data hari ini sudah habis"],
+  "请管理员检查 Firebase 的方案和用量。": ["Ask an admin to check the Firebase plan and usage.", "Minta pentadbir semak pelan dan penggunaan Firebase."],
+  "登录已过期": ["Your sign-in has expired", "Log masuk anda telah tamat"],
+  "请重新登录。": ["Please sign in again.", "Sila log masuk semula."],
+  "部分资料读取失败": ["Some data couldn't be read", "Sebahagian data tidak dapat dibaca"],
+  "请按重试；一直失败请告诉管理员。": ["Press Retry; if it keeps failing, tell an admin.", "Tekan Cuba lagi; jika masih gagal, beritahu pentadbir."],
+  "在 Firebase 建立缺少的索引": ["Create the missing index in Firebase", "Cipta indeks yang tiada dalam Firebase"],
+  "重试": ["Retry", "Cuba lagi"],
+  "资料读不到，原因和重试按钮在页面上方。": ["This data can't be read. The reason and a Retry button are at the top of the page.", "Data ini tidak dapat dibaca. Sebab dan butang Cuba lagi ada di bahagian atas halaman."],
+  "{0}（{1}）": ["{0} ({1})", "{0} ({1})"]
 }

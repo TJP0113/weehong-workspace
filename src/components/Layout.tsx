@@ -12,6 +12,7 @@ import { daysSince, initial, statusOf, today } from '../lib/utils';
 import { Icon } from './Icon';
 import { useSlider } from './motion';
 import { UpdateNotice } from './UpdateNotice';
+import { ReadErrorBar } from './ReadErrorBar';
 import { useUi } from './ui';
 
 export function useMyNotifications() {
@@ -121,6 +122,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
       {/* keyed by page so each page change gets one short fade; filters inside a page don't */}
+      <ReadErrorBar />
       <main className="main" key={loc.pathname}>{children}</main>
       <UpdateNotice />
     </div>

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useReadErrors } from '../lib/store';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
@@ -100,7 +101,12 @@ export function Two({ a, b, strong = true }: { a: ReactNode; b?: ReactNode; stro
 export function Empty({ title, sub, action }: { title: string; sub?: string; action?: ReactNode }) {
   return <div className="empty"><Icon name="ws" size={32} stroke={1.5} /><b style={{ color: 'var(--ink)' }}>{title}</b>{sub && <span>{sub}</span>}{action}</div>;
 }
-export const Loading = ({ n = 3 }: { n?: number }) => <div className="col" aria-label="加载中">{Array.from({ length: n }, (_, i) => <div key={i} className="skel" />)}</div>;
+/** Placeholder while data loads. If a read has failed it says so instead of shimmering for ever. */
+export function Loading({ n = 3 }: { n?: number }) {
+  const failed = useReadErrors().length > 0;
+  if (failed) return <p className="small" role="status" style={{ margin: 0, color: 'var(--red-ink)' }}>资料读不到，原因和重试按钮在页面上方。</p>;
+  return <div className="col" aria-label="加载中">{Array.from({ length: n }, (_, i) => <div key={i} className="skel" />)}</div>;
+}
 export function Banner({ tone, title, children, action }: { tone: 'amber' | 'red' | 'blue'; title?: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className={`banner ${tone}`} role={tone === 'blue' ? 'status' : 'alert'}>

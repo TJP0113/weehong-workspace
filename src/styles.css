@@ -843,3 +843,11 @@ body:has(.actionbar):has(.updbar) .toasts { bottom: calc(var(--abh, 72px) + 28px
 .dseg::-webkit-scrollbar { display: none; }
 .dseg button { white-space: nowrap; flex: none; }
 @media (max-width: 520px) { .dseg button { padding: 0 11px; gap: 4px; } }
+
+/* a read the server refused: why, how to fix, retry */
+.readerr { display: flex; align-items: flex-start; gap: 12px; margin: 0 auto 16px; width: min(100% - 32px, var(--maxw, 1240px)); padding: 14px 14px 14px 16px; border-radius: 18px; background: #FDEEEF; color: #5A1215; border: 1px solid #F0B9BC; box-shadow: 0 10px 30px rgba(4, 16, 40, 0.25); position: relative; z-index: 5; }
+.readerr .small { color: #6E2A2D; }
+.readerr .faint { color: #8A5558; word-break: break-all; }
+.readerr a { color: #8A1C22; font-weight: 600; }
+.readerr-icon { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #F8D3D5; color: #B4232A; }
+.readerr .btn { flex: none; }

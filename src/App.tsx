@@ -1,25 +1,28 @@
+import { Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Loading } from './components/ui';
 import { useApp } from './lib/app';
-import Board from './pages/Board';
-import CalendarPage from './pages/CalendarPage';
-import Home from './pages/Home';
-import InspectionDetail from './pages/InspectionDetail';
-import Inspections from './pages/Inspections';
+import { lazyPage } from './lib/lazyPage';
 import Login, { NoAccess } from './pages/Login';
-import NewWorksheet from './pages/NewWorksheet';
-import Parts from './pages/Parts';
-import PrintWorksheet from './pages/PrintWorksheet';
-import RentalDetail from './pages/RentalDetail';
-import Rentals from './pages/Rentals';
-import Search from './pages/Search';
-import Customers from './pages/Customers';
-import CustomerDetail from './pages/CustomerDetail';
-import Settings from './pages/settings/Settings';
-import Transport from './pages/Transport';
-import WorksheetDetail from './pages/WorksheetDetail';
-import Worksheets from './pages/Worksheets';
+
+const Board = lazyPage(() => import('./pages/Board'));
+const CalendarPage = lazyPage(() => import('./pages/CalendarPage'));
+const Home = lazyPage(() => import('./pages/Home'));
+const InspectionDetail = lazyPage(() => import('./pages/InspectionDetail'));
+const Inspections = lazyPage(() => import('./pages/Inspections'));
+const NewWorksheet = lazyPage(() => import('./pages/NewWorksheet'));
+const Parts = lazyPage(() => import('./pages/Parts'));
+const PrintWorksheet = lazyPage(() => import('./pages/PrintWorksheet'));
+const RentalDetail = lazyPage(() => import('./pages/RentalDetail'));
+const Rentals = lazyPage(() => import('./pages/Rentals'));
+const Search = lazyPage(() => import('./pages/Search'));
+const Customers = lazyPage(() => import('./pages/Customers'));
+const CustomerDetail = lazyPage(() => import('./pages/CustomerDetail'));
+const Settings = lazyPage(() => import('./pages/settings/Settings'));
+const Transport = lazyPage(() => import('./pages/Transport'));
+const WorksheetDetail = lazyPage(() => import('./pages/WorksheetDetail'));
+const Worksheets = lazyPage(() => import('./pages/Worksheets'));
 
 export default function App() {
   const { ready, authUser, staff } = useApp();
@@ -28,10 +31,12 @@ export default function App() {
   if (!authUser) return <Login />;
   if (!staff) return <NoAccess />;
   if (loc.pathname.endsWith('/print')) {
-    return <Routes><Route path="/worksheets/:id/print" element={<PrintWorksheet />} /></Routes>;
+    return <Suspense fallback={<div style={{ padding: 40 }}><Loading /></div>}><Routes><Route path="/worksheets/:id/print" element={<PrintWorksheet />} /></Routes></Suspense>;
   }
   return (
     <Layout>
+      {/* each page is its own file, loaded the first time it is opened */}
+      <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/board" element={<Board />} />
@@ -51,6 +56,7 @@ export default function App() {
         <Route path="/settings/*" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </Layout>
   );
 }

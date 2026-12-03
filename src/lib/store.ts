@@ -2,9 +2,8 @@ import {
   addDoc, collection, deleteDoc, doc, getCountFromServer, getDoc, limit as fbLimit, onSnapshot, orderBy as fbOrderBy, query,
   runTransaction, setDoc, updateDoc, where as fbWhere, type QueryConstraint,
 } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { useLayoutEffect, useState } from 'react';
-import { DEMO, db, storage } from './firebase';
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { app, DEMO, db } from './firebase';
 import { demoSeed } from './demo';
 
 export type Op = '==' | '!=' | 'in' | '>=' | '<=' | '<' | '>' | 'array-contains';
@@ -13,8 +12,8 @@ export interface Q { where?: Where[]; orderBy?: [string, 'asc' | 'desc']; limit?
 export type Row<T> = T & { id: string };
 
 export interface Store {
-  watch<T>(path: string, q: Q | undefined, cb: (rows: Row<T>[]) => void): () => void;
-  watchDoc<T>(path: string, cb: (d: Row<T> | null) => void): () => void;
+  watch<T>(path: string, q: Q | undefined, cb: (rows: Row<T>[]) => void, onError?: (e: unknown) => void): () => void;
+  watchDoc<T>(path: string, cb: (d: Row<T> | null) => void, onError?: (e: unknown) => void): () => void;
   get<T>(path: string): Promise<Row<T> | null>;
   add(path: string, data: any): Promise<string>;
   set(path: string, data: any, merge?: boolean): Promise<void>;
@@ -42,7 +41,7 @@ const clean = (o: any) => JSON.parse(JSON.stringify(o, (_k, v) => (v === undefin
 
 /* ---------------- Firestore ---------------- */
 const firestoreStore: Store = {
-  watch(path, q, cb) {
+  watch(path, q, cb, onError) {
     const cons: QueryConstraint[] = [];
     q?.where?.forEach(([f, op, v]) => cons.push(fbWhere(f, op as any, v)));
     if (q?.orderBy) cons.push(fbOrderBy(q.orderBy[0], q.orderBy[1]));
@@ -50,10 +49,10 @@ const firestoreStore: Store = {
     return onSnapshot(query(collection(db!, path), ...cons), (s) => {
       if (!s.metadata.fromCache) meter(path, Math.max(1, s.docChanges().length));
       cb(s.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
-    }, (e) => console.error(path, e));
+    }, (e) => { console.error(path, e); onError?.(e); });
   },
-  watchDoc(path, cb) {
-    return onSnapshot(doc(db!, path), (d) => { if (!d.metadata.fromCache) meter(path, 1); cb(d.exists() ? ({ id: d.id, ...(d.data() as any) }) : null); }, (e) => console.error(path, e));
+  watchDoc(path, cb, onError) {
+    return onSnapshot(doc(db!, path), (d) => { if (!d.metadata.fromCache) meter(path, 1); cb(d.exists() ? ({ id: d.id, ...(d.data() as any) }) : null); }, (e) => { console.error(path, e); onError?.(e); });
   },
   async count(path, q) {
     const cons: QueryConstraint[] = [];
@@ -83,7 +82,9 @@ const firestoreStore: Store = {
     });
   },
   async upload(path, file) {
-    const r = ref(storage!, path);
+    // photo / file storage is loaded the first time someone uploads
+    const { getStorage, getDownloadURL, ref, uploadBytes } = await import('firebase/storage');
+    const r = ref(getStorage(app!), path);
     await uploadBytes(r, file);
     return getDownloadURL(r);
   },
@@ -130,8 +131,19 @@ const runQuery = (path: string, q?: Q) => {
   return rows;
 };
 const rid = () => Math.random().toString(36).slice(2, 12);
+/** Demo only: make reads of one collection fail, to try the error message (localStorage weehong-demo-fail = "worksheets:failed-precondition"). */
+const demoFail = (path: string) => {
+  try {
+    const v = localStorage.getItem('weehong-demo-fail');
+    if (!v) return null;
+    const [col, code] = v.split(':');
+    return path.split('/')[0] === col ? Object.assign(new Error(code === 'failed-precondition' ? 'The query requires an index. You can create it here: https://console.firebase.google.com/demo' : 'Missing or insufficient permissions.'), { code }) : null;
+  } catch { return null; }
+};
 const demoStore: Store = {
-  watch(path, q, cb) {
+  watch(path, q, cb, onError) {
+    const bad = demoFail(path);
+    if (bad) { setTimeout(() => onError?.(bad), 0); return () => {}; }
     let seen = new Map<string, string>();
     const fire = () => {
       const rows = runQuery(path, q) as any[];
@@ -148,7 +160,9 @@ const demoStore: Store = {
     fire();
     return () => listeners.delete(fire);
   },
-  watchDoc(path, cb) {
+  watchDoc(path, cb, onError) {
+    const bad = demoFail(path);
+    if (bad) { setTimeout(() => onError?.(bad), 0); return () => {}; }
     let last: string | undefined;
     const fire = () => {
       const v = JSON.stringify(docs[path] ?? null);
@@ -160,7 +174,7 @@ const demoStore: Store = {
     return () => listeners.delete(fire);
   },
   async get(path) { meter(path, 1); return docs[path] ? ({ id: idOf(path), ...docs[path] }) : null; },
-  async count(path, q) { const n = runQuery(path, { where: q?.where }).length; meter(path, Math.max(1, Math.ceil(n / 1000))); return n; },
+  async count(path, q) { const bad = demoFail(path); if (bad) throw bad; const n = runQuery(path, { where: q?.where }).length; meter(path, Math.max(1, Math.ceil(n / 1000))); return n; },
   async add(path, data) { const id = rid(); docs[`${path}/${id}`] = clean(data); persist(); return id; },
   async set(path, data, merge = false) { docs[path] = merge ? { ...(docs[path] || {}), ...clean(data) } : clean(data); persist(); },
   async update(path, data) {
@@ -191,14 +205,21 @@ export const resetDemo = () => { docs = demoSeed(); persist(); };
    ask the same thing). After the last user leaves, the listener stays open for KEEP_MS so going back
    to a page within a few minutes costs no new reads. */
 const KEEP_MS = 5 * 60 * 1000;
-interface Shared { value: unknown; has: boolean; subs: Set<(v: any) => void>; off: () => void; timer?: ReturnType<typeof setTimeout> }
+type Open = (push: (v: unknown) => void, fail: (e: unknown) => void) => () => void;
+interface Shared { value: unknown; has: boolean; subs: Set<(v: any) => void>; off: () => void; open: Open; timer?: ReturnType<typeof setTimeout> }
 const shared = new Map<string, Shared>();
-function subscribe(key: string, open: (push: (v: unknown) => void) => () => void, cb: (v: any) => void) {
+function start(key: string, entry: Shared) {
+  entry.off = entry.open(
+    (v) => { entry.value = v; entry.has = true; clearReadError(key); entry.subs.forEach((f) => f(v)); },
+    (e) => addReadError(key, e),
+  );
+}
+function subscribe(key: string, open: Open, cb: (v: any) => void) {
   let e = shared.get(key);
   if (!e) {
-    const entry: Shared = { value: undefined, has: false, subs: new Set(), off: () => {} };
+    const entry: Shared = { value: undefined, has: false, subs: new Set(), off: () => {}, open };
     shared.set(key, entry);
-    entry.off = open((v) => { entry.value = v; entry.has = true; entry.subs.forEach((f) => f(v)); });
+    start(key, entry);
     e = entry;
   }
   if (e.timer) { clearTimeout(e.timer); e.timer = undefined; }
@@ -208,12 +229,48 @@ function subscribe(key: string, open: (push: (v: unknown) => void) => () => void
   return () => {
     entry.subs.delete(cb);
     if (entry.subs.size) return;
-    entry.timer = setTimeout(() => { if (!entry.subs.size) { entry.off(); shared.delete(key); } }, KEEP_MS);
+    entry.timer = setTimeout(() => { if (!entry.subs.size) { entry.off(); shared.delete(key); clearReadError(key); } }, KEEP_MS);
   };
 }
+
+/* ---------------- Read errors ----------------
+   A listener that the server refuses (no permission, an index not deployed yet, quota) would otherwise leave
+   the page on "loading" for ever. Failed reads are collected here; the layout shows them with a retry button. */
+export interface ReadError { key: string; path: string; code: string; message: string; indexUrl?: string }
+const readErrors = new Map<string, ReadError>();
+const errorSubs = new Set<() => void>();
+let errorList: ReadError[] = [];
+const emitErrors = () => { errorList = [...readErrors.values()]; errorSubs.forEach((f) => f()); };
+function addReadError(key: string, e: unknown) {
+  const err = e as { code?: string; message?: string };
+  const message = String(err?.message || e);
+  const code = String(err?.code || '').replace(/^firestore\//, '') || 'unknown';
+  const indexUrl = message.match(/https:\/\/console\.firebase\.google\.com\S*/)?.[0];
+  readErrors.set(key, { key, path: key.replace(/^(doc|count)\|/, '').split('|')[0], code, message, indexUrl });
+  emitErrors();
+}
+function clearReadError(key: string) { if (readErrors.delete(key)) emitErrors(); }
+/** Failed reads right now (empty when everything loads). */
+export function useReadErrors(): ReadError[] {
+  return useSyncExternalStore((f) => { errorSubs.add(f); return () => { errorSubs.delete(f); }; }, () => errorList);
+}
+/** Try every failed read again (after an index is deployed, permissions fixed, or the network is back). */
+export function retryReads() {
+  const keys = [...readErrors.keys()];
+  readErrors.clear();
+  emitErrors();
+  keys.forEach((k) => {
+    if (k.startsWith('count|')) { counts.delete(k.slice(6)); countEpoch++; return; }
+    const e = shared.get(k);
+    if (e) { e.off(); start(k, e); }
+  });
+  countSubs.forEach((f) => f());
+}
+let countEpoch = 0;
+const countSubs = new Set<() => void>();
 const qKey = (path: string, q?: Q) => `${path}|${JSON.stringify(q || {})}`;
 /** store.watch, shared and kept alive. Use this instead of store.watch in components. */
-export const watchShared = <T,>(path: string, q: Q | undefined, cb: (rows: Row<T>[]) => void) => subscribe(qKey(path, q), (push) => store.watch<T>(path, q, push), cb);
+export const watchShared = <T,>(path: string, q: Q | undefined, cb: (rows: Row<T>[]) => void) => subscribe(qKey(path, q), (push, fail) => store.watch<T>(path, q, push, fail), cb);
 const peek = (key: string) => { const e = shared.get(key); return e?.has ? e.value : undefined; };
 
 /* ---------------- React hooks ---------------- */
@@ -226,7 +283,7 @@ export function useCollection<T>(path: string | null, q?: Q): Row<T>[] | null {
   useLayoutEffect(() => {
     if (!path) { setSt({ k: key, rows: [] }); return; }
     setSt({ k: key, rows: (peek(key) as Row<T>[]) ?? null });
-    return subscribe(key, (push) => store.watch<T>(path, q, push), (r) => setSt({ k: key, rows: r }));
+    return subscribe(key, (push, fail) => store.watch<T>(path, q, push, fail), (r) => setSt({ k: key, rows: r }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   if (st.k !== key) return path ? ((peek(key) as Row<T>[]) ?? null) : [];
@@ -239,7 +296,7 @@ export function useDoc<T>(path: string | null): Row<T> | null | undefined {
   useLayoutEffect(() => {
     if (!path) { setSt({ k: key, d: null }); return; }
     setSt({ k: key, d: peek(key) as Row<T> | null | undefined });
-    return subscribe(key, (push) => store.watchDoc<T>(path, push), (d) => setSt({ k: key, d }));
+    return subscribe(key, (push, fail) => store.watchDoc<T>(path, push, fail), (d) => setSt({ k: key, d }));
   }, [key]);
   if (st.k !== key) return path ? (peek(key) as Row<T> | null | undefined) : null;
   return st.d;
@@ -250,16 +307,18 @@ const counts = new Map<string, { n: number; at: number }>();
 export function useCount(path: string | null, q?: Q, refresh: unknown = 0): number | null {
   const key = path ? qKey(path, q) : '';
   const [n, setN] = useState<number | null>(() => counts.get(key)?.n ?? null);
+  // a retry after a failed count asks again
+  const epoch = useSyncExternalStore((f) => { countSubs.add(f); return () => { countSubs.delete(f); }; }, () => countEpoch);
   useLayoutEffect(() => {
     if (!path) { setN(0); return; }
     const c = counts.get(key);
     setN(c?.n ?? null);
     if (c && Date.now() - c.at < 60_000 && !refresh) return;
     let live = true;
-    store.count(path, q).then((v) => { counts.set(key, { n: v, at: Date.now() }); if (live) setN(v); }).catch(() => {});
+    store.count(path, q).then((v) => { counts.set(key, { n: v, at: Date.now() }); clearReadError(`count|${key}`); if (live) setN(v); }).catch((e) => addReadError(`count|${key}`, e));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, refresh]);
+  }, [key, refresh, epoch]);
   return n;
 }
 

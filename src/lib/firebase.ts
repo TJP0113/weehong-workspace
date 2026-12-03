@@ -1,7 +1,6 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, type Firestore } from 'firebase/firestore';
-import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
 const env = import.meta.env;
 
@@ -22,14 +21,12 @@ export const VAPID_KEY = env.VITE_FIREBASE_VAPID_KEY as string;
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let db: Firestore | null = null;
-let storage: FirebaseStorage | null = null;
 
 if (!DEMO) {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   // Offline cache: writes made with a bad connection are kept and sent when the phone is back online.
   db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
-  storage = getStorage(app);
 }
 
-export { app, auth, db, storage };
+export { app, auth, db };

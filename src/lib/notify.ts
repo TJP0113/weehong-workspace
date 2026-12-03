@@ -1,9 +1,11 @@
-import { getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
 import { API_URL, DEMO, app, auth, firebaseConfig, VAPID_KEY } from './firebase';
 import { playSound } from './prefs';
 import { store } from './store';
 import type { Role, Tone } from './types';
 import { now } from './utils';
+
+// push notifications are only needed by people who turn them on: the library is fetched then, not on every page load
+const messaging = () => import('firebase/messaging');
 
 /** to: an email address, or a role (everyone with that role gets it). */
 export async function notify(to: string | { role: Role }, title: string, body: string, href: string, tone: Tone = 'blue', kind = 'mine') {
@@ -14,6 +16,7 @@ export async function notify(to: string | { role: Role }, title: string, body: s
 /** Registers this browser for pop-up notifications (phone and computer). */
 export async function enablePush(email: string): Promise<string> {
   if (DEMO) { playSound(); return '示范模式：只播放提示音，不会真的弹出通知'; }
+  const { getMessaging, getToken, isSupported } = await messaging();
   if (!(await isSupported())) return '这个浏览器不支持弹窗通知。iPhone 请先把系统“加到主画面”，再从主画面打开。';
   if (!VAPID_KEY) return '还没有设定推送密钥（VITE_FIREBASE_VAPID_KEY）';
   const perm = await Notification.requestPermission();
@@ -26,7 +29,9 @@ export async function enablePush(email: string): Promise<string> {
 
 /** While the system is open, show incoming pushes in-app and play the chosen sound. */
 export async function listenForeground(onMsg: (title: string, body: string) => void) {
-  if (DEMO || !(await isSupported()) || Notification.permission !== 'granted') return;
+  if (DEMO || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  const { getMessaging, isSupported, onMessage } = await messaging();
+  if (!(await isSupported())) return;
   onMessage(getMessaging(app!), (m) => {
     playSound();
     onMsg(m.notification?.title || m.data?.title || '', m.notification?.body || m.data?.body || '');
