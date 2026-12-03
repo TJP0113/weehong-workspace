@@ -1,6 +1,6 @@
 /* Building blocks for the liquid-glass page layout: a hero on the blue gradient, glass stat cards,
    and a dark work zone with filter pills, pager and expandable cards with progress rings. */
-import { useState, type ReactNode } from 'react';
+import { cloneElement, Fragment, isValidElement, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { wsTypesLabel, type Worksheet } from '../lib/types';
@@ -9,6 +9,19 @@ import { Icon } from './Icon';
 import { useSlider } from './motion';
 
 
+/** Inner-page titles are written as two lines (<br />) but shown on one: the break becomes a gap that is
+ *  empty in Chinese and a space in English / Malay, so "Rented out" + "4 machines" don't run together. */
+function oneLine(t: ReactNode): ReactNode {
+  if (Array.isArray(t)) return t.map((x, i) => <Fragment key={i}>{oneLine(x)}</Fragment>);
+  if (isValidElement(t)) {
+    if (t.type === 'br') return <span className="hbr" />;
+    const kids = (t.props as { children?: ReactNode }).children;
+    if (t.type === Fragment) return <>{oneLine(kids)}</>;
+    return kids === undefined ? t : cloneElement(t as ReactElement<any>, undefined, oneLine(kids));
+  }
+  return t;
+}
+
 export function PageHero({ kicker, title, sub, actions, photo = false, left, side, label }: {
   kicker?: ReactNode; title: ReactNode; sub?: ReactNode; actions?: ReactNode; photo?: string | false; left?: ReactNode; side?: ReactNode; label?: string;
 }) {
@@ -16,7 +29,7 @@ export function PageHero({ kicker, title, sub, actions, photo = false, left, sid
     <section className={`hero home-hero pagehero ${photo ? '' : 'nophoto'}`} aria-label={label}>
       <div className="hero-col">
         {kicker && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>{kicker}</div>}
-        <h1 data-i18n-join="">{title}</h1>
+        <h1 data-i18n-join="">{oneLine(title)}</h1>
         {sub && <p className="hero-sub">{sub}</p>}
         {actions && <div className="chips">{actions}</div>}
         {left}

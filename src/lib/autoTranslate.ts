@@ -80,7 +80,7 @@ function joinRoot(el: Element) {
   const segs: Text[][] = [[]];
   const walk = (n: Node) => n.childNodes.forEach((c) => {
     if (c.nodeType === 3) segs[segs.length - 1].push(c as Text);
-    else if ((c as Element).tagName === 'BR') segs.push([]);
+    else if ((c as Element).tagName === 'BR' || (c as Element).classList?.contains('hbr')) segs.push([]); // .hbr: a title's line break shown as a space
     else walk(c);
   });
   walk(el);

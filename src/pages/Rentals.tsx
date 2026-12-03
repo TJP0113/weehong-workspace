@@ -64,13 +64,13 @@ export default function Rentals() {
         title={<>租出<br /><b>{n('rented')}</b> 台</>}
         left={<>
           <AutoCountBanner />
-          <GlassStat title="机队状况" items={[
-            { n: n('rented'), unit: '台', label: '在出租', onClick: () => { setView('machines'); setTab('rented'); reset(); }, on: tab === 'rented' },
-            { n: n('idle'), unit: '台', label: '在闲置', onClick: () => { setView('machines'); setTab('idle'); reset(); }, on: tab === 'idle' },
-            { n: n('repair'), unit: '台', label: '在维修', tone: n('repair') ? 'amber' : undefined, onClick: () => { setView('machines'); setTab('repair'); reset(); }, on: tab === 'repair' },
-          ]}>
-            <div className="fleetbar" aria-hidden="true">{[['rented', '#0B1A30'], ['idle', '#D2F45C'], ['repair', '#F0A43A']].map(([k, c]) => <i key={k} style={{ flex: n(k) || 0.0001, background: c }} />)}</div>
-          </GlassStat>
+          <section className="card" aria-label="本月保养">
+            <h2>本月保养</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <div className="ring light" style={{ background: `conic-gradient(#0B1A30 ${due.length ? Math.round(((due.length - thisMonth) / Math.max(1, due.length)) * 100) : 100}%, rgba(255,255,255,0.55) 0)` }}><span><b>{thisMonth}</b><small>台</small></span></div>
+              <div className="two"><b>本月还要保养 {thisMonth} 台</b><span>30 天内共 {due.length} 台 · 供应商机械由供应商负责</span></div>
+            </div>
+          </section>
         </>}
         side={<>
           <section className="card" aria-label="7 天内到期">
@@ -83,13 +83,13 @@ export default function Rentals() {
               </div>
             ))}
           </section>
-          <section className="card" aria-label="本月保养">
-            <h2>本月保养</h2>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <div className="ring light" style={{ background: `conic-gradient(#0B1A30 ${due.length ? Math.round(((due.length - thisMonth) / Math.max(1, due.length)) * 100) : 100}%, rgba(255,255,255,0.55) 0)` }}><span><b>{thisMonth}</b><small>台</small></span></div>
-              <div className="two"><b>本月还要保养 {thisMonth} 台</b><span>30 天内共 {due.length} 台 · 供应商机械由供应商负责</span></div>
-            </div>
-          </section>
+          <GlassStat title="机队状况" items={[
+            { n: n('rented'), unit: '台', label: '在出租', onClick: () => { setView('machines'); setTab('rented'); reset(); }, on: tab === 'rented' },
+            { n: n('idle'), unit: '台', label: '在闲置', onClick: () => { setView('machines'); setTab('idle'); reset(); }, on: tab === 'idle' },
+            { n: n('repair'), unit: '台', label: '在维修', tone: n('repair') ? 'amber' : undefined, onClick: () => { setView('machines'); setTab('repair'); reset(); }, on: tab === 'repair' },
+          ]}>
+            <div className="fleetbar" aria-hidden="true">{[['rented', '#0B1A30'], ['idle', '#D2F45C'], ['repair', '#F0A43A']].map(([k, c]) => <i key={k} style={{ flex: n(k) || 0.0001, background: c }} />)}</div>
+          </GlassStat>
         </>}
       />
       <DarkZone label="机械与订单" bar={<>

@@ -917,3 +917,7 @@ body:has(.actionbar):has(.updbar) .toasts { bottom: calc(var(--abh, 72px) + 28px
 /* 工作表字段 rows sit on light glass: dark text */
 [data-theme='glass'] .frow { color: #0B1A30; }
 [data-theme='glass'] .frow .two span { color: #2E3E56; }
+
+/* the line break of an inner-page title: nothing in Chinese, a space in English and Malay */
+.hbr::before { content: ''; }
+.shell:is([data-lang='en'], [data-lang='ms']) .hbr::before { content: ' '; white-space: pre; }
