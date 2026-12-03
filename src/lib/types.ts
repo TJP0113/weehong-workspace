@@ -237,8 +237,15 @@ export interface Inspection {
   expiry?: string;
   receivedAt?: string;
   worksheetId?: string;
+  /** 顾客确认要验车、想要的日期（CLERK 拿去 PUSPAKOM 网站预约） */
+  wantDate?: string;
+  wantNote?: string;
+  /** PUSPAKOM 预约好的验车日期、地点和预约编号 */
   date?: string;
   place?: string;
+  bookingNo?: string;
+  bookedAt?: string;
+  bookedBy?: string;
   /** kept for the calendar and older screens: booked = has a test date and not passed yet */
   result: InspectionResult;
   stage?: InspStage;
@@ -251,8 +258,9 @@ export interface Inspection {
   sentAt?: string;
   /** after passing: does insurance / road tax need renewing, and is it done */
   renew?: { insurance?: 'todo' | 'done'; roadtax?: 'todo' | 'done'; insuranceExpiry?: string; roadtaxExpiry?: string };
-  /** next 验车到期日 after passing, so the next reminder is ready */
+  /** next 验车到期日, recorded when invoicing a passed vehicle; updates the customer roster */
   nextExpiry?: string;
+  /** older records only (the 完成交车 step was removed) */
   handedAt?: string;
   invoiceNo?: string;
   invoicedAt?: string;
@@ -307,6 +315,8 @@ export interface GeneralSettings {
   vehicles: string[];
   machineKinds: string[];
   partCategories: string[];
+  /** PUSPAKOM 预约网站（CLERK 在这里预约验车） */
+  puspakomUrl?: string;
 }
 
 export type Perm =

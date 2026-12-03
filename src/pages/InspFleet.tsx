@@ -73,7 +73,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
     const mark = { at: now(), by: staff!.name, kind };
     const id = await store.add('inspections', { plate: c.plate, customer: c.customer, model: c.model || '', phone, expiry: c.expiry, date: '', place: '', result: 'unbooked', stage: 'book', note: '', attempt: 1, history: [], notified: [mark], createdAt: now() });
     await store.update(`inspFleet/${c.id}`, { phone, notified: [...(c.notified || []), mark], updatedAt: now() });
-    toast(`已通知 ${c.plate}，已加入验车流程（待预定）`);
+    toast(`已通知 ${c.plate}，已加入验车流程（等顾客确认日期）`);
     return void id;
   };
   const template = () => {

@@ -14,7 +14,7 @@ export interface FleetCar {
 export interface ParsedCar { row: number; plate: string; customer: string; phone: string; model: string; expiry: string }
 
 /** WhatsApp button shows from this many days before the 验车到期日. */
-/** 到期前几天通知顾客预定验车日期、把车送来保养（3 个礼拜） */
+/** 到期前几天通知顾客预约验车日期、把车送来保养（3 个礼拜） */
 export const NOTIFY_DAYS = 21;
 export const plateKey = (p: string) => (p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
