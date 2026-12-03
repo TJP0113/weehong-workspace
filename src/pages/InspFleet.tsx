@@ -1,4 +1,4 @@
-/* 验车顾客名单：Excel 上传车牌和到期日；到期前 14 天，管理员可以用 WhatsApp 通知顾客，通知后自动进入验车流程。 */
+/* 验车顾客名单：Excel 上传车牌和到期日；到期前 3 个礼拜（21 天），管理员可以用 WhatsApp 通知顾客，通知后自动进入验车流程。 */
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';

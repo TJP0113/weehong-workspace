@@ -469,5 +469,20 @@
   "无，直接加入": ["None, added directly", "Tiada, terus ditambah"],
   "同步机械、顾客资料（零件在本系统管理）": ["Syncs machines and customers (parts are managed here)", "Segerak mesin dan pelanggan (alat ganti diurus di sini)"],
   "零件要区分前后、左右时在这里设定选项组，再到仓库给零件选用。": ["Set up position groups here when parts need front/rear or left/right, then choose them for parts in the warehouse.", "Tetapkan kumpulan kedudukan di sini jika alat ganti perlu depan/belakang atau kiri/kanan, kemudian pilih untuk alat ganti di stor."],
-  "这个分类还没有零件。到仓库新增零件，或给零件选这个分类。": ["No parts in this category yet. Add parts in the warehouse or give parts this category.", "Belum ada alat ganti dalam kategori ini. Tambah di stor atau beri kategori ini kepada alat ganti."]
+  "这个分类还没有零件。到仓库新增零件，或给零件选这个分类。": ["No parts in this category yet. Add parts in the warehouse or give parts this category.", "Belum ada alat ganti dalam kategori ini. Tambah di stor atau beri kategori ini kepada alat ganti."],
+  "车已送到厂": ["Car is in the shop", "Kenderaan sudah di bengkel"],
+  "等顾客把车送到厂 · {0} 验车": ["Waiting for the customer to bring the car in · inspection {0}", "Menunggu pelanggan hantar kenderaan · pemeriksaan {0}"],
+  "已预定 {0} 验车，下一步：等顾客把车送到厂保养": ["Inspection booked for {0}; next: wait for the car to come in for service", "Pemeriksaan ditempah {0}; seterusnya: tunggu kenderaan dihantar untuk servis"],
+  "已记录车辆送到厂，已提醒货仓管理员开保养工作表": ["Car arrival recorded; the warehouse was reminded to open a service worksheet", "Ketibaan kenderaan direkod; stor diingatkan untuk buka borang servis"],
+  "{0} 已送到厂，请开保养工作表": ["{0} is in the shop, please open a service worksheet", "{0} sudah di bengkel, sila buka borang servis"],
+  "车送到厂": ["Car brought in", "Kenderaan dihantar"],
+  "顾客送车 · 文员记录": ["Customer brings it · clerk records", "Pelanggan hantar · kerani rekod"],
+  "{0} 到厂，当天开保养工作表": ["Arrived {0}; service worksheet opened that day", "Tiba {0}; borang servis dibuka hari itu"],
+  "等顾客把车送来 · {0} 验车之前": ["Waiting for the car · before the {0} inspection", "Menunggu kenderaan · sebelum pemeriksaan {0}"],
+  "验车前把车送来保养": ["Car comes in for service before the inspection", "Kenderaan dihantar untuk servis sebelum pemeriksaan"],
+  "等车到厂": ["Waiting for car", "Menunggu kenderaan"],
+  "车到了就记录": ["Record when it arrives", "Rekod bila sampai"],
+  "车已送到厂 · {0} 验车": ["Car is in · inspection {0}", "Kenderaan sudah tiba · pemeriksaan {0}"],
+  "验车不通过，要维修 · {0} 验车": ["Failed, needs repair · inspection {0}", "Gagal, perlu dibaiki · pemeriksaan {0}"],
+  "车送到厂当天开保养工作表": ["Service worksheet is opened the day the car comes in", "Borang servis dibuka pada hari kenderaan tiba"]
 }

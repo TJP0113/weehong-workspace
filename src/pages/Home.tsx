@@ -11,12 +11,19 @@ import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { NOTIFY_DAYS, type FleetCar } from '../lib/fleet';
 import { qFleetDue, qInspActive } from '../lib/queries';
-import { expiryLeft, stageLabel, stageOf } from '../lib/inspection';
+import { expiryLeft, failedBefore, stageLabel, stageOf } from '../lib/inspection';
 import { dueCars } from './InspFleet';
 import { enablePush } from '../lib/notify';
 import { store, useCollection, useCount } from '../lib/store';
 import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
 import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today, inShopDays } from '../lib/utils';
+
+/* 验车：已预定日期、车还没送到厂（按验车日期排，快到的先） */
+const awaitingCar = (list: Inspection[]) => list.filter((i) => stageOf(i) === 'service' && !i.receivedAt && !failedBefore(i) && !i.worksheetId).sort((a, b) => ((a.date || '9') < (b.date || '9') ? -1 : 1));
+const carTodo = (i: Inspection): Todo => {
+  const d = i.date ? daysBetween(today(), i.date) : null;
+  return { tone: d !== null && d <= 3 ? 'red' : 'amber', tag: '等车到厂', title: `${i.plate} · ${i.customer}`, sub: `${fmtMD(i.date)} 验车${d !== null ? (d < 0 ? ` · 已过 ${-d} 天` : d === 0 ? ' · 今天' : ` · 还有 ${d} 天`) : ''} · 车还没送来保养`, cta: '车到了就记录', href: `/inspections/${i.id}` };
+};
 
 interface Todo { tone: Tone; tag: string; title: string; sub: string; cta: string; href: string; wsId?: string }
 
@@ -74,16 +81,18 @@ export default function Home() {
     } else if (role === 'warehouse') {
       // worksheets with parts still to come: the warehouse marks them 已领料 when they arrive
       const waiting = open.filter((w) => w.status === 'waiting_parts' || (w.waitingParts || 0) > 0);
-      const unbooked = insp.filter((i) => stageOf(i) === 'service' && !i.worksheetId);
+      // the service worksheet is opened on the day the car comes in (a retest car is already here)
+      const unbooked = insp.filter((i) => stageOf(i) === 'service' && !i.worksheetId && (!!i.receivedAt || failedBefore(i)));
       const pre = orders.filter((o) => o.step === 1 && !o.worksheetId);
       pre.forEach((o) => todos.push({ tone: 'amber', tag: '新', title: `${o.machineCode} 出租前检查`, sub: `${o.no} · ${o.client} · 需要开工作表`, cta: '新建工作表', href: `/worksheets/new?rental=${o.id}` }));
-      unbooked.forEach((i) => todos.push({ tone: 'amber', tag: '新', title: `${i.plate} · ${i.customer}`, sub: `${fmtMD(i.date)} 验车 · 还没安排维修 / 保养`, cta: '新建工作表', href: `/worksheets/new?inspection=${i.id}` }));
+      unbooked.forEach((i) => todos.push({ tone: 'amber', tag: '验车', title: `${i.plate} · ${i.customer}`, sub: `${failedBefore(i) ? '验车不通过，要维修' : '车已送到厂'} · ${fmtMD(i.date)} 验车`, cta: `开${failedBefore(i) ? '维修' : '保养'}工作表`, href: `/worksheets/new?inspection=${i.id}` }));
       waiting.forEach((w) => todos.push(ws(w, '查看待料零件', 'amber', '待料')));
       stats.push({ n: `${pre.length + unbooked.length} 辆`, label: '等建工作表', tone: pre.length + unbooked.length ? 'amber' : undefined }, { n: `${waiting.reduce((a, w) => a + (w.waitingParts || 0), 0)} 项`, label: '待料零件', tone: waiting.length ? 'amber' : undefined }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });
     } else if (role === 'clerk') {
       const mine = open.filter((w) => ['repaired', 'clerk'].includes(w.status));
       inspToday.forEach((i) => todos.push({ tone: 'amber', tag: '今天验车', title: `${i.plate} · ${i.customer}`, sub: stageLabel(i), cta: '打开验车', href: `/inspections/${i.id}` }));
-      insp.filter((i) => stageOf(i) === 'notify' && (expiryLeft(i) ?? 999) <= 30).forEach((i) => todos.push({ tone: 'amber', tag: '验车到期', title: `${i.plate} · ${i.customer}`, sub: `${fmtMD(i.expiry)} 到期 · 用 WhatsApp 通知顾客`, cta: '通知顾客', href: `/inspections/${i.id}` }));
+      awaitingCar(insp).forEach((i) => todos.push(carTodo(i)));
+      insp.filter((i) => stageOf(i) === 'notify' && (expiryLeft(i) ?? 999) <= NOTIFY_DAYS).forEach((i) => todos.push({ tone: 'amber', tag: '验车到期', title: `${i.plate} · ${i.customer}`, sub: `${fmtMD(i.expiry)} 到期 · 用 WhatsApp 通知顾客`, cta: '通知顾客', href: `/inspections/${i.id}` }));
       insp.filter((i) => ['renew', 'handover', 'invoice'].includes(stageOf(i))).forEach((i) => todos.push({ tone: stageOf(i) === 'invoice' ? 'amber' : 'blue', tag: '验车通过', title: `${i.plate} · ${i.customer}`, sub: stageLabel(i), cta: '处理', href: `/inspections/${i.id}` }));
       mine.forEach((w) => todos.push(ws(w, '处理工作表', w.status === 'repaired' ? 'amber' : 'blue')));
       orders.filter((o) => o.step === 2).forEach((o) => todos.push({ tone: 'blue', tag: '租赁', title: `${o.no} · ${o.machineCode} 交机`, sub: `${o.client} · ${fmtMD(o.start)} 交机 · 开单并安排运输`, cta: '处理订单', href: `/rentals/${o.machineCode}` }));
@@ -93,6 +102,7 @@ export default function Home() {
     } else {
       const toReview = open.filter((w) => w.status === 'review');
       toReview.forEach((w) => todos.push(ws(w, '开始检查', 'amber')));
+      awaitingCar(insp).forEach((i) => todos.push(carTodo(i)));
       dueCars(fleet || [], insp || []).forEach((c) => { const d = daysBetween(t0, c.expiry); todos.push({ tone: d < 0 ? 'red' : 'amber', tag: '验车到期', title: `${c.plate} · ${c.customer}`, sub: `${fmtMD(c.expiry)} ${d < 0 ? `已过期 ${-d} 天` : `到期，还有 ${d} 天`} · WhatsApp 通知顾客来保养 / 验车`, cta: '通知顾客', href: '/inspections?view=fleet' }); });
       orders.filter((o) => o.step === 1 && !o.mechanic).forEach((o) => todos.push({ tone: 'blue', tag: '订单', title: `${o.no} · ${o.client}`, sub: '还没委派维修员', cta: '委派', href: `/rentals/${o.machineCode}` }));
       stats.push({ n: `${toReview.length} 张`, label: '等你检查', tone: toReview.length ? 'amber' : undefined }, { n: `${open.filter((w) => (w.waitingParts || 0) > 0).length} 张`, label: '有零件待料', tone: open.some((w) => (w.waitingParts || 0) > 0) ? 'amber' : undefined, href: '/board' }, { n: `${open.length} 张`, label: '进行中的工作表', href: '/board' });

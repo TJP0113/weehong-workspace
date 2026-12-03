@@ -1,4 +1,4 @@
-/* 验车顾客名单：从 Excel / CSV 导入车牌和验车到期日，到期前 14 天提醒用 WhatsApp 通知顾客。 */
+/* 验车顾客名单：从 Excel / CSV 导入车牌和验车到期日，到期前 3 个礼拜（21 天）提醒用 WhatsApp 通知顾客。 */
 
 export interface FleetCar {
   id: string; // plate without spaces, upper case
@@ -14,7 +14,8 @@ export interface FleetCar {
 export interface ParsedCar { row: number; plate: string; customer: string; phone: string; model: string; expiry: string }
 
 /** WhatsApp button shows from this many days before the 验车到期日. */
-export const NOTIFY_DAYS = 14;
+/** 到期前几天通知顾客预定验车日期、把车送来保养（3 个礼拜） */
+export const NOTIFY_DAYS = 21;
 export const plateKey = (p: string) => (p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 const HEAD: Record<keyof Omit<ParsedCar, 'row'>, RegExp> = {

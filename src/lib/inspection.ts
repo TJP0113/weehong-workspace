@@ -1,4 +1,4 @@
-/* 验车流程：通知顾客 → 顾客预定日期 → 维修/保养 → 验车 → 通过（更新保险/路税 → 完成交车 → 开单）
+/* 验车流程：到期前 3 个礼拜通知顾客 → 顾客预定验车日期 → 车送到厂（当天开保养工作表）→ 维修/保养 → 验车 → 通过（更新保险/路税 → 完成交车 → 开单）
    或不通过（上传 Fail Report → 预定下次验车 → 再维修 → 再验车）。 */
 import type { Inspection, InspStage, Tone } from './types';
 import { daysBetween, fmtDate, today } from './utils';
@@ -51,8 +51,8 @@ export function waText(i: Inspection, kind: WaKind) {
   const hi = `您好 ${i.customer}，这里是 WEE HONG。`;
   const last = (i.history || [])[i.history ? i.history.length - 1 : 0];
   switch (kind) {
-    case 'expiry': return `${hi}您的车辆 ${i.plate} 验车（PUSPAKOM）到期日是 ${fmtDate(i.expiry)}。请问哪一天方便把车送来？我们会先帮您保养，再安排送去验车。`;
-    case 'booked': return `${hi}${i.plate} 已预定 ${fmtDate(i.date)} 验车${i.place ? `（${i.place}）` : ''}。验车前我们会先做保养，请在这之前把车送到我们这里。`;
+    case 'expiry': return `${hi}您的车辆 ${i.plate} 验车（PUSPAKOM）到期日是 ${fmtDate(i.expiry)}。请问您想预定哪一天验车？验车前请先把车送到我们工厂做维修 / 保养，保养好后我们再送去验车。`;
+    case 'booked': return `${hi}${i.plate} 已预定 ${fmtDate(i.date)} 验车${i.place ? `（${i.place}）` : ''}。请在验车日期之前把车送到我们工厂做维修 / 保养，保养好后我们再送去验车。`;
     case 'pass': return `${hi}${i.plate} 验车已经通过。我们会通知您取车时间，谢谢！`;
     case 'fail': return `${hi}${i.plate} 这次验车不通过，原因：${last?.note || '—'}。我们会先维修，下次验车日期：${i.date ? fmtDate(i.date) : '待定'}。`;
   }

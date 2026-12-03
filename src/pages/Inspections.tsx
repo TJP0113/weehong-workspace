@@ -33,15 +33,15 @@ export function useInspectionActions() {
       await up(i, { notified: notifiedList, phone, ...(stageOf(i) === 'notify' && kind === 'expiry' ? { stage: 'book' as InspStage } : {}) });
       toast(stageOf(i) === 'notify' && kind === 'expiry' ? '已记录 WhatsApp 通知，下一步：等顾客预定日期' : '已记录 WhatsApp 讯息');
     },
+    // booking only records the inspection date; the worksheet is opened on the day the car comes in
     async book(i: Inspection, date: string, place: string) {
       await up(i, { date, place, result: 'booked', stage: 'service', sentAt: '' });
-      await notify({ role: 'warehouse' }, `${i.plate} 预定 ${date} 验车`, `${i.customer} · 请安排维修 / 保养`, `/inspections/${i.id}`);
-      toast(`已预定 ${date} 验车，下一步：安排维修 / 保养`);
+      toast(`已预定 ${date} 验车，下一步：等顾客把车送到厂保养`);
     },
     async arrived(i: Inspection) {
       await up(i, { receivedAt: today() });
-      await notify({ role: 'warehouse' }, `${i.plate} 已到场`, `${i.customer} · ${fmtMD(i.date)} 验车 · 请开保养工作表`, `/inspections/${i.id}`);
-      toast('已记录车辆到场，下一步：开保养工作表');
+      await notify({ role: 'warehouse' }, `${i.plate} 已送到厂，请开保养工作表`, `${i.customer} · ${fmtMD(i.date)} 验车`, `/worksheets/new?inspection=${i.id}`, 'amber');
+      toast('已记录车辆送到厂，已提醒货仓管理员开保养工作表');
     },
     async toInspect(i: Inspection) {
       await up(i, { stage: 'inspect', sentAt: '' });
@@ -106,15 +106,15 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   const t0 = today();
   const testDay = !i.date || i.date <= t0; // 记录结果 only from the test date on
   const left = i.date ? daysBetween(t0, i.date) : 0;
-  const arrived = !!i.receivedAt || retest; // after a failed test the vehicle is already with us
+  const arrived = !!i.receivedAt || retest || !!cur; // a retest car is already with us; a worksheet means the car came in
   const note = (k: string, text: string) => btns.push(<span key={k} className={big ? 'small muted' : 'kd small'} style={{ alignSelf: 'center' }}>{text}</span>);
   // one button for the current step only
   if (s === 'notify' && edit) btns.push(<button key="wa" className={cls} type="button" onClick={() => setDlg('wa')}><Icon name="bell" />WhatsApp 通知顾客</button>);
   if (s === 'book' && edit) btns.push(<button key="bk" className={cls} type="button" onClick={() => setDlg('book')}>登记{retest ? '复验' : ''}预定日期</button>);
   if (s === 'service') {
     if (!arrived) {
-      if (edit) btns.push(<button key="ar" className={cls} type="button" onClick={() => act.arrived(i)}>车已到场</button>);
-      else note('ar', '等车辆到场');
+      if (edit) btns.push(<button key="ar" className={cls} type="button" onClick={() => act.arrived(i)}>车已送到厂</button>);
+      else note('ar', `等顾客把车送到厂 · ${fmtMD(i.date)} 验车`);
     } else if (!cur) {
       if (can('ws.create')) btns.push(<Link key="ws" className={cls} to={`/worksheets/new?inspection=${i.id}`}>开{retest ? '维修' : '保养'}工作表</Link>);
       else note('ws', `等货仓管理员开${retest ? '维修' : '保养'}工作表`);
@@ -235,7 +235,7 @@ function AddInspection({ onClose }: { onClose: () => void }) {
     onClose();
   };
   return (
-    <Modal title="登记验车" sub="顾客已经联络好要验车时用；还没联络的车辆请放进「顾客名单」，到期前 14 天会提醒" onClose={onClose}>
+    <Modal title="登记验车" sub={`顾客已经联络好要验车时用；还没联络的车辆请放进「顾客名单」，到期前 ${NOTIFY_DAYS} 天（3 个礼拜）会提醒`} onClose={onClose}>
       <div className="grid2">
         <div className="field"><label htmlFor="i-p">车牌</label><input id="i-p" className="input" value={f.plate} onChange={(e) => set('plate', e.target.value)} /></div>
         <div className="field"><label htmlFor="i-c">顾客公司</label><input id="i-c" className="input" value={f.customer} onChange={(e) => set('customer', e.target.value)} /></div>

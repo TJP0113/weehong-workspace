@@ -124,7 +124,8 @@ export default function NewWorksheet() {
     try {
       const a = (mechanics || []).filter((m) => assignees.includes(m.id));
       const id = await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: lines, source, machineCode, assignees: a });
-      if (source?.kind === 'inspection') await store.update(`inspections/${source.id}`, { worksheetId: id });
+      // opening the service worksheet also records that the car has come in, if nobody pressed 车已送到厂
+      if (source?.kind === 'inspection') { const ins = await store.get<Inspection>(`inspections/${source.id}`); await store.update(`inspections/${source.id}`, { worksheetId: id, ...(ins && !ins.receivedAt ? { receivedAt: today() } : {}) }); }
       if (source?.kind === 'rental') await store.update(`rentalOrders/${source.id}`, { worksheetId: id });
       toast('已建立工作表，并通知了维修员');
       nav(`/worksheets/${id}`, { replace: true }); // back from the new worksheet skips the filled-in form
