@@ -80,7 +80,6 @@ export default function Board() {
                   </div>
                   {list.length === 0 && <span className="kd" style={{ padding: '6px 4px' }}>—</span>}
                   {list.map((w) => {
-                    const d = inShopDays(w, fields);
                     return (
                       <button key={w.id} type="button"
                         className={`dkcard ${dragId === w.id ? 'dragging' : ''}`}
@@ -88,10 +87,8 @@ export default function Board() {
                         onDragStart={(e) => { setDragId(w.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', w.id); }}
                         onDragEnd={() => { setDragId(null); setOverKey(null); }}
                         onClick={() => setSelId(w.id)}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-                          <span className="dplate">{w.plate || w.machineCode || w.no}</span>
-                          <span className="num" style={{ fontWeight: 700, fontSize: '0.87rem', color: 'rgba(241,244,249,0.7)' }}>进厂 {d} 天</span>
-                        </div>
+                        {/* 进厂天数 is shown in the slide-out sheet */}
+                        <span><span className="dplate">{w.plate || w.machineCode || w.no}</span></span>
                         <b style={{ fontSize: '0.93rem', lineHeight: 1.35 }}>{w.customer}</b>
                         <span className="kd ell">{w.model}{w.assigneeName ? ` · ${w.assigneeName}` : ''}</span>
                         {HOLD_STATES.includes(w.status) && <span className="dchip hold">{statusOf(statuses, w.status).label}</span>}
