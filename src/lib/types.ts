@@ -103,6 +103,8 @@ export interface Worksheet {
   assignee?: string; // first assigned mechanic (older worksheets only have this)
   assignees?: string[];
   assigneeName?: string; // all assigned names joined with 、
+  /** picture shown at the top of the worksheet (key from lib/vehicles); empty = guessed */
+  vehicleType?: string;
   /** marked 紧急: shown first and in red on every list */
   urgent?: boolean;
   urgentBy?: string;

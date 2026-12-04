@@ -6,6 +6,8 @@ import { BackButton } from '../components/BackButton';
 import { PageHero } from '../components/glass';
 import { Modal, useUi } from '../components/ui';
 import { createWorksheet } from '../lib/actions';
+import { VehicleDialog } from '../components/VehiclePicker';
+import { vehicleDef, vehicleFor, vehicleImg } from '../lib/vehicles';
 import { useApp } from '../lib/app';
 import { store, useCollection } from '../lib/store';
 import { WS_TYPES, wsTypesLabel, type Inspection, type Machine, type Part, type RentalOrder, type Staff, type Worksheet, type WorksheetType } from '../lib/types';
@@ -89,6 +91,14 @@ export default function NewWorksheet() {
 
   const found = history?.[0];
   const mFound = machine?.[0];
+  // picture: the same plate's last worksheet, else a guess from the model once it is known
+  const [vehicleType, setVehicleType] = useState('');
+  const [vehicleTouched, setVehicleTouched] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const modelText = enabled.filter((f) => f.role === 'model').map((f) => values[f.id] || '').join(' ');
+  const plateText = plateField ? values[plateField.id] || '' : '';
+  const shownVehicle = vehicleTouched ? vehicleType
+    : found?.vehicleType || vehicleFor({ model: `${modelText} ${mFound?.kind || ''}`, plate: plateText, machineCode })?.k || '';
   const useFound = () => {
     if (found) { setValues((v) => ({ ...v, ...found.fields, ...(enabled.find((f) => f.role === 'date') ? { [enabled.find((f) => f.role === 'date')!.id]: today() } : {}), ...(enabled.find((f) => f.role === 'mileage') ? { [enabled.find((f) => f.role === 'mileage')!.id]: '' } : {}) })); }
     else if (mFound) { fill({ model: mFound.name, serial: mFound.serial || '', customer: mFound.client || '' }); setMachineCode(mFound.code); }
@@ -106,7 +116,7 @@ export default function NewWorksheet() {
     setBusy(true);
     try {
       const a = (mechanics || []).filter((m) => assignees.includes(m.id));
-      const id = await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: [], source, machineCode, assignees: a });
+      const id = await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: [], source, machineCode, assignees: a, vehicleType: shownVehicle });
       // opening the service worksheet also records that the car has come in, if nobody pressed 车已送到厂
       if (source?.kind === 'inspection') { const ins = await store.get<Inspection>(`inspections/${source.id}`); await store.update(`inspections/${source.id}`, { worksheetId: id, ...(ins && !ins.receivedAt ? { receivedAt: today() } : {}) }); }
       if (source?.kind === 'rental') await store.update(`rentalOrders/${source.id}`, { worksheetId: id });
@@ -176,6 +186,12 @@ export default function NewWorksheet() {
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">类型</span><b style={{ textAlign: 'right' }}>{types.map((k) => WS_TYPES.find((t) => t.key === k)?.label).join(' + ') || '—'}</b></div>
               {source && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">来源</span><b style={{ textAlign: 'right' }}>{source.label}</b></div>}
             </div>
+            <div className="field"><span className="lbl">车辆图片</span>
+              <button type="button" className="vpick" onClick={() => setPicking(true)} aria-label={`车辆图片：${vehicleDef(shownVehicle)?.label || '没有图片'}，选择图片`}>
+                {shownVehicle ? <img src={vehicleImg(shownVehicle, true)} alt="" /> : <span className="vpick-none"><Icon name="camera" size={20} /></span>}
+                <span className="col" style={{ gap: 2, alignItems: 'flex-start' }}><b>{vehicleDef(shownVehicle)?.label || '没有图片'}</b><span className="small muted">{vehicleTouched ? '已选择' : shownVehicle ? '自动选的，可以更换' : '点一下选择'}</span></span>
+              </button>
+            </div>
             <div className="field"><span className="lbl">派给维修员（选填，可多选）</span>
               <div className="chips" role="group" aria-label="派给维修员，可多选">
                 {(mechanics || []).map((m) => { const on = assignees.includes(m.id); return <button key={m.id} type="button" aria-pressed={on} className={`choice ${on ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setAssignees(on ? assignees.filter((x) => x !== m.id) : [...assignees, m.id])}>{on && <Icon name="check" size={13} stroke={3} />}{m.name}</button>; })}
@@ -190,6 +206,7 @@ export default function NewWorksheet() {
         </aside>
       </div>
 
+      {picking && <VehicleDialog value={shownVehicle} onClose={() => setPicking(false)} onSave={(k) => { setVehicleType(k); setVehicleTouched(true); }} />}
     </>
   );
 }

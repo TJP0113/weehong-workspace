@@ -5,7 +5,8 @@ import { customerCodeOf, phoneAfterPick, rememberPhone } from '../lib/customers'
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
-import { TRUCK_PHOTO } from '../components/TruckArt';
+import { HeroVehicle } from '../components/TruckArt';
+import { vehicleFor } from '../lib/vehicles';
 import { Empty, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, WA_KINDS } from '../lib/inspection';
@@ -91,7 +92,7 @@ export default function InspectionDetail() {
             <div className="infochip"><span>工作表</span><b>{linked.length ? `${linked.length} 张` : '还没开'}</b></div>
           </div>
         </div>
-        <div className="hero-photo"><img src={TRUCK_PHOTO} alt="" width={1280} height={487} /></div>
+        <HeroVehicle v={vehicleFor({ vehicleType: linked[0]?.vehicleType, model: i.model, plate: i.plate })} />
       </section>
       {/* on phones the next step comes before the long timeline */}
       {s !== 'done' && <section className="card only-mobile" style={{ marginBottom: 16 }}><h2>下一步</h2><div className="col" style={{ gap: 10 }}><InspActions i={i} ws={latest} big /></div></section>}

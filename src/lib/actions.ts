@@ -18,7 +18,7 @@ const byRole = (fields: FieldDef[], values: Record<string, string>, role: string
 
 export async function createWorksheet(opts: {
   staff: Staff; fields: FieldDef[]; values: Record<string, string>; types: WorksheetType[]; description?: string;
-  parts: Omit<WsPart, 'id'>[]; source?: Worksheet['source']; machineCode?: string; assignees?: Staff[];
+  parts: Omit<WsPart, 'id'>[]; source?: Worksheet['source']; machineCode?: string; assignees?: Staff[]; vehicleType?: string;
 }) {
   const { staff, fields, values } = opts;
   const no = await nextNo('WS');
@@ -26,7 +26,7 @@ export async function createWorksheet(opts: {
   const customerCode = await customerCodeOf(byRole(fields, values, 'customer'));
   const id = await store.add('worksheets', {
     no, type: opts.types[0], types: opts.types, status: 'pending', statusSince: t, fields: values,
-    plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), customerLower: byRole(fields, values, 'customer').toLowerCase(), customerCode, model: byRole(fields, values, 'model'),
+    plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), vehicleType: opts.vehicleType || '', customerLower: byRole(fields, values, 'customer').toLowerCase(), customerCode, model: byRole(fields, values, 'model'),
     serial: byRole(fields, values, 'serial'), mileage: byRole(fields, values, 'mileage'),
     description: opts.description || '', createdBy: staff.id, createdByName: staff.name, createdAt: t, updatedAt: t,
     assignee: opts.assignees?.[0]?.id || null, assignees: (opts.assignees || []).map((a) => a.id), assigneeName: (opts.assignees || []).map((a) => a.name).join('、') || null,

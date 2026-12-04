@@ -21,7 +21,9 @@ import { AddPartDialog } from '../components/AddPartDialog';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
-import { TRUCK_PHOTO } from '../components/TruckArt';
+import { HeroVehicle } from '../components/TruckArt';
+import { VehicleDialog } from '../components/VehiclePicker';
+import { vehicleFor } from '../lib/vehicles';
 import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Pill, useUi } from '../components/ui';
 import { addEntry, addPhoto, changeStatus, editEntry, recountParts, review } from '../lib/actions';
@@ -57,6 +59,7 @@ export default function WorksheetDetail() {
   const [adding, setAdding] = useState(false);
   const [editInfo, setEditInfo] = useState(false);
   const [assigning, setAssigning] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [reviewNote, setReviewNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -75,6 +78,9 @@ export default function WorksheetDetail() {
 
   const s = statusOf(statuses, ws.status);
   const closed = ws.status === 'closed';
+  const vehicle = vehicleFor(ws);
+  // anyone who may edit the worksheet details may change its picture
+  const canPick = !closed && can('ws.create');
   const flowIdx = Math.max(0, FLOW.indexOf(HOLD_STATES.includes(ws.status) ? 'repairing' : ws.status === 'repaired' ? 'clerk' : ws.status));
   const next = NEXT_STEP[ws.status];
   const nextOwner = next ? statusOf(statuses, next[0]).owner : null;
@@ -237,8 +243,8 @@ export default function WorksheetDetail() {
             <div className="infochip"><span>维修事项</span><b>{entries?.length ?? 0} 条</b></div>
           </div>
         </div>
-        {/* the truck picture only for vehicles; machines (excavators, forklifts…) get no picture rather than a wrong one */}
-        {ws.plate && <div className="hero-photo"><img src={TRUCK_PHOTO} alt="" width={1280} height={487} /></div>}
+        {/* the picked picture, or one guessed from the model; a machine with nothing to go on gets none rather than a wrong one */}
+        {(vehicle || canPick) && <HeroVehicle v={vehicle} onChange={canPick ? () => setPicking(true) : undefined} />}
       </section>
 
       <section className="card flow" aria-label="工作表流程">
@@ -413,6 +419,7 @@ export default function WorksheetDetail() {
         </div>
       )}
       {assigning && <AssignDialog w={ws} onClose={() => setAssigning(false)} />}
+      {picking && <VehicleDialog value={ws.vehicleType || vehicle?.k || ''} onClose={() => setPicking(false)} onSave={async (k) => { await store.update(`worksheets/${ws.id}`, { vehicleType: k }); toast(k ? '已更换车辆图片' : '已改回自动图片'); }} />}
       {adding && parts && <AddPartDialog title={`${ws.no} · ${ws.plate || ws.model || ''}`} onClose={() => setAdding(false)} onAdd={async (ls) => {
         await Promise.all(ls.map((l) => store.add(`worksheets/${ws.id}/parts`, l)));
         await recountParts(ws.id, [...parts, ...ls.map((l, i) => ({ ...l, id: `n${i}` }))]);

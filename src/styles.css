@@ -962,3 +962,21 @@ button.infochip.edit:hover { border-color: rgba(11, 26, 48, 0.35); }
 button.infochip.edit svg { opacity: 0.55; }
 .linkbtn { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--lime); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media (max-width: 760px) { .gbtn { min-height: 36px; padding: 0 12px; } }
+
+/* vehicle pictures */
+.hero-photo img { max-height: 300px; width: auto; max-width: 100%; margin-left: auto; object-fit: contain; }
+.hero-photo.tall { max-width: 360px; }
+.vchange { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; position: relative; border-radius: 18px; }
+.vchange-tag { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: rgba(11, 26, 48, 0.78); color: #fff; opacity: 0; transition: opacity 0.15s; }
+.vchange:hover .vchange-tag, .vchange:focus-visible .vchange-tag { opacity: 1; }
+@media (hover: none) { .vchange-tag { opacity: 1; } }
+/* picker: pictures sit on a pale tile, the picked one gets the lime ring */
+.vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.vtile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px 8px; border-radius: 16px; border: 1px solid rgba(11, 26, 48, 0.12); background: rgba(255, 255, 255, 0.7); font: inherit; font-size: 0.8rem; color: #0B1A30; cursor: pointer; }
+.vtile img { width: 100%; height: 64px; object-fit: contain; }
+.vtile:hover { border-color: rgba(11, 26, 48, 0.3); }
+.vtile.on { border-color: #0B1A30; box-shadow: 0 0 0 3px #D2F45C; background: #fff; font-weight: 700; }
+.vpick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px 8px 8px; border-radius: 16px; border: 1px solid rgba(11, 26, 48, 0.14); background: rgba(255, 255, 255, 0.6); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.vpick img { width: 96px; height: 52px; object-fit: contain; flex: none; }
+.vpick-none { width: 96px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 10px; border: 1px dashed rgba(11, 26, 48, 0.25); color: rgba(11, 26, 48, 0.5); }
+@media (max-width: 520px) { .vgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vtile { font-size: 0.72rem; padding: 8px 4px 6px; } .vtile img { height: 44px; } }
