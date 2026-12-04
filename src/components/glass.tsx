@@ -22,11 +22,13 @@ function oneLine(t: ReactNode): ReactNode {
   return t;
 }
 
-export function PageHero({ kicker, title, sub, actions, photo = false, left, side, label }: {
+export function PageHero({ kicker, title, sub, actions, photo = false, art, left, side, label }: {
   kicker?: ReactNode; title: ReactNode; sub?: ReactNode; actions?: ReactNode; photo?: string | false; left?: ReactNode; side?: ReactNode; label?: string;
+  /** a picture element of its own (e.g. the vehicle picked on 新建工作表) in place of `photo` */
+  art?: ReactNode;
 }) {
   return (
-    <section className={`hero home-hero pagehero ${photo ? '' : 'nophoto'}`} aria-label={label}>
+    <section className={`hero home-hero pagehero ${photo || art ? '' : 'nophoto'}`} aria-label={label}>
       <div className="hero-col">
         {kicker && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>{kicker}</div>}
         <h1 data-i18n-join="">{oneLine(title)}</h1>
@@ -35,6 +37,7 @@ export function PageHero({ kicker, title, sub, actions, photo = false, left, sid
         {left}
       </div>
       {photo && <div className="hero-photo"><img src={photo} alt="" width={1280} height={487} /></div>}
+      {art}
       {side && <div className="hero-col right">{side}</div>}
     </section>
   );

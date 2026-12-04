@@ -7,6 +7,7 @@ import { PageHero } from '../components/glass';
 import { Modal, useUi } from '../components/ui';
 import { createWorksheet } from '../lib/actions';
 import { VehicleDialog } from '../components/VehiclePicker';
+import { HeroVehicle } from '../components/TruckArt';
 import { vehicleDef, vehicleFor, vehicleImg } from '../lib/vehicles';
 import { useApp } from '../lib/app';
 import { store, useCollection } from '../lib/store';
@@ -132,7 +133,9 @@ export default function NewWorksheet() {
   return (
     <>
       <div className="wshead"><BackButton fallback="/worksheets" /><span className="gchip">按步骤填写，右边会显示将建立的内容</span></div>
-      <PageHero label="新建工作表" title={<>新建<br />工作表</>} />
+      {/* the picture picked (or guessed) for this vehicle shows here straight away, like on the worksheet itself */}
+      <PageHero label="新建工作表" title={<>新建<br />工作表</>}
+        art={shownVehicle ? <HeroVehicle v={vehicleDef(shownVehicle)} onChange={() => setPicking(true)} /> : undefined} />
       <div className="row">
         <div className="col grow" style={{ gap: 20 }}>
           <section className="card">
@@ -200,7 +203,7 @@ export default function NewWorksheet() {
             </div>
             <div className="field"><label htmlFor="desc">故障描述 / 顾客要求</label><textarea id="desc" className="input" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="例如：刹车有异声，顺便保养" /></div>
             {missing.length > 0 && <span className="small" style={{ color: 'var(--amber-ink)' }}>还没填：{missing.map((f) => f.label).join('、')}</span>}
-            <button className="btn big" type="button" disabled={busy || missing.length > 0 || types.length === 0} onClick={submit}>{busy ? '建立中…' : '建立工作表并通知维修员'}</button>
+            <button className="btn big" style={{ whiteSpace: 'normal', height: 'auto', minHeight: 56, padding: '12px 20px', lineHeight: 1.25 }} type="button" disabled={busy || missing.length > 0 || types.length === 0} onClick={submit}>{busy ? '建立中…' : '建立工作表并通知维修员'}</button>
             <span className="small muted">建立后状态为“待维修”，出现在工作表看板。零件在工作表里按「加入零件」添加。</span>
           </section>
         </aside>
