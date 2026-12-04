@@ -14,6 +14,7 @@ export const VEHICLES: VehicleDef[] = [
   { k: 'curtain-l', label: '帆布货车 · 大', group: '车辆', w: 1400, h: 626 },
   { k: 'flatbed', label: '平板货车', group: '车辆', w: 1400, h: 583, words: /平板|flatbed|cargo/i },
   { k: 'crane', label: '吊车货车', group: '车辆', w: 1400, h: 684, words: /吊车|crane|hiab|unic|palfinger/i },
+  { k: 'crane-l', label: '吊车货车 · 三轴', group: '车辆', w: 1223, h: 728 },
   { k: 'tipper', label: '翻斗车', group: '车辆', w: 1400, h: 646, words: /翻斗|tipper|dump/i },
   { k: 'aerial', label: '高空作业车', group: '车辆', w: 1400, h: 705, words: /高空|aerial|skylift|bucket/i },
   { k: 'prime', label: '拖车头', group: '车辆', w: 1400, h: 861, words: /拖车头|prime ?mover|tractor head/i },

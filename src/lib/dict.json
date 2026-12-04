@@ -746,5 +746,6 @@
   "自动选的，可以更换": ["Picked automatically; you can change it", "Dipilih secara automatik; boleh ditukar"],
   "点一下选择": ["Tap to pick", "Ketik untuk pilih"],
   "车辆图片：{0}，更换图片": ["Vehicle picture: {0}, change picture", "Gambar kenderaan: {0}, tukar gambar"],
-  "查看看板": ["View the job board", "Lihat papan kerja"]
+  "查看看板": ["View the job board", "Lihat papan kerja"],
+  "吊车货车 · 三轴": ["Crane truck · 3 axles", "Lori kren · 3 gandar"]
 }
