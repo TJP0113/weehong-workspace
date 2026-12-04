@@ -64,7 +64,7 @@ export default function Search() {
         <section key={g.name} className="card" style={{ gap: 8 }}>
           <h2>{g.name} <span className="muted" style={{ fontWeight: 400 }}>{g.items.length}</span></h2>
           {g.items.slice(0, 20).map((it, i) => (
-            <Link key={i} to={it.href} className="sub" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto 16px', alignItems: 'center', gap: 12, minHeight: 56, textDecoration: 'none' }}>
+            <Link key={i} to={it.href} className="sub hitrow" style={{ minHeight: 56, textDecoration: 'none' }}>
               <span className="two"><b className="ell">{it.title}</b><span className="ell">{it.sub}</span></span>
               <Pill tone={it.tone}>{it.status}</Pill>
               <Icon name="right" />

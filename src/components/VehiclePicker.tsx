@@ -13,7 +13,7 @@ export function VehicleGrid({ value, onPick }: { value: string; onPick: (k: stri
       {groups.map((g) => (
         <div key={g} className="col" style={{ gap: 8 }}>
           <span className="small muted">{g}</span>
-          <div className="vgrid" role="radiogroup" aria-label={`${g}图片`}>
+          <div className="vgrid" role="radiogroup" aria-label={g === '车辆' ? '车辆图片' : '机械图片'}>
             {VEHICLES.filter((v) => v.group === g).map((v) => (
               <button key={v.k} type="button" role="radio" aria-checked={value === v.k} className={`vtile ${value === v.k ? 'on' : ''}`} onClick={() => onPick(value === v.k ? '' : v.k)}>
                 <img src={vehicleImg(v.k, true)} alt="" loading="lazy" />

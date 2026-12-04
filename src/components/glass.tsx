@@ -48,7 +48,8 @@ export function GlassStat({ title, items, children, label }: { title: string; it
   return (
     <section className="card" aria-label={label || title}>
       <h2>{title}</h2>
-      <div className="bignums">
+      {/* the wrapper measures the card, so the numbers go two per row whenever the card is narrow (not only on phones) */}
+      <div className="bnwrap"><div className="bignums">
         {items.map((x) => {
           const inner = <><b className="num">{x.n}{x.unit && <small style={{ fontSize: '0.85rem', fontWeight: 600, marginLeft: 3 }}>{x.unit}</small>}</b><span>{x.label}</span></>;
           const cls = `${x.tone || ''} ${x.on ? 'on' : ''}`;
@@ -56,7 +57,7 @@ export function GlassStat({ title, items, children, label }: { title: string; it
           if (x.onClick) return <button key={x.label} type="button" className={`bn ${cls}`} aria-pressed={!!x.on} onClick={x.onClick}>{inner}</button>;
           return <div key={x.label} className={cls}>{inner}</div>;
         })}
-      </div>
+      </div></div>
       {children}
     </section>
   );
