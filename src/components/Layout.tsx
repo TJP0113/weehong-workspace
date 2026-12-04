@@ -27,7 +27,7 @@ export function useOpenWorksheets() {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { staff, role, statuses, general, signOut } = useApp();
+  const { staff, role, statuses, general, signOut, can } = useApp();
   const [prefs] = usePrefs();
   const nav = useNavigate();
   const { toast } = useUi();
@@ -75,7 +75,8 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const items: { to: string; label: string; n?: number; red?: boolean }[] = [
     { to: '/', label: '我的工作', n: counts.home, red: true },
-    { to: '/board', label: '看板', n: counts.board, red: true },
+    // the board is for the people who run the floor (default 管理员 and 文员; see 设置 · 人员与角色)
+    ...(can('board.view') ? [{ to: '/board', label: '看板', n: counts.board, red: true }] : []),
     { to: '/worksheets', label: '工作表' },
     { to: '/inspections', label: '验车', n: counts.insp },
     { to: '/rentals', label: '租赁' },

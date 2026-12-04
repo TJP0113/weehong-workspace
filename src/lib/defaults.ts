@@ -59,6 +59,7 @@ export const DEFAULT_PERMISSIONS: Permissions = {
   'ws.status': ['admin', 'mechanic', 'clerk'],
   'ws.review': ['admin'],
   'ws.assign': ['admin', 'warehouse'],
+  'board.view': ['admin', 'clerk'],
   'rent.order': ['admin'],
   'rent.ship': ['admin', 'clerk'],
   'rent.renew': ['admin', 'clerk'],

@@ -350,6 +350,7 @@ export type Perm =
   | 'ws.status'
   | 'ws.review'
   | 'ws.assign'
+  | 'board.view'
   | 'rent.order'
   | 'rent.ship'
   | 'rent.renew'
@@ -369,6 +370,7 @@ export const PERM_GROUPS: { group: string; items: { key: Perm; label: string }[]
       { key: 'ws.status', label: '更新工作状态' },
       { key: 'ws.review', label: '检查工作表、结案' },
       { key: 'ws.assign', label: '更换维修员、标为紧急' },
+      { key: 'board.view', label: '查看看板' },
     ],
   },
   {

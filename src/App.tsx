@@ -25,7 +25,7 @@ const WorksheetDetail = lazyPage(() => import('./pages/WorksheetDetail'));
 const Worksheets = lazyPage(() => import('./pages/Worksheets'));
 
 export default function App() {
-  const { ready, authUser, staff } = useApp();
+  const { ready, authUser, staff, can } = useApp();
   const loc = useLocation();
   if (!ready) return <Loading page />;
   if (!authUser) return <Login />;
@@ -39,7 +39,7 @@ export default function App() {
       <Suspense fallback={<Loading page />}>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/board" element={<Board />} />
+        <Route path="/board" element={can('board.view') ? <Board /> : <Navigate to="/" replace />} />
         <Route path="/worksheets" element={<Worksheets />} />
         <Route path="/worksheets/new" element={<NewWorksheet />} />
         <Route path="/worksheets/:id" element={<WorksheetDetail />} />
