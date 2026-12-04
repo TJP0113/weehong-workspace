@@ -981,3 +981,6 @@ button.infochip.edit svg { opacity: 0.55; }
 .vpick-none { width: 96px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 10px; border: 1px dashed rgba(11, 26, 48, 0.25); color: rgba(11, 26, 48, 0.5); }
 @media (max-width: 520px) { .vgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vtile { font-size: 0.72rem; padding: 8px 4px 6px; } .vtile img { height: 44px; } }
 @media (max-width: 760px) { .pagehero .hero-photo { max-width: 300px; } .pagehero .hero-photo img { max-height: 120px; } }
+/* a picture in an inner-page header sits on the right edge, like on the worksheet page */
+.pagehero .hero-photo { margin-left: auto; align-self: flex-end; }
+@media (max-width: 760px) { .pagehero .hero-photo { margin: 0 0 0 auto; } }
