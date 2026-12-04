@@ -34,6 +34,7 @@ export function UrgentButton({ w, className = 'btn ghost sm' }: { w: Worksheet; 
 
 export function AssignDialog({ w, onClose }: { w: Worksheet; onClose: () => void }) {
   const { toast } = useUi();
+  const { staff } = useApp();
   const mechanics = useCollection<Staff>('users', { where: [['role', '==', 'mechanic'], ['active', '==', true]] });
   const [sel, setSel] = useState<string[]>(assigneesOf(w));
   const [busy, setBusy] = useState(false);
@@ -44,7 +45,7 @@ export function AssignDialog({ w, onClose }: { w: Worksheet; onClose: () => void
     const mechs = (mechanics || []).filter((m) => sel.includes(m.id));
     // keep the order people were picked in, so the first one stays the main mechanic
     mechs.sort((a, b) => sel.indexOf(a.id) - sel.indexOf(b.id));
-    await setAssignees(w, mechs);
+    await setAssignees(w, mechs, staff!);
     const added = mechs.filter((m) => !before.includes(m.id));
     toast(mechs.length ? `维修员改为 ${mechs.map((m) => m.name).join('、')}${added.length ? `，已通知 ${added.map((m) => m.name).join('、')}` : ''}` : '已取消派工');
     onClose();

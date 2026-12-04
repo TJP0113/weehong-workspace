@@ -1012,3 +1012,11 @@ h1, h2, h3 { overflow-wrap: break-word; }
   .frow .f-req { justify-self: start; }
   .frow .f-on { justify-self: end; }
 }
+
+/* 变更记录: time · who · what, status changes in bold */
+.loglist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.loglist li { display: grid; grid-template-columns: 104px 76px minmax(0, 1fr); gap: 10px; padding: 7px 0; font-size: 0.86rem; border-top: 1px solid rgba(11, 26, 48, 0.08); align-items: baseline; }
+.loglist li:first-child { border-top: 0; }
+.loglist .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loglist .what { overflow-wrap: anywhere; }
+@media (max-width: 520px) { .loglist li { grid-template-columns: auto minmax(0, 1fr); } .loglist .what { grid-column: 1 / -1; } }

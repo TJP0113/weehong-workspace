@@ -77,16 +77,24 @@ export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: s
   }
 }
 
+/** One line in a worksheet's 变更记录: who changed what (status changes are logged by changeStatus). */
+export async function logChange(wsId: string, staff: Pick<Staff, 'id' | 'name'>, text: string) {
+  await store.add(`worksheets/${wsId}/logs`, { kind: 'change', text, by: staff.id, byName: staff.name, at: now() });
+}
+const short = (s: string, n = 24) => (s.length > n ? `${s.slice(0, n)}…` : s);
+
 export async function addEntry(wsId: string, staff: Staff, text: string, photos: { url: string; path: string }[] = [], needConfirm = false) {
   const t = now();
   await store.add(`worksheets/${wsId}/entries`, { text, photos, ...(needConfirm ? { confirm: 'pending' } : {}), by: staff.id, byName: staff.name, role: staff.role, at: t });
   await store.update(`worksheets/${wsId}`, { updatedAt: t });
+  await logChange(wsId, staff, `新增维修事项「${short(text || '照片')}」${needConfirm ? '（需顾客确认）' : ''}`);
 }
 
-export async function editEntry(wsId: string, entryId: string, text: string, photos: { url: string; path: string }[]) {
+export async function editEntry(wsId: string, entryId: string, text: string, photos: { url: string; path: string }[], staff?: Staff) {
   const t = now();
   await store.update(`worksheets/${wsId}/entries/${entryId}`, { text, photos, editedAt: t });
   await store.update(`worksheets/${wsId}`, { updatedAt: t });
+  if (staff) await logChange(wsId, staff, `修改维修事项「${short(text || '照片')}」`);
 }
 
 export async function recountParts(wsId: string, parts: WsPart[]) {
@@ -99,6 +107,7 @@ export async function addPhoto(ws: Worksheet, staff: Staff, file: File) {
   const url = await store.upload(path, small);
   const photos = [...(ws.photos || []), { url, path, at: now(), by: staff.name }];
   await store.update(`worksheets/${ws.id}`, { photos, updatedAt: now() });
+  await logChange(ws.id, staff, '上传维修照片');
   return { url, path };
 }
 
@@ -119,11 +128,12 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 /** Change who repairs this worksheet. Mechanics newly added are notified. */
-export async function setAssignees(ws: Worksheet, mechs: Staff[]) {
+export async function setAssignees(ws: Worksheet, mechs: Staff[], staff?: Staff) {
   const before = assigneesOf(ws);
   const ids = mechs.map((m) => m.id);
   const names = mechs.map((m) => m.name).join('、');
   await store.update(`worksheets/${ws.id}`, { assignee: ids[0] || null, assignees: ids, assigneeName: names || null, updatedAt: now() });
+  if (staff) await logChange(ws.id, staff, names ? `维修员：${ws.assigneeName || '未派工'} → ${names}` : `取消派工（原本 ${ws.assigneeName || '—'}）`);
   const added = ids.filter((id) => !before.includes(id));
   await Promise.all(added.map((id) => notify(id, `${ws.no} 派给你了${ws.urgent ? '（紧急）' : ''}`, `${ws.customer || ''} · ${ws.plate || ws.model || ''}`, `/worksheets/${ws.id}`, ws.urgent ? 'red' : 'blue')));
   return { before };
@@ -132,6 +142,7 @@ export async function setAssignees(ws: Worksheet, mechs: Staff[]) {
 /** Mark a worksheet urgent (or not). Its mechanics — or all mechanics when nobody is assigned — and the admin are told. */
 export async function setUrgent(ws: Worksheet, on: boolean, staff: Staff) {
   await store.update(`worksheets/${ws.id}`, { urgent: on, urgentBy: on ? staff.name : null, urgentAt: on ? now() : null, updatedAt: now() });
+  await logChange(ws.id, staff, on ? '标为紧急' : '取消紧急');
   if (!on) return;
   const who: (string | { role: Role })[] = assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
   // the admins hear about it too, unless an admin marked it

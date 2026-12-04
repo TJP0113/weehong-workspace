@@ -84,9 +84,14 @@ service cloud.firestore {
         allow create: if can('ws.parts', ['admin', 'warehouse']) || can('ws.create', ['admin', 'warehouse']);
         allow update, delete: if can('ws.parts', ['admin', 'warehouse']);
       }
+      // 变更记录：只能新增，不能改或删
+      match /logs/{doc} {
+        allow read: if staff();
+        allow create: if staff() && request.resource.data.by == email();
+      }
       match /{sub}/{doc} {
         allow read: if staff();
-        allow write: if staff() && sub != 'parts';
+        allow write: if staff() && sub != 'parts' && sub != 'logs';
       }
     }
     match /rentalOrders/{id} {

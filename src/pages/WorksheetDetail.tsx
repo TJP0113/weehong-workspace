@@ -23,10 +23,10 @@ import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
 import { HeroVehicle } from '../components/TruckArt';
 import { VehicleDialog } from '../components/VehiclePicker';
-import { vehicleFor } from '../lib/vehicles';
+import { vehicleDef, vehicleFor } from '../lib/vehicles';
 import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Pill, useUi } from '../components/ui';
-import { addEntry, addPhoto, changeStatus, editEntry, recountParts, review } from '../lib/actions';
+import { addEntry, addPhoto, changeStatus, editEntry, logChange, recountParts, review } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
@@ -60,6 +60,7 @@ export default function WorksheetDetail() {
   const [editInfo, setEditInfo] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [showAllLogs, setShowAllLogs] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [reviewNote, setReviewNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -111,8 +112,10 @@ export default function WorksheetDetail() {
   };
   const saveInfo = async () => {
     const merged = { ...ws.fields, ...vals };
+    const diff = fields.filter((f) => (ws.fields?.[f.id] || '') !== (merged[f.id] || '')).map((f) => `${f.label}：${ws.fields?.[f.id] || '—'} → ${merged[f.id] || '—'}`);
     const byRole = (r: string) => { const f = fields.find((x) => x.role === r); return f ? merged[f.id] || '' : ''; };
     await store.update(`worksheets/${ws.id}`, { fields: merged, plate: byRole('plate'), customer: byRole('customer'), customerLower: byRole('customer').toLowerCase(), customerCode: await customerCodeOf(byRole('customer')), model: byRole('model'), serial: byRole('serial'), mileage: byRole('mileage'), updatedAt: new Date().toISOString() });
+    if (diff.length) await logChange(ws.id, staff!, `修改资料 · ${diff.join('；')}`);
     setEditInfo(false);
     toast('已保存资料');
   };
@@ -132,6 +135,7 @@ export default function WorksheetDetail() {
   const canAnswer = !closed && (role === 'admin' || role === 'clerk' || role === 'mechanic');
   const answer = async (e: WsEntry, ok: boolean) => {
     await store.update(`worksheets/${ws.id}/entries/${e.id}`, { confirm: ok ? 'yes' : 'no', confirmBy: staff!.name, confirmAt: new Date().toISOString() });
+    await logChange(ws.id, staff!, `记录顾客${ok ? '同意' : '不同意'}「${e.text.slice(0, 24)}」`);
     const stillPending = (entries || []).some((x) => x.id !== e.id && x.confirm === 'pending');
     if (!stillPending && ws.status === 'waiting_customer') {
       const undo = await changeStatus(ws, 'repairing', staff!, statuses, '顾客已确认');
@@ -144,6 +148,7 @@ export default function WorksheetDetail() {
     if (!(await confirm({ title: '删除这条维修事项？', body: `「${e.text.slice(0, 40)}${e.text.length > 40 ? '…' : ''}」${e.photos?.length ? `和 ${e.photos.length} 张照片` : ''}会从工作表拿掉。`, ok: '删除', danger: true }))) return;
     const { id: eid, ...data } = e;
     await store.remove(`worksheets/${ws.id}/entries/${eid}`);
+    await logChange(ws.id, staff!, `删除维修事项「${e.text.slice(0, 24)}${e.text.length > 24 ? '…' : ''}」`);
     // the last note still waiting for the customer is gone: the worksheet no longer waits for the customer
     const stillPending = (entries || []).some((x) => x.id !== eid && x.confirm === 'pending');
     let undoStatus: (() => Promise<void>) | undefined;
@@ -176,7 +181,7 @@ export default function WorksheetDetail() {
   const saveEdit = async () => {
     if (!editId) return;
     if (!editText.trim() && !editPhotos.length) { toast('维修事项不能是空的'); return; }
-    await editEntry(ws.id, editId, editText.trim(), editPhotos);
+    await editEntry(ws.id, editId, editText.trim(), editPhotos, staff!);
     setEditId(null);
     toast('已修改维修事项');
   };
@@ -282,18 +287,20 @@ export default function WorksheetDetail() {
                   <dl className="dgrid"><div><dt>编号</dt><dd>{p.code || '—'}</dd></div>{p.note && <div><dt>备注</dt><dd>{p.note}</dd></div>}{p.state === 'waiting' && <div><dt>到货</dt><dd>已通知仓库管理员；到货后由仓库标为已领料，会通知维修员和管理员</dd></div>}</dl>
                   {can('ws.parts') && !closed && (
                     <div className="chips">
-                      <button className="btn ghost sm" type="button" onClick={async () => { const q = prompt('数量', String(p.qty)); if (q && Number(q) > 0) await store.update(`worksheets/${ws.id}/parts/${p.id}`, { qty: Number(q) }); }}>修改数量</button>
+                      <button className="btn ghost sm" type="button" onClick={async () => { const q = prompt('数量', String(p.qty)); if (q && Number(q) > 0 && Number(q) !== p.qty) { await store.update(`worksheets/${ws.id}/parts/${p.id}`, { qty: Number(q) }); await logChange(ws.id, staff!, `${p.name} 数量 ${p.qty} → ${Number(q)}${p.unit || ''}`); } }}>修改数量</button>
                       <button className="btn ghost sm" type="button" onClick={async () => {
                         const st: WsPart['state'] = p.state === 'waiting' ? 'issued' : 'waiting';
                         const after = parts.map((x) => (x.id === p.id ? { ...x, state: st } : x));
                         await store.update(`worksheets/${ws.id}/parts/${p.id}`, { state: st });
                         await recountParts(ws.id, after);
+                        await logChange(ws.id, staff!, `${p.name} 标为${st === 'waiting' ? '待料' : '已领料'}`);
                         if (st === 'waiting') { await notifyShort(ws, [p]); toast(`${p.name} 标为待料，已通知仓库订货`); }
                         else { const who = await notifyArrived(ws, [p], after.filter((x) => x.state === 'waiting').length); toast(`${p.name} 已领料，已通知${who}`); }
                       }}>{p.state === 'waiting' ? '标为已领料' : '标为待料'}</button>
                       <button className="btn ghost sm" type="button" onClick={async () => {
                         await store.remove(`worksheets/${ws.id}/parts/${p.id}`);
                         await recountParts(ws.id, parts.filter((x) => x.id !== p.id));
+                        await logChange(ws.id, staff!, `移除零件 ${p.name}`);
                         toast(`已移除 ${p.name}`, async () => { const { id: _i, ...rest } = p; await store.add(`worksheets/${ws.id}/parts`, rest); await recountParts(ws.id, parts); });
                       }}>移除</button>
                     </div>
@@ -363,13 +370,24 @@ export default function WorksheetDetail() {
           </section>
 
           <section className="card" aria-labelledby="st-h">
-            <h2 id="st-h">状态记录</h2>
-            {(logs || []).map((l) => (
-              <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }} className="small">
-                <span className="muted num" style={{ minWidth: 110 }}>{fmtTime(l.at)}</span>
-                <span>{l.byName}：{l.from ? `${statusOf(statuses, l.from).label} → ` : ''}<b>{statusOf(statuses, l.to).label}</b>{l.note ? ` · ${l.note}` : ''}</span>
-              </div>
-            ))}
+            <h2 id="st-h">变更记录</h2>
+            {/* newest five; the rest fold away */}
+            <ul className="loglist">
+              {(logs || []).slice(0, showAllLogs ? undefined : 5).map((l) => (
+                <li key={l.id} className={l.kind === 'change' ? '' : 'st'}>
+                  <span className="muted num">{fmtTime(l.at)}</span>
+                  <span className="who">{l.byName}</span>
+                  {l.kind === 'change'
+                    ? <span className="what">{l.text}</span>
+                    : <span className="what">{l.from ? `${statusOf(statuses, l.from).label} → ` : '状态：'}<b>{statusOf(statuses, l.to || '').label}</b>{l.note ? ` · ${l.note}` : ''}</span>}
+                </li>
+              ))}
+            </ul>
+            {(logs || []).length > 5 && (
+              <button type="button" className="btn ghost sm" style={{ alignSelf: 'flex-start' }} aria-expanded={showAllLogs} onClick={() => setShowAllLogs(!showAllLogs)}>
+                <Icon name={showAllLogs ? 'up' : 'down'} />{showAllLogs ? '收起' : `显示更早的 ${(logs || []).length - 5} 项`}
+              </button>
+            )}
             {ws.review && <div className="sub small"><b>检查结果：</b>{ws.review.result === 'pass' ? '通过' : '退回'}{ws.review.note ? ` · ${ws.review.note}` : ''} · {ws.review.by}</div>}
           </section>
         </div>
@@ -419,10 +437,11 @@ export default function WorksheetDetail() {
         </div>
       )}
       {assigning && <AssignDialog w={ws} onClose={() => setAssigning(false)} />}
-      {picking && <VehicleDialog value={ws.vehicleType || vehicle?.k || ''} onClose={() => setPicking(false)} onSave={async (k) => { await store.update(`worksheets/${ws.id}`, { vehicleType: k }); toast(k ? '已更换车辆图片' : '已改回自动图片'); }} />}
+      {picking && <VehicleDialog value={ws.vehicleType || vehicle?.k || ''} onClose={() => setPicking(false)} onSave={async (k) => { await store.update(`worksheets/${ws.id}`, { vehicleType: k }); await logChange(ws.id, staff!, `车辆图片改为${vehicleDef(k)?.label || '自动'}`); toast(k ? '已更换车辆图片' : '已改回自动图片'); }} />}
       {adding && parts && <AddPartDialog title={`${ws.no} · ${ws.plate || ws.model || ''}`} onClose={() => setAdding(false)} onAdd={async (ls) => {
         await Promise.all(ls.map((l) => store.add(`worksheets/${ws.id}/parts`, l)));
         await recountParts(ws.id, [...parts, ...ls.map((l, i) => ({ ...l, id: `n${i}` }))]);
+        await logChange(ws.id, staff!, `加入零件 ${ls.map((l) => `${l.name}${l.position ? `（${l.position}）` : ''} ×${l.qty}`).join('、')}`);
         const short = ls.filter((l) => l.state === 'waiting');
         await notifyShort(ws, short);
         toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行缺货，已通知仓库订货` : ''}`);

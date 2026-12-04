@@ -151,8 +151,11 @@ export interface WsEntry {
 
 export interface WsLog {
   id: string;
+  /** 'change' = any other change (text says what); otherwise a status change from → to */
+  kind?: 'change';
+  text?: string;
   from?: string;
-  to: string;
+  to?: string;
   by: string;
   byName: string;
   at: string;
