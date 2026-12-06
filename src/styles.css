@@ -1062,3 +1062,7 @@ span.needbtn { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .gchip i::after, .xrow .xdot > i::after, .flow li.cur i, .urgtag, .gchip.urgent, .dchip.urgent { animation: none; }
 }
+/* ✓ / ✗ as round icon buttons, same size as edit / delete */
+.jobacts .needbtn.icon { width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; border-radius: 50%; }
+.needbtn.icon.yes:not(.on) { color: #1E8E4E; }
+.needbtn.icon.no:not(.on) { color: #B4232A; }

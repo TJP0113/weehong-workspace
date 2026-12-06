@@ -344,9 +344,9 @@ export default function WorksheetDetail() {
                       // all of a job's buttons sit together top-right: ✓ / ✗ first, then edit and delete
                       <span className="jobacts" role="group" aria-label={`「${e.text.slice(0, 20)}」要不要维修`}>
                         {canJudge ? <>
-                          <button type="button" className={`needbtn yes ${e.need === 'yes' ? 'on' : ''}`} aria-pressed={e.need === 'yes'} onClick={() => setNeed(ws, e, 'yes', staff!)}><Icon name="check" size={15} stroke={3} />需要维修</button>
-                          <button type="button" className={`needbtn no ${e.need === 'no' ? 'on' : ''}`} aria-pressed={e.need === 'no'} onClick={() => setNeed(ws, e, 'no', staff!)}><Icon name="x" size={15} stroke={3} />不需要</button>
-                        </> : e.need && <span className={`needbtn ${e.need} on`}><Icon name={e.need === 'yes' ? 'check' : 'x'} size={15} stroke={3} />{e.need === 'yes' ? '需要维修' : '不需要'}</span>}
+                          <button type="button" className={`needbtn icon yes ${e.need === 'yes' ? 'on' : ''}`} aria-pressed={e.need === 'yes'} aria-label="需要维修" title="需要维修" onClick={() => setNeed(ws, e, 'yes', staff!)}><Icon name="check" size={17} stroke={3} /></button>
+                          <button type="button" className={`needbtn icon no ${e.need === 'no' ? 'on' : ''}`} aria-pressed={e.need === 'no'} aria-label="不需要" title="不需要" onClick={() => setNeed(ws, e, 'no', staff!)}><Icon name="x" size={17} stroke={3} /></button>
+                        </> : e.need && <span className={`needbtn icon ${e.need} on`} role="img" aria-label={e.need === 'yes' ? '需要维修' : '不需要'} title={e.need === 'yes' ? '需要维修' : '不需要'}><Icon name={e.need === 'yes' ? 'check' : 'x'} size={17} stroke={3} /></span>}
                         {canEditEntry(e) && <>
                           <button className="iconbtn sm" type="button" onClick={() => startEdit(e)} aria-label={`修改这条维修事项：${e.text.slice(0, 20)}`} title="修改"><Icon name="edit" /></button>
                           <button className="iconbtn sm del" type="button" onClick={() => removeEntry(e)} aria-label={`删除这条维修事项：${e.text.slice(0, 20)}`} title="删除"><Icon name="trash" /></button>
