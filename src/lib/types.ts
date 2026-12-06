@@ -277,6 +277,9 @@ export interface Inspection {
   date?: string;
   place?: string;
   bookingNo?: string;
+  /** last time the booked date / place was changed */
+  rebookedAt?: string;
+  rebookedBy?: string;
   bookedAt?: string;
   bookedBy?: string;
   /** kept for the calendar and older screens: booked = has a test date and not passed yet */

@@ -850,5 +850,9 @@
   "CLERK 在 GiCheck 网站预约": ["Clerk books on GiCheck", "Kerani menempah di GiCheck"],
   "验车预约网站（验车「打开 GiCheck 预约网站」按钮会开这个网址）": ["Inspection booking site (opened by the “Open the GiCheck booking site” button)", "Laman tempahan pemeriksaan (dibuka oleh butang “Buka laman tempahan GiCheck”)"],
   "已记录顾客要 {0} 验车，下一步：到 GiCheck 网站预约": ["Recorded the customer's date {0}; next: book on GiCheck", "Tarikh pelanggan {0} direkodkan; seterusnya: tempah di GiCheck"],
-  "顾客要 {0}{1} · 到 GiCheck 网站预约，预约好了记录日期": ["Customer wants {0} {1} · book on GiCheck, then record the date", "Pelanggan mahu {0} {1} · tempah di GiCheck, kemudian rekod tarikh"]
+  "顾客要 {0}{1} · 到 GiCheck 网站预约，预约好了记录日期": ["Customer wants {0} {1} · book on GiCheck, then record the date", "Pelanggan mahu {0} {1} · tempah di GiCheck, kemudian rekod tarikh"],
+  "改验车日期": ["Change inspection date", "Tukar tarikh pemeriksaan"],
+  "改验车日期 · {0}": ["Change inspection date · {0}", "Tukar tarikh pemeriksaan · {0}"],
+  "验车日期改为 {0}": ["Inspection date changed to {0}", "Tarikh pemeriksaan ditukar ke {0}"],
+  "验车日期改为 {0}，记得 WhatsApp 通知顾客": ["Inspection date changed to {0}; remember to tell the customer on WhatsApp", "Tarikh pemeriksaan ditukar ke {0}; ingat maklumkan pelanggan melalui WhatsApp"]
 }

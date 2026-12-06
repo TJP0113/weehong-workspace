@@ -43,6 +43,11 @@ export function useInspectionActions() {
       toast(`已记录顾客要 ${date} 验车，下一步：到 GiCheck 网站预约`);
     },
     // 3: booked on the PUSPAKOM website; the car comes in a day or two before (a retest car is already here)
+    /** change a booked date / place without moving the inspection to another step */
+    async rebook(i: Inspection, date: string, place: string) {
+      await up(i, { date, place, rebookedAt: now(), rebookedBy: staff!.name, ...(date > today() ? { sentAt: '' } : {}) });
+      toast(`验车日期改为 ${fmtDate(date)}${date !== i.date ? '，记得 WhatsApp 通知顾客' : ''}`, () => up(i, { date: i.date || '', place: i.place || '' }));
+    },
     async book(i: Inspection, date: string, place: string) {
       await up(i, { date, place, bookedAt: now(), bookedBy: staff!.name, result: 'booked', stage: 'service', sentAt: '' });
       toast(failedBefore(i) ? `已记录 ${date} 复验，修好后送验` : `已记录 PUSPAKOM 预约 ${date}，车会在前一两天送到厂保养`);
@@ -100,7 +105,7 @@ export function useInspectionActions() {
 export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big?: boolean }) {
   const { can, statuses, general } = useApp();
   const act = useInspectionActions();
-  const [dlg, setDlg] = useState<'wa' | 'want' | 'book' | 'result' | 'invoice' | null>(null);
+  const [dlg, setDlg] = useState<'wa' | 'want' | 'book' | 'rebook' | 'result' | 'invoice' | null>(null);
   const { confirm } = useUi();
   const s = stageOf(i);
   const edit = can('inspection.edit');
@@ -155,6 +160,8 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
     ));
     if (s === 'invoice') btns.push(<button key="iv" className={cls} type="button" onClick={() => setDlg('invoice')}>开单</button>);
   }
+  // a booked date can still change (PUSPAKOM moved it, the customer asked for another day) until the result is in
+  if (edit && i.date && (s === 'service' || (s === 'inspect' && !i.sentAt))) btns.push(<button key="rb" className="btn ghost" type="button" onClick={() => setDlg('rebook')}><Icon name="cal" />改验车日期</button>);
   if (edit && s !== 'notify' && s !== 'done' && big) btns.push(<button key="wa2" className="btn ghost" type="button" onClick={() => setDlg('wa')}><Icon name="bell" />WhatsApp 顾客</button>);
   return (
     <>
@@ -162,6 +169,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
       {dlg === 'wa' && <WhatsAppDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'want' && <WantDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'book' && <BookDialog i={i} onClose={() => setDlg(null)} />}
+      {dlg === 'rebook' && <BookDialog i={i} edit onClose={() => setDlg(null)} />}
       {dlg === 'result' && <ResultDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'invoice' && <InvoiceDialog i={i} onClose={() => setDlg(null)} />}
     </>
@@ -343,21 +351,21 @@ export function WantDialog({ i, onClose }: { i: Inspection; onClose: () => void 
 }
 
 /** 3: booked on the PUSPAKOM website: the confirmed date, place and booking number */
-export function BookDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
-  const { book } = useInspectionActions();
-  const [date, setDate] = useState(i.wantDate || '');
+export function BookDialog({ i, onClose, edit }: { i: Inspection; onClose: () => void; edit?: boolean }) {
+  const { book, rebook } = useInspectionActions();
+  const [date, setDate] = useState((edit && i.date) || i.wantDate || '');
   const [place, setPlace] = useState(i.place || '');
   const retest = failedBefore(i);
   return (
-    <Modal title={`PUSPAKOM 预约好了 · ${i.plate}`} sub={`${i.customer}${i.wantDate ? ` · 顾客要 ${fmtDate(i.wantDate)}` : ''}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
+    <Modal title={edit ? `改验车日期 · ${i.plate}` : `PUSPAKOM 预约好了 · ${i.plate}`} sub={`${i.customer}${i.wantDate ? ` · 顾客要 ${fmtDate(i.wantDate)}` : ''}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
       <div className="grid2">
         <div className="field"><label htmlFor="b-d">预约到的{retest ? '复验' : '验车'}日期</label><input id="b-d" type="date" min={today()} className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <div className="field"><label htmlFor="b-p">验车地点（选填）</label><input id="b-p" className="input" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="例如：PUSPAKOM 新山" /></div>
       </div>
-      {i.wantDate && date && date !== i.wantDate && <span className="small" style={{ color: 'var(--amber-ink)' }}>和顾客要的 {fmtDate(i.wantDate)} 不一样，记得通知顾客</span>}
+      {!edit && i.wantDate && date && date !== i.wantDate && <span className="small" style={{ color: 'var(--amber-ink)' }}>和顾客要的 {fmtDate(i.wantDate)} 不一样，记得通知顾客</span>}
       {i.expiry && date && date > i.expiry && <span className="small" style={{ color: 'var(--amber-ink)' }}>这个日期已经超过验车到期日 {fmtDate(i.expiry)}</span>}
-      <span className="small muted">{retest ? '车已经在厂里，修好后送去复验。' : '车会在验车前一两天送到厂做维修 / 保养；车到了按「车已送到厂」。'}</span>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!date} onClick={async () => { await book(i, date, place.trim()); onClose(); }}>确认预约</button></div>
+      {!edit && <span className="small muted">{retest ? '车已经在厂里，修好后送去复验。' : '车会在验车前一两天送到厂做维修 / 保养；车到了按「车已送到厂」。'}</span>}
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!date} onClick={async () => { if (edit) await rebook(i, date, place.trim()); else await book(i, date, place.trim()); onClose(); }}>{edit ? '保存' : '确认预约'}</button></div>
     </Modal>
   );
 }
