@@ -26,13 +26,13 @@ import { VehicleDialog } from '../components/VehiclePicker';
 import { vehicleDef, vehicleFor } from '../lib/vehicles';
 import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Pill, useUi } from '../components/ui';
-import { addEntry, addPhoto, changeStatus, editEntry, logChange, recountParts, review } from '../lib/actions';
+import { addEntry, addPhoto, changeStatus, editEntry, logChange, recountParts, review, setNeed } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
 import { store, useCollection, useDoc } from '../lib/store';
 import { notifyArrived, notifyShort } from '../lib/partsNotify';
-import { roleLabel, wsTypesLabel, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
+import { locationLabel, roleLabel, wsTypesLabel, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
 import { daysSince, fmtDate, fmtMD, fmtTime, initial, statusOf, inShopDays } from '../lib/utils';
 
 type EntryPhoto = { url: string; path: string };
@@ -51,7 +51,8 @@ export default function WorksheetDetail() {
     { k: 'state', l: '状态（待料在前）', v: (p) => (p.state === 'waiting' ? 0 : 1) },
   ]);
   const parts = partsRaw && partSort.apply(partsRaw);
-  const entries = useCollection<WsEntry>(`worksheets/${id}/entries`, { orderBy: ['at', 'desc'] });
+  // jobs in the order they were written (the first is the first thing the customer asked for)
+  const entries = useCollection<WsEntry>(`worksheets/${id}/entries`, { orderBy: ['at', 'asc'] });
   const logs = useCollection<WsLog>(`worksheets/${id}/logs`, { orderBy: ['at', 'desc'] });
   const { staff, role, can, statuses, fields } = useApp();
   const { toast, confirm } = useUi();
@@ -110,6 +111,12 @@ export default function WorksheetDetail() {
     setReviewNote('');
     toast(pass ? '已结案' : '已退回给维修员');
   };
+  const switchLocation = async () => {
+    const to = ws.location === 'onsite' ? 'shop' : 'onsite';
+    await store.update(`worksheets/${ws.id}`, { location: to, updatedAt: new Date().toISOString() });
+    await logChange(ws.id, staff!, `维修地点：${locationLabel(ws.location)} → ${locationLabel(to)}`);
+    toast(`已改为${locationLabel(to)}`, async () => { await store.update(`worksheets/${ws.id}`, { location: ws.location || 'shop' }); });
+  };
   const saveInfo = async () => {
     const merged = { ...ws.fields, ...vals };
     const diff = fields.filter((f) => (ws.fields?.[f.id] || '') !== (merged[f.id] || '')).map((f) => `${f.label}：${ws.fields?.[f.id] || '—'} → ${merged[f.id] || '—'}`);
@@ -143,6 +150,8 @@ export default function WorksheetDetail() {
     } else toast(`已记录顾客${ok ? '同意' : '不同意'}`);
   };
   const pendingConfirm = (entries || []).filter((x) => x.confirm === 'pending').length;
+  const undecided = (entries || []).filter((x) => x.text && !x.need).length;
+  const canJudge = !closed && can('ws.entry');
   // delete a work note (author or admin, like 修改); undo puts it back as it was, photos included
   const removeEntry = async (e: WsEntry) => {
     if (!(await confirm({ title: '删除这条维修事项？', body: `「${e.text.slice(0, 40)}${e.text.length > 40 ? '…' : ''}」${e.photos?.length ? `和 ${e.photos.length} 张照片` : ''}会从工作表拿掉。`, ok: '删除', danger: true }))) return;
@@ -227,6 +236,9 @@ export default function WorksheetDetail() {
         <span className="gchip">{wsTypesLabel(ws)}</span>
         {ws.urgent && <span className="gchip urgent" title={ws.urgentBy ? `${ws.urgentBy} ${fmtDate(ws.urgentAt)} 标为紧急` : undefined}><Icon name="warn" size={14} stroke={2.4} />紧急</span>}
         <span className="gchip dark"><i style={{ background: `var(--${s.tone})` }} />{s.label}</span>
+        {canPick
+          ? <button type="button" className={`gchip loc ${ws.location === 'onsite' ? 'onsite' : ''}`} onClick={switchLocation} title="按一下改维修地点"><Icon name={ws.location === 'onsite' ? 'route' : 'wrench'} size={14} />{locationLabel(ws.location)}</button>
+          : <span className={`gchip loc ${ws.location === 'onsite' ? 'onsite' : ''}`}><Icon name={ws.location === 'onsite' ? 'route' : 'wrench'} size={14} />{locationLabel(ws.location)}</span>}
         {ws.source && <Link className="gchip" to={ws.source.kind === 'inspection' ? `/inspections/${ws.source.id}` : `/rentals/${ws.machineCode || ''}`}><Icon name={ws.source.kind === 'inspection' ? 'insp' : 'rent'} size={14} />{ws.source.label} ›</Link>}
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
           <UrgentButton w={ws} className="gbtn" />
@@ -311,7 +323,7 @@ export default function WorksheetDetail() {
           </section>
 
           <section className="card" aria-labelledby="log-h">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><h2 id="log-h">维修事项</h2>{pendingConfirm > 0 && <span className="tag amber">{pendingConfirm} 项待顾客确认</span>}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><h2 id="log-h">维修事项</h2>{pendingConfirm > 0 && <span className="tag amber">{pendingConfirm} 项待顾客确认</span>}{undecided > 0 && <span className="tag">{undecided} 项还没判断要不要修</span>}</div>
             {can('ws.entry') && !closed && (
               <form className="entryform" onSubmit={(e) => { e.preventDefault(); send(); }}>
                 <input value={text} onChange={(e) => setText(e.target.value)} placeholder="输入维修事项…" aria-label="新增维修事项" />
@@ -323,13 +335,13 @@ export default function WorksheetDetail() {
               </form>
             )}
             {!entries ? <Loading n={2} /> : entries.length === 0 ? <p className="muted">还没有维修事项</p> : entries.map((e) => (
-              <article key={e.id} className="sub" style={{ display: 'flex', gap: 12 }}>
+              <article key={e.id} className={`sub job ${e.need === 'no' ? 'notneeded' : e.need === 'yes' ? 'needed' : ''}`} style={{ display: 'flex', gap: 12 }}>
                 <div className="avatar notranslate sm">{initial(e.byName)}</div>
                 <div className="col" style={{ gap: 6, flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                     <b>{e.byName}</b><span className="small muted">{roleLabel(e.role)} · {fmtTime(e.at)}{e.editedAt ? ' · 已修改' : ''}</span>
                     {canEditEntry(e) && editId !== e.id && (
-                      <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6 }}>
+                      <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
                         <button className="btn ghost sm" type="button" onClick={() => startEdit(e)}><Icon name="edit" />修改</button>
                         <button className="btn ghost sm" type="button" style={{ color: 'var(--red-ink)' }} onClick={() => removeEntry(e)} aria-label={`删除这条维修事项：${e.text.slice(0, 20)}`}><Icon name="trash" />删除</button>
                       </span>
@@ -352,6 +364,15 @@ export default function WorksheetDetail() {
                     <div className="entryline">
                       {e.text && <p>{e.text}</p>}
                       {thumbs(e.photos || [])}
+                    </div>
+                  )}
+                  {editId !== e.id && (canJudge || e.need) && (
+                    <div className="needrow" role="group" aria-label={`「${e.text.slice(0, 20)}」要不要维修`}>
+                      {canJudge ? <>
+                        <button type="button" className={`needbtn yes ${e.need === 'yes' ? 'on' : ''}`} aria-pressed={e.need === 'yes'} onClick={() => setNeed(ws, e, 'yes', staff!)}><Icon name="check" size={16} stroke={3} />需要维修</button>
+                        <button type="button" className={`needbtn no ${e.need === 'no' ? 'on' : ''}`} aria-pressed={e.need === 'no'} onClick={() => setNeed(ws, e, 'no', staff!)}><Icon name="x" size={16} stroke={3} />不需要</button>
+                      </> : <span className={`needbtn ${e.need} on`}><Icon name={e.need === 'yes' ? 'check' : 'x'} size={16} stroke={3} />{e.need === 'yes' ? '需要维修' : '不需要'}</span>}
+                      {e.need && <span className="small muted">{e.needBy} · {fmtTime(e.needAt)}</span>}
                     </div>
                   )}
                   {e.confirm && editId !== e.id && (

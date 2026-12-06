@@ -2,7 +2,7 @@ import { notifyShort } from './partsNotify';
 import { customerCodeOf } from './customers';
 import { notify } from './notify';
 import { store } from './store';
-import { assigneesOf, type FieldDef, type Role, type Staff, type StatusDef, type Worksheet, type WorksheetType, type WsPart } from './types';
+import { assigneesOf, type FieldDef, type Role, type Staff, type StatusDef, type Worksheet, type WorksheetType, type WsEntry, type WsPart } from './types';
 import { now, pad, statusOf } from './utils';
 
 export async function nextNo(prefix: 'WS' | 'RO' | 'T' | 'PO') {
@@ -18,7 +18,7 @@ const byRole = (fields: FieldDef[], values: Record<string, string>, role: string
 
 export async function createWorksheet(opts: {
   staff: Staff; fields: FieldDef[]; values: Record<string, string>; types: WorksheetType[]; description?: string;
-  parts: Omit<WsPart, 'id'>[]; source?: Worksheet['source']; machineCode?: string; assignees?: Staff[]; vehicleType?: string;
+  parts: Omit<WsPart, 'id'>[]; source?: Worksheet['source']; machineCode?: string; assignees?: Staff[]; vehicleType?: string; location?: 'shop' | 'onsite';
 }) {
   const { staff, fields, values } = opts;
   const no = await nextNo('WS');
@@ -26,7 +26,7 @@ export async function createWorksheet(opts: {
   const customerCode = await customerCodeOf(byRole(fields, values, 'customer'));
   const id = await store.add('worksheets', {
     no, type: opts.types[0], types: opts.types, status: 'pending', statusSince: t, fields: values,
-    plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), vehicleType: opts.vehicleType || '', customerLower: byRole(fields, values, 'customer').toLowerCase(), customerCode, model: byRole(fields, values, 'model'),
+    plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), location: opts.location || 'shop', vehicleType: opts.vehicleType || '', customerLower: byRole(fields, values, 'customer').toLowerCase(), customerCode, model: byRole(fields, values, 'model'),
     serial: byRole(fields, values, 'serial'), mileage: byRole(fields, values, 'mileage'),
     description: opts.description || '', createdBy: staff.id, createdByName: staff.name, createdAt: t, updatedAt: t,
     assignee: opts.assignees?.[0]?.id || null, assignees: (opts.assignees || []).map((a) => a.id), assigneeName: (opts.assignees || []).map((a) => a.name).join('、') || null,
@@ -35,7 +35,9 @@ export async function createWorksheet(opts: {
   } as any);
   await Promise.all(opts.parts.map((p) => store.add(`worksheets/${id}/parts`, p)));
   await store.add(`worksheets/${id}/logs`, { to: 'pending', by: staff.id, byName: staff.name, at: t });
-  if (opts.description) await store.add(`worksheets/${id}/entries`, { text: opts.description, by: staff.id, byName: staff.name, role: staff.role, at: t });
+  // the fault / request box: one line = one job (维修事项); times a millisecond apart keep the typed order
+  const jobs = jobLines(opts.description || '');
+  for (let i = 0; i < jobs.length; i++) await store.add(`worksheets/${id}/entries`, { text: jobs[i], by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + i).toISOString() });
   const who: (string | { role: Role })[] = opts.assignees?.length ? opts.assignees.map((a) => a.id) : [{ role: 'mechanic' }];
   await Promise.all(who.map((w) => notify(w, `新工作表 ${no}`, `${byRole(fields, values, 'customer')} · ${byRole(fields, values, 'plate') || byRole(fields, values, 'model')}`, `/worksheets/${id}`)));
   await notifyShort({ id, no, plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), machineCode: opts.machineCode }, opts.parts.filter((p) => p.state === 'waiting'));
@@ -75,6 +77,16 @@ export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: s
     const who: (string | { role: Role })[] = assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
     await Promise.all(who.map((w) => notify(w, `${ws.no} 被退回`, note || '管理员检查不通过', `/worksheets/${ws.id}`, 'red')));
   }
+}
+
+/** The fault / request text split into jobs: one per non-empty line, list markers (1. - •) dropped. */
+export const jobLines = (s: string) => s.split(/\r?\n/).map((l) => l.replace(/^\s*(?:\d+[.)、]|[-•*·])\s*/, '').trim()).filter(Boolean);
+
+/** ✓ needs repair / ✗ not needed for one job; picking the same mark again clears it. */
+export async function setNeed(ws: Worksheet, e: WsEntry, v: 'yes' | 'no', staff: Staff) {
+  const next = e.need === v ? null : v;
+  await store.update(`worksheets/${ws.id}/entries/${e.id}`, { need: next, needBy: next ? staff.name : null, needAt: next ? now() : null });
+  await logChange(ws.id, staff, `「${e.text.slice(0, 24)}」${next === 'yes' ? '✓ 需要维修' : next === 'no' ? '✗ 不需要维修' : '取消判断'}`);
 }
 
 /** One line in a worksheet's 变更记录: who changed what (status changes are logged by changeStatus). */

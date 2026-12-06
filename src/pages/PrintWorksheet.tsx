@@ -2,7 +2,7 @@ import { Fragment, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { useCollection, useDoc } from '../lib/store';
-import { wsTypesLabel, type Part, type Worksheet, type WsEntry, type WsPart } from '../lib/types';
+import { locationLabel, wsTypesLabel, type Part, type Worksheet, type WsEntry, type WsPart } from '../lib/types';
 import { fmtDate, today } from '../lib/utils';
 
 const c: React.CSSProperties = { border: '1px solid #1A1A1A', padding: '6px 8px', fontSize: '12pt', verticalAlign: 'top' };
@@ -33,7 +33,7 @@ export default function PrintWorksheet() {
       <div className="noprint" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}><button className="btn" type="button" onClick={() => window.print()}>打印 / 存成 PDF</button></div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
         <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}><img src="/logo-color.png" alt="WEE HONG" style={{ height: 56 }} /><div><div style={{ fontSize: '18pt', fontWeight: 700 }}>{general.companyName}</div><div style={{ fontSize: '10.5pt', color: '#444' }}>{[general.companyAddress, general.companyPhone].filter(Boolean).join(' · ')}</div></div></div>
-        <div style={{ textAlign: 'right' }}><div style={{ fontSize: '16pt', fontWeight: 700 }}>JOB SHEET 工作表</div><div style={{ fontSize: '12pt', fontWeight: 700 }}>{ws.no}</div><div style={{ fontSize: '10.5pt', color: '#444' }}>类型：{wsTypesLabel(ws)}</div></div>
+        <div style={{ textAlign: 'right' }}><div style={{ fontSize: '16pt', fontWeight: 700 }}>JOB SHEET 工作表</div><div style={{ fontSize: '12pt', fontWeight: 700 }}>{ws.no}</div><div style={{ fontSize: '10.5pt', color: '#444' }}>类型：{wsTypesLabel(ws)} · {locationLabel(ws.location)}</div></div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px 28px' }}>
         {enabled.map((f) => <div key={f.id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', borderBottom: '1px solid #1A1A1A', padding: '4px 0' }}><span style={{ fontSize: '10.5pt', color: '#444', whiteSpace: 'nowrap' }}>{f.label}</span><b style={{ fontSize: '12pt' }}>{ws.fields[f.id] || ''}{f.unit && ws.fields[f.id] ? ` ${f.unit}` : ''}</b></div>)}
@@ -53,7 +53,12 @@ export default function PrintWorksheet() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <b style={{ fontSize: '12pt' }}>维修事项 Work Done</b>
         <div style={{ border: '1px solid #1A1A1A', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: '12pt', lineHeight: 1.5 }}>
-          {entries.length ? entries.map((e) => <span key={e.id}>{fmtDate(e.at).slice(5)} {e.byName}：{e.text}</span>) : <span>&nbsp;</span>}
+          {entries.length ? entries.map((e) => (
+            <span key={e.id} style={{ display: 'flex', gap: 10, textDecoration: e.need === 'no' ? 'line-through' : undefined, color: e.need === 'no' ? '#666' : undefined }}>
+              <b style={{ width: 16, flex: 'none', textAlign: 'center', textDecoration: 'none' }}>{e.need === 'yes' ? '✓' : e.need === 'no' ? '✗' : '☐'}</b>
+              <span>{e.text}{e.need === 'no' ? '（不需要）' : ''}</span>
+            </span>
+          )) : <span>&nbsp;</span>}
         </div>
       </div>
       <div style={{ marginTop: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 24 }}>

@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { changeStatus } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
-import { roleLabel, wsTypesLabel, type Worksheet } from '../lib/types';
+import { locationLabel, roleLabel, wsTypesLabel, type Worksheet } from '../lib/types';
 import { daysSince, fmtDate, statusOf, inShopDays } from '../lib/utils';
 import { Icon } from './Icon';
 import { Sheet, SheetRow, Steps } from './Sheet';
@@ -62,6 +62,7 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
       <Steps labels={FLOW_LABEL} cur={step} />
       <div>
         <SheetRow k="顾客"><CustomerLink name={w.customer} /></SheetRow>
+        <SheetRow k="维修地点">{locationLabel(w.location)}</SheetRow>
         <SheetRow k="维修员">{w.assigneeName || '未派工'}{can('ws.assign') && w.status !== 'closed' && <button type="button" className="linkbtn" onClick={() => setAssigning(true)}>更换</button>}</SheetRow>
         <SheetRow k="零件">{w.partsCount || 0} 项{(w.waitingParts || 0) > 0 ? ` · ${w.waitingParts} 项待料` : ''}</SheetRow>
         <SheetRow k="说明">{w.description || '—'}</SheetRow>

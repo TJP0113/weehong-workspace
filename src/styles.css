@@ -1020,3 +1020,21 @@ h1, h2, h3 { overflow-wrap: break-word; }
 .loglist .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .loglist .what { overflow-wrap: anywhere; }
 @media (max-width: 520px) { .loglist li { grid-template-columns: auto minmax(0, 1fr); } .loglist .what { grid-column: 1 / -1; } }
+
+/* 维修地点 */
+.seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(11, 26, 48, 0.08); }
+.seg2 button { min-height: 40px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
+.seg2 button.on { background: #0B1A30; color: #fff; }
+button.gchip { font: inherit; cursor: pointer; }
+.gchip.loc { display: inline-flex; align-items: center; gap: 6px; }
+.gchip.loc.onsite, [data-theme='glass'] .gchip.loc.onsite { background: #D2F45C; color: #0B1A30; border-color: transparent; font-weight: 700; }
+
+/* each job: ✓ needs repair / ✗ not needed */
+.needrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.needbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; background: rgba(255, 255, 255, 0.6); color: var(--ink); border: 1px solid rgba(11, 26, 48, 0.16); }
+.needbtn.yes.on { background: #1E8E4E; border-color: #1E8E4E; color: #fff; }
+.needbtn.no.on { background: #B4232A; border-color: #B4232A; color: #fff; }
+span.needbtn { cursor: default; }
+.job.needed { box-shadow: inset 4px 0 0 #1E8E4E; }
+.job.notneeded { box-shadow: inset 4px 0 0 #B4232A; }
+.job.notneeded .entryline p { text-decoration: line-through; opacity: 0.6; }

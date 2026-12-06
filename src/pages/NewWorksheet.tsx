@@ -5,13 +5,13 @@ import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
 import { PageHero } from '../components/glass';
 import { Modal, useUi } from '../components/ui';
-import { createWorksheet } from '../lib/actions';
+import { createWorksheet, jobLines } from '../lib/actions';
 import { VehicleDialog } from '../components/VehiclePicker';
 import { HeroVehicle } from '../components/TruckArt';
 import { vehicleDef, vehicleFor, vehicleImg } from '../lib/vehicles';
 import { useApp } from '../lib/app';
 import { store, useCollection } from '../lib/store';
-import { WS_TYPES, wsTypesLabel, type Inspection, type Machine, type Part, type RentalOrder, type Staff, type Worksheet, type WorksheetType } from '../lib/types';
+import { LOCATIONS, locationLabel, WS_TYPES, wsTypesLabel, type Inspection, type Machine, type Part, type RentalOrder, type Staff, type Worksheet, type WorksheetType } from '../lib/types';
 import { fmtDate, today } from '../lib/utils';
 
 export default function NewWorksheet() {
@@ -30,6 +30,8 @@ export default function NewWorksheet() {
   const [types, setTypes] = useState<WorksheetType[]>(['repair']);
   const toggleType = (k: WorksheetType) => setTypes((x) => (x.includes(k) ? x.filter((y) => y !== k) : WS_TYPES.map((t) => t.key).filter((y) => y === k || x.includes(y))));
   const [desc, setDesc] = useState('');
+  const [location, setLocation] = useState<'shop' | 'onsite'>('shop');
+  const jobs = jobLines(desc);
   const [assignees, setAssignees] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [source, setSource] = useState<Worksheet['source']>();
@@ -117,7 +119,7 @@ export default function NewWorksheet() {
     setBusy(true);
     try {
       const a = (mechanics || []).filter((m) => assignees.includes(m.id));
-      const id = await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: [], source, machineCode, assignees: a, vehicleType: shownVehicle });
+      const id = await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: [], source, machineCode, assignees: a, vehicleType: shownVehicle, location });
       // opening the service worksheet also records that the car has come in, if nobody pressed 车已送到厂
       if (source?.kind === 'inspection') { const ins = await store.get<Inspection>(`inspections/${source.id}`); await store.update(`inspections/${source.id}`, { worksheetId: id, ...(ins && !ins.receivedAt ? { receivedAt: today() } : {}) }); }
       if (source?.kind === 'rental') await store.update(`rentalOrders/${source.id}`, { worksheetId: id });
@@ -187,6 +189,8 @@ export default function NewWorksheet() {
             <div className="col small" style={{ gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">车辆</span><b>{values[plateField?.id || ''] || lookup || '—'}</b></div>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">类型</span><b style={{ textAlign: 'right' }}>{types.map((k) => WS_TYPES.find((t) => t.key === k)?.label).join(' + ') || '—'}</b></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">维修地点</span><b>{locationLabel(location)}</b></div>
+              {jobs.length > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">维修事项</span><b>{jobs.length} 项</b></div>}
               {source && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">来源</span><b style={{ textAlign: 'right' }}>{source.label}</b></div>}
             </div>
             <div className="field"><span className="lbl">车辆图片</span>
@@ -201,7 +205,15 @@ export default function NewWorksheet() {
               </div>
               <span className="small muted">{assignees.length ? `会通知：${(mechanics || []).filter((m) => assignees.includes(m.id)).map((m) => m.name).join('、')}` : '先不派工，通知所有维修员'}</span>
             </div>
-            <div className="field"><label htmlFor="desc">故障描述 / 顾客要求</label><textarea id="desc" className="input" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="例如：刹车有异声，顺便保养" /></div>
+            <div className="field"><span className="lbl">维修地点</span>
+              <div className="seg2" role="radiogroup" aria-label="维修地点">
+                {LOCATIONS.map((o) => <button key={o.k} type="button" role="radio" aria-checked={location === o.k} className={location === o.k ? 'on' : ''} onClick={() => setLocation(o.k)}>{o.l}</button>)}
+              </div>
+            </div>
+            <div className="field"><label htmlFor="desc">故障 / 顾客要求（一行一项）</label>
+              <textarea id="desc" className="input" rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={'例如：\n刹车有异声\n换机油\n检查冷气'} />
+              <span className="small muted">{jobs.length ? `会建立 ${jobs.length} 项维修事项，每项可以打 ✓ 或 ✗` : '每一行会变成一项维修事项'}</span>
+            </div>
             {missing.length > 0 && <span className="small" style={{ color: 'var(--amber-ink)' }}>还没填：{missing.map((f) => f.label).join('、')}</span>}
             <button className="btn big" style={{ whiteSpace: 'normal', height: 'auto', minHeight: 56, padding: '12px 20px', lineHeight: 1.25 }} type="button" disabled={busy || missing.length > 0 || types.length === 0} onClick={submit}>{busy ? '建立中…' : '建立工作表并通知维修员'}</button>
             <span className="small muted">建立后状态为“待维修”，出现在工作表看板。零件在工作表里按「加入零件」添加。</span>

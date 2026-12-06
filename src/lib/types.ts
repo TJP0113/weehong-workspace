@@ -105,6 +105,8 @@ export interface Worksheet {
   assigneeName?: string; // all assigned names joined with 、
   /** picture shown at the top of the worksheet (key from lib/vehicles); empty = guessed */
   vehicleType?: string;
+  /** 在厂维修 (in the workshop, default) or 出场维修 (mechanic goes out to the vehicle) */
+  location?: 'shop' | 'onsite';
   /** marked 紧急: shown first and in red on every list */
   urgent?: boolean;
   urgentBy?: string;
@@ -147,7 +149,14 @@ export interface WsEntry {
   confirm?: 'pending' | 'yes' | 'no';
   confirmBy?: string;
   confirmAt?: string;
+  /** ✓ needs repair / ✗ no repair needed (set by the mechanic or admin after checking) */
+  need?: 'yes' | 'no';
+  needBy?: string;
+  needAt?: string;
 }
+
+export const LOCATIONS = [{ k: 'shop', l: '在厂维修' }, { k: 'onsite', l: '出场维修' }] as const;
+export const locationLabel = (k?: string) => (k === 'onsite' ? '出场维修' : '在厂维修');
 
 export interface WsLog {
   id: string;
