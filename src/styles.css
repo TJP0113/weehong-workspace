@@ -1044,3 +1044,21 @@ span.needbtn { cursor: default; }
 .jobacts .iconbtn.sm { width: 36px; height: 36px; }
 .jobacts .iconbtn.del { color: var(--red-ink); }
 @media (max-width: 520px) { .jobacts { margin-left: 0; width: 100%; justify-content: flex-start; } }
+
+/* Breathing light on colour-coded marks: status dots, the current step of the workflow, 紧急.
+   A soft halo of the mark's own colour swells and fades (2.4 s), so "live" states read at a glance.
+   Grey (pending / closed) stays still. Off when the device asks for reduced motion. */
+.gchip i, .xrow .xdot > i { position: relative; }
+.gchip i::after, .xrow .xdot > i::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%; background: inherit;
+  opacity: 0; animation: breathe 2.4s ease-in-out infinite; pointer-events: none;
+}
+.gchip i[style*='--grey']::after, .xrow .xdot > i[style*='--grey']::after { animation: none; }
+@keyframes breathe { 0%, 100% { transform: scale(0.6); opacity: 0; } 50% { transform: scale(1.35); opacity: 0.45; } }
+.flow li.cur i { animation: breathe-bar 2.4s ease-in-out infinite; }
+@keyframes breathe-bar { 0%, 100% { box-shadow: 0 0 0 0 rgba(210, 244, 92, 0); opacity: 0.75; } 50% { box-shadow: 0 0 12px 2px rgba(210, 244, 92, 0.75); opacity: 1; } }
+.urgtag, .gchip.urgent, .dchip.urgent { animation: breathe-red 2.4s ease-in-out infinite; }
+@keyframes breathe-red { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 90, 95, 0); } 50% { box-shadow: 0 0 12px 2px rgba(255, 90, 95, 0.6); } }
+@media (prefers-reduced-motion: reduce) {
+  .gchip i::after, .xrow .xdot > i::after, .flow li.cur i, .urgtag, .gchip.urgent, .dchip.urgent { animation: none; }
+}
