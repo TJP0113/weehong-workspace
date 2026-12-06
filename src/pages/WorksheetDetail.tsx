@@ -32,7 +32,7 @@ import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
 import { store, useCollection, useDoc } from '../lib/store';
 import { notifyArrived, notifyShort } from '../lib/partsNotify';
-import { locationLabel, roleLabel, wsTypesLabel, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
+import { locationLabel, siteHref, roleLabel, wsTypesLabel, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
 import { daysSince, fmtDate, fmtMD, fmtTime, initial, statusOf, inShopDays } from '../lib/utils';
 
 type EntryPhoto = { url: string; path: string };
@@ -62,6 +62,8 @@ export default function WorksheetDetail() {
   const [assigning, setAssigning] = useState(false);
   const [picking, setPicking] = useState(false);
   const [showAllLogs, setShowAllLogs] = useState(false);
+  const [editSite, setEditSite] = useState(false);
+  const [siteVal, setSiteVal] = useState('');
   const [vals, setVals] = useState<Record<string, string>>({});
   const [reviewNote, setReviewNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -111,11 +113,18 @@ export default function WorksheetDetail() {
     setReviewNote('');
     toast(pass ? '已结案' : '已退回给维修员');
   };
+  const saveSite = async () => {
+    await store.update(`worksheets/${ws.id}`, { site: siteVal.trim(), updatedAt: new Date().toISOString() });
+    await logChange(ws.id, staff!, `出场地点：${siteVal.trim() || '—'}`);
+    setEditSite(false);
+    toast('已保存出场地点');
+  };
   const switchLocation = async () => {
     const to = ws.location === 'onsite' ? 'shop' : 'onsite';
     await store.update(`worksheets/${ws.id}`, { location: to, updatedAt: new Date().toISOString() });
     await logChange(ws.id, staff!, `维修地点：${locationLabel(ws.location)} → ${locationLabel(to)}`);
     toast(`已改为${locationLabel(to)}`, async () => { await store.update(`worksheets/${ws.id}`, { location: ws.location || 'shop' }); });
+    if (to === 'onsite' && !ws.site) { setSiteVal(''); setEditSite(true); }
   };
   const saveInfo = async () => {
     const merged = { ...ws.fields, ...vals };
@@ -413,6 +422,26 @@ export default function WorksheetDetail() {
         </div>
 
         <aside className="col aside" style={{ gap: 16 }}>
+          {ws.location === 'onsite' && (
+            <section className="card sitecard" aria-labelledby="site-h">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                <h2 id="site-h">出场地点</h2>
+                {canPick && !editSite && <button className="iconbtn sm" type="button" aria-label="修改出场地点" title="修改" onClick={() => { setSiteVal(ws.site || ''); setEditSite(true); }}><Icon name="edit" /></button>}
+              </div>
+              {editSite ? (
+                <div className="col" style={{ gap: 8 }}>
+                  <textarea className="input" rows={2} autoFocus value={siteVal} onChange={(e) => setSiteVal(e.target.value)} aria-label="出场地址 / 地图链接" placeholder="填地址，或贴上 Google Maps / Waze 链接" />
+                  <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                    <button className="btn ghost sm" type="button" onClick={() => setEditSite(false)}>取消</button>
+                    <button className="btn sm" type="button" onClick={saveSite}>保存</button>
+                  </div>
+                </div>
+              ) : ws.site ? <>
+                <p style={{ margin: 0, overflowWrap: 'anywhere' }}>{/^https?:\/\//.test(ws.site.trim()) ? '地图链接' : ws.site}</p>
+                <a className="btn" href={siteHref(ws.site)} target="_blank" rel="noreferrer"><Icon name="route" />导航去这里</a>
+              </> : <p className="muted" style={{ margin: 0 }}>还没填地址</p>}
+            </section>
+          )}
           <section className="card" aria-labelledby="car-h">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <h2 id="car-h">车辆资料</h2>

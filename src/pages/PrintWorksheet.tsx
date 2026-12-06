@@ -50,6 +50,7 @@ export default function PrintWorksheet() {
           {parts.length === 0 && <tr><td style={c} colSpan={4}>（没有零件）</td></tr>}
         </tbody>
       </table>
+      {ws.location === 'onsite' && <div style={{ fontSize: '11pt' }}><b>出场地点 On-site：</b>{ws.site || '—'}</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <b style={{ fontSize: '12pt' }}>维修事项 Work Done</b>
         <div style={{ border: '1px solid #1A1A1A', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: '12pt', lineHeight: 1.5 }}>

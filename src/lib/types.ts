@@ -107,6 +107,8 @@ export interface Worksheet {
   vehicleType?: string;
   /** 在厂维修 (in the workshop, default) or 出场维修 (mechanic goes out to the vehicle) */
   location?: 'shop' | 'onsite';
+  /** 出场维修: where to go — an address or a map link (Google Maps / Waze) */
+  site?: string;
   /** marked 紧急: shown first and in red on every list */
   urgent?: boolean;
   urgentBy?: string;
@@ -157,6 +159,13 @@ export interface WsEntry {
 
 export const LOCATIONS = [{ k: 'shop', l: '在厂维修' }, { k: 'onsite', l: '出场维修' }] as const;
 export const locationLabel = (k?: string) => (k === 'onsite' ? '出场维修' : '在厂维修');
+/** A link that opens the place: the pasted link itself, or a Google Maps search for a typed address. */
+export const siteHref = (s?: string) => {
+  const t = (s || '').trim();
+  if (!t) return '';
+  const url = t.match(/https?:\/\/\S+/)?.[0];
+  return url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t)}`;
+};
 
 export interface WsLog {
   id: string;
