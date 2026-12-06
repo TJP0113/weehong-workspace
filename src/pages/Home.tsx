@@ -22,7 +22,7 @@ import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today, in
 
 /* 验车：顾客给了日期、还没在 PUSPAKOM 预约好的车（CLERK 要去网站预约） */
 const toBook = (list: Inspection[]): Todo[] => list.filter((i) => stageOf(i) === 'book' && !!i.wantDate).map((i) => ({
-  tone: 'amber', tag: 'PUSPAKOM 预约', title: `${i.plate} · ${i.customer}`, sub: `顾客要 ${fmtMD(i.wantDate)}${failedBefore(i) ? '复验' : '验车'} · 到 PUSPAKOM 网站预约，预约好了记录日期`, cta: '去预约', href: `/inspections/${i.id}`,
+  tone: 'amber', tag: 'PUSPAKOM 预约', title: `${i.plate} · ${i.customer}`, sub: `顾客要 ${fmtMD(i.wantDate)}${failedBefore(i) ? '复验' : '验车'} · 到 GiCheck 网站预约，预约好了记录日期`, cta: '去预约', href: `/inspections/${i.id}`,
 }));
 
 interface Todo { tone: Tone; tag: string; title: string; sub: string; cta: string; href: string; wsId?: string }

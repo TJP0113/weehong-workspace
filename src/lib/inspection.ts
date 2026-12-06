@@ -6,6 +6,9 @@
 import type { Inspection, InspStage, Tone } from './types';
 import { daysBetween, fmtDate, today } from './utils';
 
+/** The inspection booking site (GiCheck). An old saved puspakom.com.my address counts as not set. */
+export const bookingUrl = (u?: string) => (!u || /puspakom\.com\.my/i.test(u) ? 'https://gicheck.my/' : u);
+
 export const STAGES: { k: InspStage; label: string; short: string; tone: Tone }[] = [
   { k: 'notify', label: '通知顾客', short: '待通知', tone: 'amber' },
   { k: 'book', label: '预约验车', short: '待预约', tone: 'amber' },
@@ -56,7 +59,7 @@ export function waText(i: Inspection, kind: WaKind) {
   const last = (i.history || [])[i.history ? i.history.length - 1 : 0];
   switch (kind) {
     case 'expiry': return `${hi}您的车辆 ${i.plate} 验车（PUSPAKOM）到期日是 ${fmtDate(i.expiry)}。请问您想约哪一天验车？验车前请先把车送到我们工厂做维修 / 保养，保养好后我们再送去验车。`;
-    case 'booked': return `${hi}${i.plate} 已在 PUSPAKOM 预约 ${fmtDate(i.date)} 验车${i.place ? `（${i.place}）` : ''}${i.bookingNo ? `，预约编号 ${i.bookingNo}` : ''}。请在验车前一两天把车送到我们工厂做维修 / 保养，保养好后我们再送去验车。`;
+    case 'booked': return `${hi}${i.plate} 已在 PUSPAKOM 预约 ${fmtDate(i.date)} 验车${i.place ? `（${i.place}）` : ''}。请在验车前一两天把车送到我们工厂做维修 / 保养，保养好后我们再送去验车。`;
     case 'pass': return `${hi}${i.plate} 验车已经通过。我们会通知您取车时间，谢谢！`;
     case 'fail': return `${hi}${i.plate} 这次验车不通过，原因：${last?.note || '—'}。我们会先进一步维修，再帮您预约复验，日期确定后会通知您。`;
   }

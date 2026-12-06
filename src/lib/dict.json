@@ -844,5 +844,11 @@
   "出场地点 On-site：": ["On-site location: ", "Lokasi tapak: "],
   "已经通知过顾客（跳过第 1 步）": ["Customer already told (skip step 1)", "Pelanggan sudah dimaklumkan (langkau langkah 1)"],
   "从第 1 步「通知顾客」开始；已经通知过或已经预约的，在下面勾选 / 填日期就会跳到对应的步骤": ["Starts at step 1, Notify customer. If the customer was already told or the inspection is booked, tick the box or fill in the date below to skip ahead.", "Bermula di langkah 1, Maklumkan pelanggan. Jika pelanggan sudah dimaklumkan atau pemeriksaan sudah ditempah, tanda kotak atau isi tarikh di bawah untuk melangkau."],
-  "从第 1 步「通知顾客」开始；验车日期和地点到「预约验车」那一步再填": ["Starts at step 1, Notify customer. The inspection date and place are filled in later, at the Book inspection step.", "Bermula di langkah 1, Maklumkan pelanggan. Tarikh dan tempat pemeriksaan diisi kemudian, di langkah Tempah pemeriksaan."]
+  "从第 1 步「通知顾客」开始；验车日期和地点到「预约验车」那一步再填": ["Starts at step 1, Notify customer. The inspection date and place are filled in later, at the Book inspection step.", "Bermula di langkah 1, Maklumkan pelanggan. Tarikh dan tempat pemeriksaan diisi kemudian, di langkah Tempah pemeriksaan."],
+  "打开 GiCheck 预约网站": ["Open the GiCheck booking site", "Buka laman tempahan GiCheck"],
+  "下一步：到 GiCheck 网站预约这个日期，预约好了再记录。": ["Next: book this date on GiCheck, then record it.", "Seterusnya: tempah tarikh ini di GiCheck, kemudian rekodkan."],
+  "CLERK 在 GiCheck 网站预约": ["Clerk books on GiCheck", "Kerani menempah di GiCheck"],
+  "验车预约网站（验车「打开 GiCheck 预约网站」按钮会开这个网址）": ["Inspection booking site (opened by the “Open the GiCheck booking site” button)", "Laman tempahan pemeriksaan (dibuka oleh butang “Buka laman tempahan GiCheck”)"],
+  "已记录顾客要 {0} 验车，下一步：到 GiCheck 网站预约": ["Recorded the customer's date {0}; next: book on GiCheck", "Tarikh pelanggan {0} direkodkan; seterusnya: tempah di GiCheck"],
+  "顾客要 {0}{1} · 到 GiCheck 网站预约，预约好了记录日期": ["Customer wants {0} {1} · book on GiCheck, then record the date", "Pelanggan mahu {0} {1} · tempah di GiCheck, kemudian rekod tarikh"]
 }

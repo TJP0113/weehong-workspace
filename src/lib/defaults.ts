@@ -49,7 +49,7 @@ export const DEFAULT_GENERAL: GeneralSettings = {
   vehicles: [],
   machineKinds: ['挖掘机', '叉车', '吊车', '发电机', '压路机', '推土机', '照明塔'],
   partCategories: ['Repair Wheel Brake', 'Repair', '电器与冷却'],
-  puspakomUrl: 'https://www.puspakom.com.my/',
+  puspakomUrl: 'https://gicheck.my/',
 };
 
 export const DEFAULT_PERMISSIONS: Permissions = {

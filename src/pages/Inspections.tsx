@@ -10,7 +10,7 @@ import { useSort, type SortState } from '../lib/useSort';
 import { Loading, Modal, useUi } from '../components/ui';
 import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
-import { expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, type WaKind } from '../lib/inspection';
+import { bookingUrl, expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, type WaKind } from '../lib/inspection';
 import { NOTIFY_DAYS, plateKey, type FleetCar } from '../lib/fleet';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
@@ -40,11 +40,11 @@ export function useInspectionActions() {
     // 2: the customer confirms and says which day they want; the clerk then books it on the PUSPAKOM website
     async want(i: Inspection, date: string, note: string) {
       await up(i, { wantDate: date, wantNote: note });
-      toast(`已记录顾客要 ${date} 验车，下一步：到 PUSPAKOM 网站预约`);
+      toast(`已记录顾客要 ${date} 验车，下一步：到 GiCheck 网站预约`);
     },
     // 3: booked on the PUSPAKOM website; the car comes in a day or two before (a retest car is already here)
-    async book(i: Inspection, date: string, place: string, bookingNo: string) {
-      await up(i, { date, place, bookingNo, bookedAt: now(), bookedBy: staff!.name, result: 'booked', stage: 'service', sentAt: '' });
+    async book(i: Inspection, date: string, place: string) {
+      await up(i, { date, place, bookedAt: now(), bookedBy: staff!.name, result: 'booked', stage: 'service', sentAt: '' });
       toast(failedBefore(i) ? `已记录 ${date} 复验，修好后送验` : `已记录 PUSPAKOM 预约 ${date}，车会在前一两天送到厂保养`);
     },
     async arrived(i: Inspection) {
@@ -122,7 +122,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
     // 2: the customer's date → book it on the PUSPAKOM website → 3: record the booking
     if (edit && !i.wantDate) btns.push(<button key="wd" className={cls} type="button" onClick={() => setDlg('want')}>记录顾客要的{retest ? '复验' : ''}日期</button>);
     if (edit && i.wantDate) {
-      btns.push(<a key="pk" className={`btn ghost ${big ? 'big' : ''}`} href={general.puspakomUrl || 'https://www.puspakom.com.my/'} target="_blank" rel="noreferrer"><Icon name="ext" />打开 PUSPAKOM 网站</a>);
+      btns.push(<a key="pk" className={`btn ghost ${big ? 'big' : ''}`} href={bookingUrl(general.puspakomUrl)} target="_blank" rel="noreferrer"><Icon name="ext" />打开 GiCheck 预约网站</a>);
       btns.push(<button key="bk" className={cls} type="button" onClick={() => setDlg('book')}>预约好了，记录日期</button>);
     }
     if (!edit) note('bk', i.wantDate ? `顾客要 ${fmtMD(i.wantDate)} · 等 CLERK 到 PUSPAKOM 预约` : '等顾客确认日期');
@@ -336,7 +336,7 @@ export function WantDialog({ i, onClose }: { i: Inspection; onClose: () => void 
         <div className="field"><label htmlFor="w-n">备注（选填）</label><input id="w-n" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：早上比较方便" /></div>
       </div>
       {i.expiry && date && date > i.expiry && <span className="small" style={{ color: 'var(--amber-ink)' }}>这个日期已经超过验车到期日 {fmtDate(i.expiry)}</span>}
-      <span className="small muted">下一步：到 PUSPAKOM 网站预约这个日期，预约好了再记录。</span>
+      <span className="small muted">下一步：到 GiCheck 网站预约这个日期，预约好了再记录。</span>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!date} onClick={async () => { await want(i, date, note.trim()); onClose(); }}>保存</button></div>
     </Modal>
   );
@@ -347,7 +347,6 @@ export function BookDialog({ i, onClose }: { i: Inspection; onClose: () => void 
   const { book } = useInspectionActions();
   const [date, setDate] = useState(i.wantDate || '');
   const [place, setPlace] = useState(i.place || '');
-  const [no, setNo] = useState(i.bookingNo || '');
   const retest = failedBefore(i);
   return (
     <Modal title={`PUSPAKOM 预约好了 · ${i.plate}`} sub={`${i.customer}${i.wantDate ? ` · 顾客要 ${fmtDate(i.wantDate)}` : ''}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
@@ -355,11 +354,10 @@ export function BookDialog({ i, onClose }: { i: Inspection; onClose: () => void 
         <div className="field"><label htmlFor="b-d">预约到的{retest ? '复验' : '验车'}日期</label><input id="b-d" type="date" min={today()} className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <div className="field"><label htmlFor="b-p">验车地点（选填）</label><input id="b-p" className="input" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="例如：PUSPAKOM 新山" /></div>
       </div>
-      <div className="field"><label htmlFor="b-no">PUSPAKOM 预约编号（选填）</label><input id="b-no" className="input" value={no} onChange={(e) => setNo(e.target.value)} placeholder="预约确认上的编号" /></div>
       {i.wantDate && date && date !== i.wantDate && <span className="small" style={{ color: 'var(--amber-ink)' }}>和顾客要的 {fmtDate(i.wantDate)} 不一样，记得通知顾客</span>}
       {i.expiry && date && date > i.expiry && <span className="small" style={{ color: 'var(--amber-ink)' }}>这个日期已经超过验车到期日 {fmtDate(i.expiry)}</span>}
       <span className="small muted">{retest ? '车已经在厂里，修好后送去复验。' : '车会在验车前一两天送到厂做维修 / 保养；车到了按「车已送到厂」。'}</span>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!date} onClick={async () => { await book(i, date, place.trim(), no.trim()); onClose(); }}>确认预约</button></div>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!date} onClick={async () => { await book(i, date, place.trim()); onClose(); }}>确认预约</button></div>
     </Modal>
   );
 }
@@ -494,7 +492,6 @@ function InspRows({ rows, wsOf, sort, onSort }: { rows: Inspection[]; wsOf: (i: 
               <SheetRow k="到期日">{cur.expiry ? `${fmtDate(cur.expiry)}${f.left !== null ? (f.left < 0 ? ` · 已过期 ${-f.left} 天` : ` · 还有 ${f.left} 天`) : ''}` : '—'}</SheetRow>
               {f.s === 'book' && <SheetRow k="顾客要的日期">{cur.wantDate ? `${fmtDate(cur.wantDate)}${cur.wantNote ? ` · ${cur.wantNote}` : ''}` : '等顾客确认'}</SheetRow>}
               <SheetRow k="验车日期">{cur.date ? `${fmtDate(cur.date)}${cur.place ? ` · ${cur.place}` : ''}` : '还没在 PUSPAKOM 预约'}</SheetRow>
-              {cur.bookingNo && <SheetRow k="预约编号">{cur.bookingNo}</SheetRow>}
               <SheetRow k="维修 / 保养">{w ? <Link to={`/worksheets/${w.id}`}>{w.no} · {statusOf(statuses, w.status).label}</Link> : '还没开工作表'}</SheetRow>
               <SheetRow k="WhatsApp">{cur.notified?.length ? `已通知 ${cur.notified.length} 次 · 最近 ${fmtMD(cur.notified[cur.notified.length - 1].at)}` : '还没通知顾客'}</SheetRow>
               {cur.note && <SheetRow k="备注">{cur.note}</SheetRow>}

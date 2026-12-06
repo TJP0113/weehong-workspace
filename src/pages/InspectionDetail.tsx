@@ -48,8 +48,8 @@ export default function InspectionDetail() {
     const booking = current && s === 'book';
     steps.push({ k: !current || idx > 1 || !!i.wantDate ? 'done' : booking ? 'cur' : '', title: n ? '确认复验日期' : '顾客确认要验车和日期', who: 'CLERK',
       note: current ? (i.wantDate ? `顾客要 ${fmtDate(i.wantDate)}${i.wantNote ? ` · ${i.wantNote}` : ''}` : idx > 1 ? '—' : '等顾客回复') : undefined });
-    steps.push({ k: !current || idx > 1 ? 'done' : booking && i.wantDate ? 'cur' : '', title: `PUSPAKOM 预约${re}`, who: 'CLERK 在 PUSPAKOM 网站预约',
-      note: (current ? i.date : h?.date) ? `${re} ${fmtDate(current ? i.date : h!.date)}${current && i.place ? ` · ${i.place}` : ''}${current && i.bookingNo ? ` · 预约编号 ${i.bookingNo}` : ''}` : '还没预约',
+    steps.push({ k: !current || idx > 1 ? 'done' : booking && i.wantDate ? 'cur' : '', title: `PUSPAKOM 预约${re}`, who: 'CLERK 在 GiCheck 网站预约',
+      note: (current ? i.date : h?.date) ? `${re} ${fmtDate(current ? i.date : h!.date)}${current && i.place ? ` · ${i.place}` : ''}` : '还没预约',
       when: current && i.bookedAt ? fmtTime(i.bookedAt) : undefined });
     const w = wsFor(n);
     const svcDone = !current || idx > 2;
