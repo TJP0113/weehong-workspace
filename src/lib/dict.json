@@ -843,5 +843,6 @@
   "出场地点：{0}": ["On-site location: {0}", "Lokasi tapak: {0}"],
   "出场地点 On-site：": ["On-site location: ", "Lokasi tapak: "],
   "已经通知过顾客（跳过第 1 步）": ["Customer already told (skip step 1)", "Pelanggan sudah dimaklumkan (langkau langkah 1)"],
-  "从第 1 步「通知顾客」开始；已经通知过或已经预约的，在下面勾选 / 填日期就会跳到对应的步骤": ["Starts at step 1, Notify customer. If the customer was already told or the inspection is booked, tick the box or fill in the date below to skip ahead.", "Bermula di langkah 1, Maklumkan pelanggan. Jika pelanggan sudah dimaklumkan atau pemeriksaan sudah ditempah, tanda kotak atau isi tarikh di bawah untuk melangkau."]
+  "从第 1 步「通知顾客」开始；已经通知过或已经预约的，在下面勾选 / 填日期就会跳到对应的步骤": ["Starts at step 1, Notify customer. If the customer was already told or the inspection is booked, tick the box or fill in the date below to skip ahead.", "Bermula di langkah 1, Maklumkan pelanggan. Jika pelanggan sudah dimaklumkan atau pemeriksaan sudah ditempah, tanda kotak atau isi tarikh di bawah untuk melangkau."],
+  "从第 1 步「通知顾客」开始；验车日期和地点到「预约验车」那一步再填": ["Starts at step 1, Notify customer. The inspection date and place are filled in later, at the Book inspection step.", "Bermula di langkah 1, Maklumkan pelanggan. Tarikh dan tempat pemeriksaan diisi kemudian, di langkah Tempah pemeriksaan."]
 }

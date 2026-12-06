@@ -275,16 +275,14 @@ function AddInspection({ onClose }: { onClose: () => void }) {
     onClose();
   };
   return (
-    <Modal title="登记验车" sub="从第 1 步「通知顾客」开始；已经通知过或已经预约的，在下面勾选 / 填日期就会跳到对应的步骤" onClose={onClose}>
+    <Modal title="登记验车" sub="从第 1 步「通知顾客」开始；验车日期和地点到「预约验车」那一步再填" onClose={onClose}>
       <div className="grid2">
         <div className="field"><label htmlFor="i-p">车牌</label><input id="i-p" className="input" value={f.plate} onChange={(e) => set('plate', e.target.value)} /></div>
         <div className="field"><label htmlFor="i-c">顾客公司</label><CustomerInput id="i-c" value={f.customer} onChange={(v) => set('customer', v)} onPick={(c) => { setCust(c); setF((x) => ({ ...x, customer: c.name, phone: phoneAfterPick(c, x.phone, lastAuto.current) })); }} /></div>
         <div className="field"><label htmlFor="i-m">车型</label><input id="i-m" className="input" value={f.model} onChange={(e) => set('model', e.target.value)} /></div>
         <div className="field"><label htmlFor="i-ph">顾客 WhatsApp 电话</label><input id="i-ph" className="input" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="例如：012-345 6789" /></div>
         <div className="field"><label htmlFor="i-x">验车到期日</label><input id="i-x" type="date" className="input" value={f.expiry} onChange={(e) => set('expiry', e.target.value)} /></div>
-        <div className="field"><label htmlFor="i-d">验车日期（已在 PUSPAKOM 预约才填）</label><input id="i-d" type="date" className="input" value={f.date} onChange={(e) => set('date', e.target.value)} /></div>
-        <label className="checkrow" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={told || !!f.date} disabled={!!f.date} onChange={(e) => setTold(e.target.checked)} />已经通知过顾客（跳过第 1 步）</label>
-        <div className="field" style={{ gridColumn: '1 / -1' }}><label htmlFor="i-pl">验车地点（选填）</label><input id="i-pl" className="input" value={f.place} onChange={(e) => set('place', e.target.value)} placeholder="例如：PUSPAKOM 新山" /></div>
+        <label className="checkrow" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={told} onChange={(e) => setTold(e.target.checked)} />已经通知过顾客（跳过第 1 步）</label>
       </div>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate || !f.customer} onClick={save}>登记</button></div>
     </Modal>
