@@ -258,22 +258,24 @@ function AddInspection({ onClose }: { onClose: () => void }) {
   const { toast } = useUi();
   const { staff } = useApp();
   const [f, setF] = useState({ plate: '', customer: '', model: '', phone: '', expiry: '', date: '', place: '' });
+  // a new inspection starts at step 1 (通知顾客) unless the customer has already been told
+  const [told, setTold] = useState(false);
   const [cust, setCust] = useState<Customer | null>(null);
   const lastAuto = useRef({ v: '' });
   const set = (k: string, v: string) => setF({ ...f, [k]: v });
   const save = async () => {
     await rememberPhone(f.customer, f.phone, staff?.name || '', cust && cust.name === f.customer ? cust : undefined);
-    const stage: InspStage = f.date ? 'service' : 'book';
+    const stage: InspStage = f.date ? 'service' : told ? 'book' : 'notify';
     const plate = f.plate.trim().toUpperCase();
     const customerCode = cust && cust.name === f.customer ? cust.code || '' : await customerCodeOf(f.customer);
-    await store.add('inspections', { ...f, plate, customerCode, result: f.date ? 'booked' : 'unbooked', stage, note: '', attempt: 1, history: [], notified: [], createdAt: now(), ...(f.date ? { bookedAt: now() } : {}) });
+    await store.add('inspections', { ...f, plate, customerCode, result: f.date ? 'booked' : 'unbooked', stage, note: '', attempt: 1, history: [], notified: [], createdAt: now(), ...(f.date ? { bookedAt: now() } : {}), ...(told && !f.date ? { notified: [{ at: now(), by: staff?.name || '', kind: 'expiry' }] } : {}) });
     if (f.expiry) await store.set(`inspFleet/${plateKey(plate)}`, { plate, customer: f.customer, customerCode, phone: f.phone, model: f.model, expiry: f.expiry, updatedAt: now() }, true);
     // the service worksheet is opened when the car comes in, so nobody is told at registration
-    toast(f.date ? '已登记 PUSPAKOM 预约，车会在验车前一两天送到厂' : '已登记，下一步：记录顾客要的日期，再到 PUSPAKOM 预约');
+    toast(f.date ? '已登记 PUSPAKOM 预约，车会在验车前一两天送到厂' : told ? '已登记，下一步：记录顾客要的日期，再到 PUSPAKOM 预约' : '已登记，下一步：WhatsApp 通知顾客');
     onClose();
   };
   return (
-    <Modal title="登记验车" sub={`顾客已经联络好要验车时用；还没联络的车辆请放进「顾客名单」，到期前 ${NOTIFY_DAYS} 天（3 个礼拜）会提醒`} onClose={onClose}>
+    <Modal title="登记验车" sub="从第 1 步「通知顾客」开始；已经通知过或已经预约的，在下面勾选 / 填日期就会跳到对应的步骤" onClose={onClose}>
       <div className="grid2">
         <div className="field"><label htmlFor="i-p">车牌</label><input id="i-p" className="input" value={f.plate} onChange={(e) => set('plate', e.target.value)} /></div>
         <div className="field"><label htmlFor="i-c">顾客公司</label><CustomerInput id="i-c" value={f.customer} onChange={(v) => set('customer', v)} onPick={(c) => { setCust(c); setF((x) => ({ ...x, customer: c.name, phone: phoneAfterPick(c, x.phone, lastAuto.current) })); }} /></div>
@@ -281,6 +283,7 @@ function AddInspection({ onClose }: { onClose: () => void }) {
         <div className="field"><label htmlFor="i-ph">顾客 WhatsApp 电话</label><input id="i-ph" className="input" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="例如：012-345 6789" /></div>
         <div className="field"><label htmlFor="i-x">验车到期日</label><input id="i-x" type="date" className="input" value={f.expiry} onChange={(e) => set('expiry', e.target.value)} /></div>
         <div className="field"><label htmlFor="i-d">验车日期（已在 PUSPAKOM 预约才填）</label><input id="i-d" type="date" className="input" value={f.date} onChange={(e) => set('date', e.target.value)} /></div>
+        <label className="checkrow" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={told || !!f.date} disabled={!!f.date} onChange={(e) => setTold(e.target.checked)} />已经通知过顾客（跳过第 1 步）</label>
         <div className="field" style={{ gridColumn: '1 / -1' }}><label htmlFor="i-pl">验车地点（选填）</label><input id="i-pl" className="input" value={f.place} onChange={(e) => set('place', e.target.value)} placeholder="例如：PUSPAKOM 新山" /></div>
       </div>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate || !f.customer} onClick={save}>登记</button></div>
