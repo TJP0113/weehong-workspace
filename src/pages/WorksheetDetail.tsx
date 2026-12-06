@@ -340,10 +340,17 @@ export default function WorksheetDetail() {
                 <div className="col" style={{ gap: 6, flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                     <b>{e.byName}</b><span className="small muted">{roleLabel(e.role)} · {fmtTime(e.at)}{e.editedAt ? ' · 已修改' : ''}</span>
-                    {canEditEntry(e) && editId !== e.id && (
-                      <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-                        <button className="btn ghost sm" type="button" onClick={() => startEdit(e)}><Icon name="edit" />修改</button>
-                        <button className="btn ghost sm" type="button" style={{ color: 'var(--red-ink)' }} onClick={() => removeEntry(e)} aria-label={`删除这条维修事项：${e.text.slice(0, 20)}`}><Icon name="trash" />删除</button>
+                    {editId !== e.id && (canJudge || e.need || canEditEntry(e)) && (
+                      // all of a job's buttons sit together top-right: ✓ / ✗ first, then edit and delete
+                      <span className="jobacts" role="group" aria-label={`「${e.text.slice(0, 20)}」要不要维修`}>
+                        {canJudge ? <>
+                          <button type="button" className={`needbtn yes ${e.need === 'yes' ? 'on' : ''}`} aria-pressed={e.need === 'yes'} onClick={() => setNeed(ws, e, 'yes', staff!)}><Icon name="check" size={15} stroke={3} />需要维修</button>
+                          <button type="button" className={`needbtn no ${e.need === 'no' ? 'on' : ''}`} aria-pressed={e.need === 'no'} onClick={() => setNeed(ws, e, 'no', staff!)}><Icon name="x" size={15} stroke={3} />不需要</button>
+                        </> : e.need && <span className={`needbtn ${e.need} on`}><Icon name={e.need === 'yes' ? 'check' : 'x'} size={15} stroke={3} />{e.need === 'yes' ? '需要维修' : '不需要'}</span>}
+                        {canEditEntry(e) && <>
+                          <button className="iconbtn sm" type="button" onClick={() => startEdit(e)} aria-label={`修改这条维修事项：${e.text.slice(0, 20)}`} title="修改"><Icon name="edit" /></button>
+                          <button className="iconbtn sm del" type="button" onClick={() => removeEntry(e)} aria-label={`删除这条维修事项：${e.text.slice(0, 20)}`} title="删除"><Icon name="trash" /></button>
+                        </>}
                       </span>
                     )}
                   </div>
@@ -366,15 +373,7 @@ export default function WorksheetDetail() {
                       {thumbs(e.photos || [])}
                     </div>
                   )}
-                  {editId !== e.id && (canJudge || e.need) && (
-                    <div className="needrow" role="group" aria-label={`「${e.text.slice(0, 20)}」要不要维修`}>
-                      {canJudge ? <>
-                        <button type="button" className={`needbtn yes ${e.need === 'yes' ? 'on' : ''}`} aria-pressed={e.need === 'yes'} onClick={() => setNeed(ws, e, 'yes', staff!)}><Icon name="check" size={16} stroke={3} />需要维修</button>
-                        <button type="button" className={`needbtn no ${e.need === 'no' ? 'on' : ''}`} aria-pressed={e.need === 'no'} onClick={() => setNeed(ws, e, 'no', staff!)}><Icon name="x" size={16} stroke={3} />不需要</button>
-                      </> : <span className={`needbtn ${e.need} on`}><Icon name={e.need === 'yes' ? 'check' : 'x'} size={16} stroke={3} />{e.need === 'yes' ? '需要维修' : '不需要'}</span>}
-                      {e.need && <span className="small muted">{e.needBy} · {fmtTime(e.needAt)}</span>}
-                    </div>
-                  )}
+                  {e.need && editId !== e.id && <span className="small muted">{e.need === 'yes' ? '✓' : '✗'} {e.needBy} · {fmtTime(e.needAt)}</span>}
                   {e.confirm && editId !== e.id && (
                     <div className="confirmrow">
                       <span className={`tag ${e.confirm === 'pending' ? 'amber' : e.confirm === 'yes' ? 'green' : 'red'}`}>{e.confirm === 'pending' ? '待顾客确认' : e.confirm === 'yes' ? '顾客已同意' : '顾客不同意'}</span>

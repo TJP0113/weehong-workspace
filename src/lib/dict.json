@@ -826,5 +826,6 @@
   "「{0}」✗ 不需要维修": ["“{0}” ✗ no repair needed", "“{0}” ✗ tidak perlu dibaiki"],
   "「{0}」取消判断": ["“{0}” mark cleared", "“{0}” tanda dibuang"],
   "（不需要）": [" (not needed)", " (tidak perlu)"],
-  "类型：{0} · {1}": ["Type: {0} · {1}", "Jenis: {0} · {1}"]
+  "类型：{0} · {1}": ["Type: {0} · {1}", "Jenis: {0} · {1}"],
+  "修改这条维修事项：{0}": ["Edit this work note: {0}", "Sunting catatan kerja ini: {0}"]
 }
