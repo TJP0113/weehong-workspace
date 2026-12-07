@@ -540,11 +540,10 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
 .jsp-box-all > * + * { border-top: 1px solid var(--line); }
 .jsp-top { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.3fr; }
 .jsp-top > * + * { border-left: 1px solid var(--line); }
-.jsp-brand { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 13pt; letter-spacing: 0.01em; }
-.jsp-brand img { height: 26px; }
+.jsp-brand { display: flex; align-items: center; padding: 8px 10px; font-size: 14pt; letter-spacing: 0.01em; }
 .jsp-cell { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 6px 10px; font-size: 8.5pt; }
 .jsp-cell b { font-size: 10pt; }
-.jsp-title { display: flex; align-items: center; justify-content: center; background: var(--navy); color: #fff; font-weight: 700; font-size: 16pt; letter-spacing: 0.04em; padding: 8px; }
+.jsp-title { display: flex; align-items: center; justify-content: center; background: #fff; color: #000; font-weight: 700; font-size: 16pt; letter-spacing: 0.04em; padding: 8px; }
 .jsp-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .jsp-two > section + section { border-left: 1px solid var(--line); }
 .jsp-band { background: var(--band); font-weight: 700; font-size: 9pt; text-align: center; padding: 5px 10px; border-bottom: 1px solid var(--line); letter-spacing: 0.02em; }
@@ -566,8 +565,10 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
 .jsp-pr { padding: 4px 0; border-bottom: 1px solid var(--rule); break-inside: avoid; }
 .jsp-pr .nm { overflow-wrap: anywhere; }
 .jsp-pr .rm { font-size: 8.5pt; }
-.jsp-cat { font-weight: 700; font-size: 8.5pt; padding: 7px 0 1px; color: var(--navy); break-after: avoid; }
+.jsp-cat { font-weight: 700; font-size: 8.5pt; padding: 14px 0 3px; color: var(--navy); border-bottom: 1px solid var(--navy); break-after: avoid; }
+.jsp-pad0 > .jsp-cat:first-child { padding-top: 8px; }
 .jsp-foot { break-inside: avoid; }
+.jsp-two.jsp-73 { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); }
 .jsp-signs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; font-size: 8.5pt; }
 .jsp-signs > div { display: flex; flex-direction: column; gap: 3px; }
 .jsp-signs .line { min-height: 36px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--ink); font-size: 9.5pt; font-weight: 700; padding-bottom: 2px; }
@@ -584,7 +585,7 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
   .jsp-top { grid-template-columns: 1fr 1fr; }
   .jsp-top > :nth-child(3) { border-left: 0; }
   .jsp-top > :nth-child(n+3) { border-top: 1px solid var(--line); }
-  .jsp-two, .jsp-pgrid { grid-template-columns: minmax(0, 1fr); }
+  .jsp-two, .jsp-two.jsp-73, .jsp-pgrid { grid-template-columns: minmax(0, 1fr); }
   .jsp-two > section + section { border-left: 0; border-top: 1px solid var(--line); }
   .jsp-phead .jsp-ph + .jsp-ph { display: none; }
 }

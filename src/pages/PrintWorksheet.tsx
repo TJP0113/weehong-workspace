@@ -46,7 +46,7 @@ export default function PrintWorksheet() {
 
       <div className="jsp-box-all">
         <header className="jsp-top">
-          <div className="jsp-brand"><img src="/logo-color.png" alt="" /><b>{general.companyName}</b></div>
+          <div className="jsp-brand"><b>{general.companyName}</b></div>
           <div className="jsp-cell"><span className="jsp-mute">{dateField ? dateField.label : '开单日期'}</span><b>{dateField ? val(dateField.id) : fmtDate(ws.createdAt)}</b></div>
           <div className="jsp-cell"><span className="jsp-mute">No.</span><b className="num">{ws.no}</b></div>
           <div className="jsp-title">JOB SHEET</div>
@@ -104,7 +104,7 @@ export default function PrintWorksheet() {
           </div>
         </section>
 
-        <footer className="jsp-two jsp-foot">
+        <footer className="jsp-two jsp-foot jsp-73">
           <section>
             <div className="jsp-band">签名 SIGNATURES</div>
             <div className="jsp-pad jsp-signs">
