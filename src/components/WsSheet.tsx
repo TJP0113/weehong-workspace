@@ -2,7 +2,7 @@
    Used by 看板 and 我的工作 so both behave the same. */
 import { CustomerLink } from './CustomerLink';
 import { Link } from 'react-router-dom';
-import { changeStatus } from '../lib/actions';
+import { changeStatus, handoverBlockersOf } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
 import { locationLabel, siteHref, roleLabel, wsTypesLabel, type Worksheet } from '../lib/types';
@@ -25,8 +25,10 @@ export function useWsActions() {
     const s = statusOf(statuses, w.status);
     return !!NEXT_STEP[w.status] && can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(w.status) && role === 'mechanic'));
   };
-  const canHold = (w: Worksheet, to: string) => w.status === 'repairing' && can('ws.status') && (role === 'admin' || role === 'mechanic' || (to === 'waiting_parts' ? role === 'warehouse' : role === 'clerk'));
+  // 这里只看得到待料数量：有零件待料才显示「等待零件」；等待顾客确认在完整工作表里按维修事项判断
+  const canHold = (w: Worksheet, to: string) => w.status === 'repairing' && to === 'waiting_parts' && (w.waitingParts || 0) > 0 && can('ws.status') && (role === 'admin' || role === 'mechanic' || role === 'warehouse');
   const move = async (w: Worksheet, to: string) => {
+    if (to === 'repaired' && (await handoverBlockersOf(w.id)).length) { toast('还不能交给文员，先打开工作表处理未完成的事项'); return; }
     const undo = await changeStatus(w, to, staff!, statuses);
     toast(`已改为「${statusOf(statuses, to).label}」，已通知${roleLabel(statusOf(statuses, to).owner)}`, undo);
   };

@@ -45,6 +45,30 @@ export async function createWorksheet(opts: {
   return id;
 }
 
+/** 交给文员之前要做完的事：零件要齐、维修事项都要打勾或打叉、要问顾客的都已确认。返回还没做完的项目。 */
+export function handoverBlockers(parts: Pick<WsPart, 'state'>[], entries: Pick<WsEntry, 'text' | 'need' | 'confirm'>[]) {
+  const partsWaiting = parts.filter((p) => p.state === 'waiting').length;
+  const undecided = entries.filter((x) => x.text && !x.need).length;
+  const pending = entries.filter((x) => x.confirm === 'pending').length;
+  return [
+    partsWaiting > 0 && `${partsWaiting} 项零件还没到`,
+    undecided > 0 && `${undecided} 项维修事项还没打勾或打叉`,
+    pending > 0 && `${pending} 项维修事项待顾客确认`,
+  ].filter(Boolean) as string[];
+}
+
+/** 一次读取（看板、我的工作推进前用，不常驻监听） */
+function readOnce<T>(path: string): Promise<T[]> {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const stop = store.watch<T>(path, undefined, (rows) => { if (done) return; done = true; resolve(rows as T[]); setTimeout(() => stop(), 0); }, reject);
+  });
+}
+export async function handoverBlockersOf(wsId: string) {
+  const [parts, entries] = await Promise.all([readOnce<WsPart>(`worksheets/${wsId}/parts`), readOnce<WsEntry>(`worksheets/${wsId}/entries`)]);
+  return handoverBlockers(parts, entries);
+}
+
 export async function changeStatus(ws: Worksheet, to: string, staff: Staff, statuses: StatusDef[], note?: string) {
   const t = now();
   const patch: any = { status: to, statusSince: t, updatedAt: t };

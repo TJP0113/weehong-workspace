@@ -27,7 +27,7 @@ import { VehicleDialog } from '../components/VehiclePicker';
 import { vehicleDef, vehicleFor } from '../lib/vehicles';
 import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Pill, useUi } from '../components/ui';
-import { addEntry, addPhoto, changeStatus, editEntry, logChange, recountParts, review, setNeed } from '../lib/actions';
+import { addEntry, addPhoto, changeStatus, editEntry, handoverBlockers, logChange, recountParts, review, setNeed } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
@@ -94,7 +94,7 @@ export default function WorksheetDetail() {
   const canEditField = (fid: string) => !closed && (role === 'admin' || (fields.find((f) => f.id === fid)?.editors || []).includes(role!));
 
   const doNext = async () => {
-    if (!next) return;
+    if (!next || blocked) return;
     setBusy(true);
     const undo = await changeStatus(ws, next[0], staff!, statuses);
     setBusy(false);
@@ -105,8 +105,15 @@ export default function WorksheetDetail() {
     const undo = await changeStatus(ws, to, staff!, statuses, st.label);
     toast(`已改为「${st.label}」，已通知${roleLabel(st.owner)}`, undo);
   };
-  const canPartsHold = ws.status === 'repairing' && (role === 'mechanic' || role === 'admin' || role === 'warehouse');
-  const canCustomerHold = ws.status === 'repairing' && (role === 'mechanic' || role === 'admin' || role === 'clerk');
+  // 等待按钮只在真的有需要等的事项时才出现：有零件待料 → 等待零件；有维修事项待顾客确认 → 等待顾客确认
+  const partsWaiting = (parts || []).filter((p) => p.state === 'waiting').length;
+  const pendingConfirm = (entries || []).filter((x) => x.confirm === 'pending').length;
+  const undecided = (entries || []).filter((x) => x.text && !x.need).length;
+  const canPartsHold = ws.status === 'repairing' && partsWaiting > 0 && (role === 'mechanic' || role === 'admin' || role === 'warehouse');
+  const canCustomerHold = ws.status === 'repairing' && pendingConfirm > 0 && (role === 'mechanic' || role === 'admin' || role === 'clerk');
+  // 交给文员之前：零件要齐、维修事项都要打勾或打叉、要问顾客的都已确认
+  const blockers = next?.[0] === 'repaired' ? handoverBlockers(parts || [], entries || []) : [];
+  const blocked = blockers.length > 0;
   const doReview = async (pass: boolean) => {
     if (pass && !(await confirm({ title: `确认结案 ${ws.no}？`, body: '结案后工作表不能再修改，PDF 会存到 Google Drive。', ok: '确认结案' }))) return;
     if (!pass && !reviewNote.trim()) { toast('退回请写上原因'); return; }
@@ -159,8 +166,6 @@ export default function WorksheetDetail() {
       toast(`已记录顾客${ok ? '同意' : '不同意'}，所有事项都已确认，改回「${statusOf(statuses, 'repairing').label}」`, undo);
     } else toast(`已记录顾客${ok ? '同意' : '不同意'}`);
   };
-  const pendingConfirm = (entries || []).filter((x) => x.confirm === 'pending').length;
-  const undecided = (entries || []).filter((x) => x.text && !x.need).length;
   const canJudge = !closed && can('ws.entry');
   // delete a work note (author or admin, like 修改); undo puts it back as it was, photos included
   const removeEntry = async (e: WsEntry) => {
@@ -227,8 +232,9 @@ export default function WorksheetDetail() {
         <span>已结案{ws.review ? ` · ${ws.review.by} ${fmtDate(ws.review.at)}` : ''}</span>
       ) : canNext ? (
         <>
-          <button className="btn big" type="button" disabled={busy} onClick={doNext}>{next![1]}</button>
-          {nextOwner && <span className="small muted">会通知{roleLabel(nextOwner)}（手机和电脑弹窗）</span>}
+          <button className="btn big" type="button" disabled={busy || blocked} onClick={doNext}>{next![1]}</button>
+          {blocked ? <div className="blockers"><span>还不能交给文员：</span>{blockers.map((b) => <b key={b}>{b}</b>)}</div>
+            : nextOwner && <span className="small muted">会通知{roleLabel(nextOwner)}（手机和电脑弹窗）</span>}
         </>
       ) : (
         <span className="muted small">目前由{roleLabel(s.owner)}处理</span>
@@ -481,10 +487,11 @@ export default function WorksheetDetail() {
       </div>
       {canNext && !closed && (
         <div className="actionbar noprint" role="region" aria-label="下一步" ref={barSpace}>
-          <span className="hint">{nextOwner ? `按下去会通知${roleLabel(nextOwner)}（手机和电脑弹窗）` : '下一步'}</span>
+          {blocked ? <span className="hint blockers"><span>还不能交给文员：</span>{blockers.map((b) => <b key={b}>{b}</b>)}</span>
+            : <span className="hint">{nextOwner ? `按下去会通知${roleLabel(nextOwner)}（手机和电脑弹窗）` : '下一步'}</span>}
           {canPartsHold && <button className="btn ghost" type="button" onClick={() => setHold('waiting_parts')}>等待零件</button>}
           {canCustomerHold && <button className="btn ghost" type="button" onClick={() => setHold('waiting_customer')}>等待顾客确认</button>}
-          <button className="btn" type="button" disabled={busy} onClick={doNext}>{next![1]}<Icon name="right" /></button>
+          <button className="btn" type="button" disabled={busy || blocked} onClick={doNext}>{next![1]}<Icon name="right" /></button>
         </div>
       )}
       {assigning && <AssignDialog w={ws} onClose={() => setAssigning(false)} />}

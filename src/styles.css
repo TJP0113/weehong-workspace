@@ -321,6 +321,13 @@ dl.kv .full { grid-column: 1 / -1; }
 .actionbar .hint { flex: 1 1 160px; min-width: 0; font-size: 0.87rem; color: rgba(241, 244, 249, 0.72); }
 .actionbar .btn.ghost { background: rgba(255, 255, 255, 0.12) !important; color: #fff; border: 0; }
 .actionbar .btn:not(.ghost) { background: #D2F45C; color: #0B1A30; }
+/* 还不能交给文员：列出还没做完的事项，按钮变灰 */
+.blockers { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 0.87rem; }
+.blockers b { font-weight: 600; color: var(--amber-ink, #B45309); }
+.actionbar .hint.blockers { color: rgba(241, 244, 249, 0.72); }
+.actionbar .hint.blockers b { color: #FFD27A; }
+.actionbar .btn:disabled { cursor: not-allowed; }
+.actionbar .btn:not(.ghost):disabled { background: rgba(255, 255, 255, 0.14); color: rgba(241, 244, 249, 0.55); }
 
 /* worksheet hero */
 .wshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -473,6 +480,8 @@ html, body { overflow-x: clip; }
   .tools .searchbox { flex-basis: 60px; padding: 0 12px; }
   .actionbar { flex-wrap: nowrap; padding: 8px; gap: 8px; }
   .actionbar .hint { display: none; }
+  .actionbar .hint.blockers { display: flex; flex: 1 1 100%; padding: 4px 8px 0; }
+  .actionbar:has(.hint.blockers) { flex-wrap: wrap; border-radius: 24px; }
   .actionbar .btn:not(.ghost) { flex: 1; }
   .actionbar .btn { padding: 0 14px; }
   /* two pause buttons + next step: pause buttons share the top row, next step gets the full bottom row */
