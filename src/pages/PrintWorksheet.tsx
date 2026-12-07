@@ -4,9 +4,8 @@ import { useApp } from '../lib/app';
 import { useCollection, useDoc } from '../lib/store';
 import { locationLabel, wsTypesLabel, type Part, type Worksheet, type WsEntry, type WsPart } from '../lib/types';
 import { fmtDate, today } from '../lib/utils';
-
-const c: React.CSSProperties = { border: '1px solid #1A1A1A', padding: '6px 8px', fontSize: '12pt', verticalAlign: 'top' };
-const h: React.CSSProperties = { ...c, fontSize: '11pt', fontWeight: 700, background: '#EFEFEF', textAlign: 'left' };
+// 只有打印页用到的方正字体（号码和大标题），打包在这一页里，不拖慢系统其他页面
+import '@fontsource/chakra-petch/latin-700.css';
 
 export default function PrintWorksheet() {
   const { id } = useParams();
@@ -22,51 +21,112 @@ export default function PrintWorksheet() {
   const ready = ws && parts && entries && catalog;
   useEffect(() => {
     document.documentElement.dataset.theme = 'light';
-    if (ready) { const t = setTimeout(() => window.print(), 500); return () => clearTimeout(t); }
+    void document.fonts.load("700 20pt 'Chakra Petch'");
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    let gone = false;
+    // 等字体到了才打印，免得号码用了后备字体
+    const t = setTimeout(() => { Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]).then(() => { if (!gone) window.print(); }); }, 400);
+    return () => { gone = true; clearTimeout(t); };
   }, [ready]);
   if (!ready) return <p style={{ padding: 40 }}>载入中…</p>;
   const groups = new Map<string, WsPart[]>();
   parts.forEach((p) => { const cat = catalog.find((x) => x.code === p.code)?.category || '其他'; groups.set(cat, [...(groups.get(cat) || []), p]); });
   const enabled = fields.filter((f) => f.enabled);
+  const dateField = enabled.find((f) => f.role === 'date');
+  const info = enabled.filter((f) => f !== dateField);
+  const val = (fid: string, unit?: string) => { const v = ws.fields[fid] || ''; return v && unit ? `${v} ${unit}` : v || '—'; };
+  const mark = (e: WsEntry) => (e.need === 'yes' ? '✓' : e.need === 'no' ? '✗' : '');
+
   return (
-    <div className="print-page" style={{ maxWidth: 794, margin: '0 auto', padding: '40px 48px', fontFamily: "'Noto Sans SC', Arial, sans-serif", display: 'flex', flexDirection: 'column', gap: 16, minHeight: '100vh' }}>
-      <div className="noprint" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}><button className="btn" type="button" onClick={() => window.print()}>打印 / 存成 PDF</button></div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-        <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}><img src="/logo-color.png" alt="WEE HONG" style={{ height: 56 }} /><div><div style={{ fontSize: '18pt', fontWeight: 700 }}>{general.companyName}</div><div style={{ fontSize: '10.5pt', color: '#444' }}>{[general.companyAddress, general.companyPhone].filter(Boolean).join(' · ')}</div></div></div>
-        <div style={{ textAlign: 'right' }}><div style={{ fontSize: '16pt', fontWeight: 700 }}>JOB SHEET 工作表</div><div style={{ fontSize: '12pt', fontWeight: 700 }}>{ws.no}</div><div style={{ fontSize: '10.5pt', color: '#444' }}>类型：{wsTypesLabel(ws)} · {locationLabel(ws.location)}</div></div>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px 28px' }}>
-        {enabled.map((f) => <div key={f.id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', borderBottom: '1px solid #1A1A1A', padding: '4px 0' }}><span style={{ fontSize: '10.5pt', color: '#444', whiteSpace: 'nowrap' }}>{f.label}</span><b style={{ fontSize: '12pt' }}>{ws.fields[f.id] || ''}{f.unit && ws.fields[f.id] ? ` ${f.unit}` : ''}</b></div>)}
-      </div>
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-        <thead><tr><th style={{ ...h, width: 40, textAlign: 'center' }}>√</th><th style={{ ...h, width: 56, textAlign: 'center' }}>Qty</th><th style={h}>Description</th><th style={{ ...h, width: 170 }}>Remarks</th></tr></thead>
-        <tbody>
-          {[...groups.entries()].map(([g, list]) => (
-            <Fragment key={g}>
-              <tr><td style={{ ...c, fontWeight: 700 }} colSpan={4}># {g.toUpperCase()}</td></tr>
-              {list.map((p) => <tr key={p.id}><td style={{ ...c, textAlign: 'center' }}>{p.state === 'issued' ? '✓' : ''}</td><td style={{ ...c, textAlign: 'center' }}>{p.qty}</td><td style={c}>{p.name}{p.position ? ` (${p.position})` : ''}</td><td style={c}>{[p.state === 'waiting' ? '待料' : '', p.note].filter(Boolean).join(' · ')}</td></tr>)}
-            </Fragment>
-          ))}
-          {parts.length === 0 && <tr><td style={c} colSpan={4}>（没有零件）</td></tr>}
-        </tbody>
-      </table>
-      {ws.remark && <div style={{ fontSize: '11pt' }}><b>备注 Remark：</b>{ws.remark}</div>}
-      {ws.location === 'onsite' && <div style={{ fontSize: '11pt' }}><b>出场地点 On-site：</b>{ws.site || '—'}</div>}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <b style={{ fontSize: '12pt' }}>维修事项 Work Done</b>
-        <div style={{ border: '1px solid #1A1A1A', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: '12pt', lineHeight: 1.5 }}>
-          {entries.length ? entries.map((e) => (
-            <span key={e.id} style={{ display: 'flex', gap: 10, textDecoration: e.need === 'no' ? 'line-through' : undefined, color: e.need === 'no' ? '#666' : undefined }}>
-              <b style={{ width: 16, flex: 'none', textAlign: 'center', textDecoration: 'none' }}>{e.need === 'yes' ? '✓' : e.need === 'no' ? '✗' : '☐'}</b>
-              <span>{e.text}{e.need === 'no' ? '（不需要）' : ''}</span>
-            </span>
-          )) : <span>&nbsp;</span>}
+    <div className="print-page jsp">
+      <div className="noprint jsp-bar"><button className="btn" type="button" onClick={() => window.print()}>打印 / 存成 PDF</button></div>
+
+      <header className="jsp-head">
+        <div className="jsp-brand">
+          <img src="/logo-color.png" alt="WEE HONG" />
+          <div>
+            <div className="jsp-co">{general.companyName}</div>
+            {(general.companyAddress || general.companyPhone) && <div className="jsp-mute">{[general.companyAddress, general.companyPhone].filter(Boolean).join('　')}</div>}
+          </div>
+        </div>
+        <div className="jsp-no">{ws.no}</div>
+      </header>
+
+      <div className="jsp-meta">
+        <div>
+          {dateField && <div>{dateField.label}　<b>{val(dateField.id)}</b></div>}
+          <div>开单日期　<b>{fmtDate(ws.createdAt)}</b></div>
+        </div>
+        <div className="jsp-right">
+          <div><b>{wsTypesLabel(ws)}</b></div>
+          <div>{locationLabel(ws.location)}</div>
         </div>
       </div>
-      <div style={{ marginTop: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 24 }}>
-        {[`维修员 Mechanic · ${ws.assigneeName || ''}`, '文员 Clerk', '检查 Checked by'].map((x) => <div key={x} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={{ height: 48, borderBottom: '1px solid #1A1A1A' }} /><span style={{ fontSize: '10.5pt' }}>{x}</span></div>)}
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5pt', color: '#555' }}><span>由维修工作表系统产生 · {today()}</span><span>{ws.no}</span></div>
+
+      <section className="jsp-title">
+        <div>
+          <h1>Job Sheet</h1>
+          <div className="jsp-mute">维修工作表</div>
+        </div>
+        <dl className="jsp-info">
+          {info.map((f) => <Fragment key={f.id}><dt>{f.label}</dt><dd>{val(f.id, f.unit)}</dd></Fragment>)}
+        </dl>
+      </section>
+
+      <section className="jsp-sec">
+        <table className="jsp-tbl">
+          <thead><tr><th>维修事项 Work Done</th><th className="c" style={{ width: 92 }}>需要维修</th></tr></thead>
+          <tbody>
+            {entries.length ? entries.map((e) => (
+              <tr key={e.id} className={e.need === 'no' ? 'no' : ''}>
+                <td><div className="jsp-item"><span className="jsp-box">{mark(e)}</span><span className="t">{e.text}</span></div></td>
+                <td className="c">{e.need === 'yes' ? '需要' : e.need === 'no' ? '不需要' : ''}</td>
+              </tr>
+            )) : <tr><td colSpan={2}><div className="jsp-item"><span className="jsp-box" /><span className="t">&nbsp;</span></div></td></tr>}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="jsp-sec">
+        <table className="jsp-tbl">
+          <thead><tr><th>零件 Parts</th><th className="c" style={{ width: 56 }}>Qty</th><th style={{ width: 150 }}>Remarks</th><th className="c" style={{ width: 56 }}>领料</th></tr></thead>
+          <tbody>
+            {[...groups.entries()].map(([g, list]) => (
+              <Fragment key={g}>
+                <tr className="cat"><td colSpan={4}>{g}</td></tr>
+                {list.map((p) => (
+                  <tr key={p.id}>
+                    <td>{p.name}{p.position ? <span className="jsp-mute">　{p.position}</span> : null}</td>
+                    <td className="c num">{p.qty}</td>
+                    <td>{[p.state === 'waiting' ? '待料' : '', p.note].filter(Boolean).join(' · ')}</td>
+                    <td className="c"><span className="jsp-box">{p.state === 'issued' ? '✓' : ''}</span></td>
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
+            {parts.length === 0 && <tr><td colSpan={4} className="jsp-mute">没有零件</td></tr>}
+          </tbody>
+        </table>
+      </section>
+
+      {(ws.remark || ws.location === 'onsite') && (
+        <dl className="jsp-notes">
+          {ws.remark && <><dt>备注 Remark</dt><dd>{ws.remark}</dd></>}
+          {ws.location === 'onsite' && <><dt>出场地点 On-site</dt><dd>{ws.site || '—'}</dd></>}
+        </dl>
+      )}
+
+      <footer className="jsp-foot">
+        <div className="jsp-block">{general.companyName}</div>
+        <div className="jsp-signs">
+          {[['维修员 Mechanic', ws.assigneeName || ''], ['文员 Clerk', ''], ['检查 Checked by', '']].map(([k, v]) => (
+            <div key={k}><span className="line">{v}</span><span>{k}</span></div>
+          ))}
+        </div>
+      </footer>
+      <div className="jsp-end"><span>由维修工作表系统产生　{today()}</span><span>{ws.no}</span></div>
     </div>
   );
 }

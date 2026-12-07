@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
 export interface SheetProps {
-  /** Read out by screen readers, e.g. "工作表 WS-2026-0142". */
+  /** Read out by screen readers, e.g. "工作表 JS-2026-0142". */
   label: string;
   /** Small outlined tag above the title (plate, order no.). */
   badge?: ReactNode;

@@ -5,9 +5,10 @@ import { store } from './store';
 import { assigneesOf, type FieldDef, type Role, type Staff, type StatusDef, type Worksheet, type WorksheetType, type WsEntry, type WsPart } from './types';
 import { now, pad, statusOf } from './utils';
 
-export async function nextNo(prefix: 'WS' | 'RO' | 'T' | 'PO') {
+export async function nextNo(prefix: 'JS' | 'RO' | 'T' | 'PO') {
   const y = new Date().getFullYear();
-  const n = await store.nextNumber(`${prefix}-${y}`);
+  // 工作表号由 WS 改为 JS（Job Sheet），计数器沿用 WS-年份，号码接着跑不会重来
+  const n = await store.nextNumber(`${prefix === 'JS' ? 'WS' : prefix}-${y}`);
   return prefix === 'T' ? `T-${y}-${pad(n)}` : `${prefix}-${y}-${pad(n)}`;
 }
 
@@ -21,7 +22,7 @@ export async function createWorksheet(opts: {
   parts: Omit<WsPart, 'id'>[]; source?: Worksheet['source']; machineCode?: string; assignees?: Staff[]; vehicleType?: string; location?: 'shop' | 'onsite'; site?: string;
 }) {
   const { staff, fields, values } = opts;
-  const no = await nextNo('WS');
+  const no = await nextNo('JS');
   const t = now();
   const customerCode = await customerCodeOf(byRole(fields, values, 'customer'));
   const id = await store.add('worksheets', {
