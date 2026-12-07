@@ -553,7 +553,7 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
 .jsp-kv span { color: var(--mute); }
 .jsp-kv b { overflow-wrap: anywhere; }
 .jsp-wh { display: flex; justify-content: space-between; text-align: left; }
-.jsp-wr { display: grid; grid-template-columns: 13px minmax(0, 1fr) 54px; gap: 10px; align-items: start; padding: 5px 0; border-bottom: 1px solid var(--rule); break-inside: avoid; }
+.jsp-wr { display: grid; grid-template-columns: 13px minmax(0, 1fr) 54px; gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--rule); break-inside: avoid; }
 .jsp-wr:last-child { border-bottom: 0; }
 .jsp-wr .n { text-align: right; color: var(--mute); }
 .jsp-wr.no .t { text-decoration: line-through; color: var(--mute); }
