@@ -525,7 +525,7 @@ html, body { overflow-x: clip; }
 
 /* Job Sheet 打印页：横线分隔、方正大号码、底部品牌深蓝块（取自 logo 的 #1E1A54） */
 .jsp { --ink: #16151F; --navy: #1E1A54; --rule: #C9C9D3; --mute: #5B5A68;
-  max-width: 794px; margin: 0 auto; padding: 36px 48px 28px; min-height: 100vh; display: flex; flex-direction: column; gap: 18px;
+  box-sizing: border-box; width: 210mm; max-width: 100%; min-height: 297mm; margin: 0 auto; padding: 14mm; display: flex; flex-direction: column; gap: 18px;
   font-family: 'Noto Sans SC', Arial, sans-serif; font-size: 11pt; line-height: 1.45; color: var(--ink);
   -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .jsp .jsp-bar { display: flex; justify-content: flex-end; }
@@ -562,10 +562,18 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
 .jsp-notes dt { font-weight: 700; white-space: nowrap; }
 .jsp-notes dd { margin: 0; overflow-wrap: anywhere; }
 .jsp-foot { margin-top: auto; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 28px; align-items: end; border-top: 1px solid var(--ink); padding-top: 18px; }
-.jsp-block { background: var(--navy); color: #fff; font-family: 'Chakra Petch', 'Noto Sans SC', sans-serif; font-weight: 700; font-size: 30pt; line-height: 1; padding: 18px 20px 16px; }
+.jsp-block { justify-self: start; background: var(--navy); color: #fff; font-family: 'Chakra Petch', 'Noto Sans SC', sans-serif; font-weight: 700; font-size: 15pt; line-height: 1; padding: 9px 12px 8px; }
 .jsp-signs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; font-size: 9.5pt; }
 .jsp-signs > div { display: flex; flex-direction: column; gap: 5px; }
 .jsp-signs .line { min-height: 44px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--ink); font-size: 10.5pt; font-weight: 600; padding-bottom: 2px; }
+/* 打印：固定 A4，内容短也占满一页（签名栏贴底），太长就自动接到第二页 */
+@media print {
+  .jsp { width: auto; min-height: 269mm; padding: 0 !important; }
+  .jsp-tbl thead { display: table-header-group; }
+  .jsp-tbl tr, .jsp-notes, .jsp-foot, .jsp-head, .jsp-title { break-inside: avoid; page-break-inside: avoid; }
+  .jsp-tbl tr.cat { break-after: avoid; page-break-after: avoid; }
+}
+@media screen and (min-width: 860px) { .jsp { margin: 24px auto; outline: 1px solid #E3E3EA; } }
 .jsp-end { display: flex; justify-content: space-between; font-size: 8.5pt; color: var(--mute); }
 /* 手机上看：上下排列，号码和标题缩小（打印仍是 A4 版面） */
 @media screen and (max-width: 640px) {
@@ -574,8 +582,8 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
   .jsp-no { font-size: 22pt; }
   .jsp-title, .jsp-foot { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .jsp-title h1 { font-size: 28pt; }
-  .jsp-block { font-size: 20pt; padding: 12px 14px; }
-  .jsp-tbl th:nth-child(3), .jsp-tbl td:nth-child(3):not([colspan]) { width: 64px !important; }
+  .jsp { width: auto; min-height: 0; padding: 20px 18px; }
+  .jsp-tbl th:nth-child(3), .jsp-tbl td:nth-child(3):not([colspan]) { width: 80px !important; }
   .jsp-tbl tr:not(.cat) td:first-child { overflow-wrap: anywhere; }
   .jsp-signs { gap: 10px; }
 }

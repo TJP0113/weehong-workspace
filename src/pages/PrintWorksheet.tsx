@@ -91,22 +91,21 @@ export default function PrintWorksheet() {
 
       <section className="jsp-sec">
         <table className="jsp-tbl">
-          <thead><tr><th>零件 Parts</th><th className="c" style={{ width: 56 }}>Qty</th><th style={{ width: 150 }}>Remarks</th><th className="c" style={{ width: 56 }}>领料</th></tr></thead>
+          <thead><tr><th>零件 Parts</th><th className="c" style={{ width: 56 }}>Qty</th><th style={{ width: 170 }}>Remarks</th></tr></thead>
           <tbody>
             {[...groups.entries()].map(([g, list]) => (
               <Fragment key={g}>
-                <tr className="cat"><td colSpan={4}>{g}</td></tr>
+                <tr className="cat"><td colSpan={3}>{g}</td></tr>
                 {list.map((p) => (
                   <tr key={p.id}>
                     <td>{p.name}{p.position ? <span className="jsp-mute">　{p.position}</span> : null}</td>
                     <td className="c num">{p.qty}</td>
                     <td>{[p.state === 'waiting' ? '待料' : '', p.note].filter(Boolean).join(' · ')}</td>
-                    <td className="c"><span className="jsp-box">{p.state === 'issued' ? '✓' : ''}</span></td>
                   </tr>
                 ))}
               </Fragment>
             ))}
-            {parts.length === 0 && <tr><td colSpan={4} className="jsp-mute">没有零件</td></tr>}
+            {parts.length === 0 && <tr><td colSpan={3} className="jsp-mute">没有零件</td></tr>}
           </tbody>
         </table>
       </section>
