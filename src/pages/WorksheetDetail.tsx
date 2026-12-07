@@ -18,7 +18,7 @@ import { customerCodeOf } from '../lib/customers';
 import { CustomerLink } from '../components/CustomerLink';
 import { Link, useParams } from 'react-router-dom';
 import { AddPartDialog, type NewLine } from '../components/AddPartDialog';
-import { PartTemplatePanel } from '../components/PartTemplatePanel';
+import { PartTemplatePanel, type TplService } from '../components/PartTemplatePanel';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
@@ -118,6 +118,17 @@ export default function WorksheetDetail() {
     await notifyShort(ws, short);
     await syncHold(ws, { partsWaiting: partsWaiting + short.length, pendingConfirm }, staff!, statuses);
     toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行缺货，已通知仓库订货` : ''}`);
+  };
+  // 默认零件清单：零件走 addParts；服务事项直接加入维修事项（已勾选＝需要维修）
+  const addFromTemplate = async (ls: NewLine[], svcs: TplService[]) => {
+    if (svcs.length) {
+      const t = new Date().toISOString();
+      await Promise.all(svcs.map((x) => store.add(`worksheets/${ws.id}/entries`, { text: x.text, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: t, need: 'yes', needBy: staff!.name, needAt: t, tpl: x.tpl })));
+      await store.update(`worksheets/${ws.id}`, { updatedAt: t });
+      await logChange(ws.id, staff!, `从默认清单加入维修事项 ${svcs.map((x) => x.text).join('、')}`);
+    }
+    if (ls.length) await addParts(ls);
+    if (svcs.length && !ls.length) toast(`已加入 ${svcs.length} 项服务到维修事项`);
   };
   // 零件或维修事项有变动后，自动切换 维修中 / 等待零件 / 等待顾客确认
   const autoHold = async (w: typeof ws, c: { partsWaiting: number; pendingConfirm: number }) => {
@@ -316,12 +327,12 @@ export default function WorksheetDetail() {
                 sheet={(p) => ({ label: `零件 ${p.name}`, badge: p.code, title: p.name, sub: `${p.position ? `${p.position} · ` : ''}${p.qty} ${p.unit || ''}`, chips: <span className={`dchip ${p.state === 'waiting' ? 'hold' : ''}`}>{p.state === 'waiting' ? '待料' : '已领料'}</span> })}
                 empty={<p className="muted" style={{ padding: '0 14px' }}>还没有零件</p>}
                 summary={(p) => <>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}><span className="ell" style={{ fontWeight: 500 }}>{p.name}</span>{p.position && <span className="tag">{p.position}</span>}</span>
+                  <span className="pname"><span className="pname-top"><span className="ell" style={{ fontWeight: 500 }}>{p.name}</span>{p.position && <span className="tag">{p.position}</span>}</span>{p.note && <span className="pname-note ell">{p.note}</span>}</span>
                   <span>{p.qty} {p.unit || ''}</span>
                   <span>{p.state === 'waiting' ? <Pill tone="amber">待料</Pill> : <Pill tone="green">已领料</Pill>}</span>
                 </>}
                 detail={(p) => <>
-                  <dl className="dgrid"><div><dt>编号</dt><dd>{p.code || '—'}</dd></div>{p.note && <div><dt>备注</dt><dd>{p.note}</dd></div>}{p.state === 'waiting' && <div><dt>到货</dt><dd>已通知仓库管理员；到货后由仓库标为已领料，会通知维修员和管理员</dd></div>}</dl>
+                  <dl className="dgrid"><div><dt>编号</dt><dd>{p.code || '—'}</dd></div>{p.note && <div><dt>型号 / 序号 · 备注</dt><dd>{p.note}</dd></div>}{p.state === 'waiting' && <div><dt>到货</dt><dd>已通知仓库管理员；到货后由仓库标为已领料，会通知维修员和管理员</dd></div>}</dl>
                   {can('ws.parts') && !closed && (
                     <div className="chips">
                       <button className="btn ghost sm" type="button" onClick={async () => { const q = prompt('数量', String(p.qty)); if (q && Number(q) > 0 && Number(q) !== p.qty) { await store.update(`worksheets/${ws.id}/parts/${p.id}`, { qty: Number(q) }); await logChange(ws.id, staff!, `${p.name} 数量 ${p.qty} → ${Number(q)}${p.unit || ''}`); } }}>修改数量</button>
@@ -350,7 +361,7 @@ export default function WorksheetDetail() {
             )}
           </section>
 
-          {can('ws.parts') && !closed && parts && <PartTemplatePanel types={wsTypesOf(ws)} parts={parts} onAdd={addParts} />}
+          {can('ws.parts') && !closed && parts && <PartTemplatePanel types={wsTypesOf(ws)} parts={parts} entries={entries || []} onAdd={addFromTemplate} />}
 
           <section className="card" aria-labelledby="log-h">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><h2 id="log-h">维修事项</h2>{pendingConfirm > 0 && <span className="tag amber">{pendingConfirm} 项待顾客确认</span>}{undecided > 0 && <span className="tag">{undecided} 项还没判断要不要修</span>}</div>

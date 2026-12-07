@@ -895,5 +895,17 @@
   "{0} 位置": ["{0} position", "Kedudukan {0}"],
   "数量（每个位置）": ["Qty (each position)", "Kuantiti (setiap kedudukan)"],
   "选填": ["Optional", "Pilihan"],
-  "还要选规格、位置或填数量：{0}": ["Still need a size, position or quantity: {0}", "Masih perlu saiz, kedudukan atau kuantiti: {0}"]
+  "还要选规格、位置或填数量：{0}": ["Still need a size, position or quantity: {0}", "Masih perlu saiz, kedudukan atau kuantiti: {0}"],
+  "零件加入后为待料并通知货仓；服务事项加入维修事项": ["Parts are added as awaiting and the warehouse is notified; services go to work notes", "Alat ganti ditambah sebagai menunggu dan stor dimaklumkan; servis masuk ke nota kerja"],
+  "服务事项 · 加入维修事项": ["Services · added to work notes", "Servis · ditambah ke nota kerja"],
+  "零件 · 加入零件清单（待料）": ["Parts · added to the parts list (awaiting)", "Alat ganti · ditambah ke senarai alat ganti (menunggu)"],
+  "单位 UOM": ["UOM", "UOM"],
+  "型号 / 序号": ["Model / serial no.", "Model / no. siri"],
+  "零件型号或 Serial No.（选填）": ["Part model or serial no. (optional)", "Model alat ganti atau no. siri (pilihan)"],
+  "已选 {0}": ["Selected: {0}", "Dipilih: {0}"],
+  "{0} 行零件": ["{0} part lines", "{0} baris alat ganti"],
+  "{0} 项服务": ["{0} services", "{0} servis"],
+  "{0} 行零件、{1} 项服务": ["{0} part lines, {1} services", "{0} baris alat ganti, {1} servis"],
+  "已加入 {0} 项服务到维修事项": ["Added {0} services to work notes", "{0} servis ditambah ke nota kerja"],
+  "型号 / 序号 · 备注": ["Model / serial no. · remark", "Model / no. siri · catatan"]
 }

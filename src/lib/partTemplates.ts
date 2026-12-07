@@ -2,13 +2,15 @@
 // specs：每一组只能选一个（例如机油 4L / 5L / 18L）；pos：位置，可多选，每个位置各加一行。
 import type { WorksheetType } from './types';
 
-export interface TplItem { key: string; name: string; specs?: string[][]; pos?: string[]; hint?: string }
+/** kind 'service'：服务 / 工作项目（例如洗车、喷漆、检查线路），勾选后加入维修事项，不进零件清单 */
+export interface TplItem { key: string; name: string; kind?: 'service'; specs?: string[][]; pos?: string[]; hint?: string }
 export interface TplGroup { key: string; name: string; items: TplItem[] }
 
 const LR = ['LH', 'RH'];
 const FR = ['FRONT', 'REAR'];
 const FRLR = ['FRONT LH', 'FRONT RH', 'REAR LH', 'REAR RH'];
 
+const sv = (g: string, name: string): TplItem => ({ key: `${g}:${name}`, name, kind: 'service' });
 const it = (g: string, name: string, o: Partial<Omit<TplItem, 'name'>> = {}): TplItem => ({ key: `${g}:${name}`, name, ...o });
 
 const S = 'services';
@@ -21,7 +23,7 @@ export const TPL_GROUPS: TplGroup[] = [
   { key: S, name: 'SERVICES', items: [
     it(S, 'AIR FILTER'), it(S, 'OIL FILTER'), it(S, 'FUEL FILTER'),
     it(S, 'ENGINE OIL', { specs: [['4L', '5L', '18L']] }),
-    it(S, 'GEAR OIL 80W90'), it(S, 'GEAR OIL 140'), it(S, 'BATTERY WATER'), it(S, 'GREASING'),
+    it(S, 'GEAR OIL 80W90'), it(S, 'GEAR OIL 140'), it(S, 'BATTERY WATER'), sv(S, 'GREASING'),
     it(S, 'POWER STEERING FLUID'),
     it(S, 'TRANSMISSION OIL', { specs: [['ATF', 'CVT', 'DEXRON']] }),
     it(S, 'HYDRAULIC OIL'), it(S, 'ENGINE FLUSH'), it(S, 'FUEL SYSTEM CLEANER'), it(S, 'DIESEL SYSTEM CLEANER'),
@@ -38,14 +40,14 @@ export const TPL_GROUPS: TplGroup[] = [
     it(R, 'ABSORBER', { pos: FR }), it(R, 'DRAG LINK'),
     it(R, 'TIE ROD END', { hint: 'MUST WHEEL ALIGNMENT' }),
     it(R, 'KING PIN', { hint: 'MUST PRESS IN & OUT KING PIN' }),
-    it(R, 'FLUSHING, PRESSURE TEST, REPAIR LEAKS ON RADIATOR'),
+    sv(R, 'FLUSHING, PRESSURE TEST, REPAIR LEAKS ON RADIATOR'),
     it(R, 'RADIATOR (NEW)'), it(R, 'RADIATOR CAP'), it(R, 'RADIATOR COOLANT'), it(R, 'TOP RADIATOR HOSE'), it(R, 'LOW RADIATOR HOSE'),
     it(R, 'BY PASS HOSE'), it(R, 'HOSE'), it(R, 'BELT'), it(R, 'CABLE'),
-    it(R, 'ALTERNATOR (NEW)'), it(R, 'CHECK ALTERNATOR WIRING'), it(R, 'STARTER (NEW)'), it(R, 'CHECK STARTER WIRING'),
+    it(R, 'ALTERNATOR (NEW)'), sv(R, 'CHECK ALTERNATOR WIRING'), it(R, 'STARTER (NEW)'), sv(R, 'CHECK STARTER WIRING'),
     it(R, 'BATTERY (NEW)'), it(R, 'BATTERY TERMINAL', { pos: ['+', '-'] }),
   ] },
   { key: I, name: 'INSPECTION', items: [
-    it(I, 'WASH COMPLETE'), it(I, 'BODY PAINTING'), it(I, 'CHASSIS PAINTING'),
+    sv(I, 'WASH COMPLETE'), sv(I, 'BODY PAINTING'), sv(I, 'CHASSIS PAINTING'),
     it(I, 'STICKER', { specs: [['VC600', 'VC450', 'VC300']] }),
     it(I, 'STICKER', { key: `${I}:STICKER 70/80`, specs: [['70/80', '80/90']] }),
     it(I, 'NUMBER PLATE', { pos: FR }),
@@ -84,3 +86,6 @@ export const tplGroupsFor = (types: WorksheetType[]) => {
 
 /** 规格选好后的零件名称，例如 ENGINE OIL 5L、HEAD LAMP BULB H4 24V */
 export const tplName = (item: TplItem, specs: string[]) => [item.name, ...specs.filter(Boolean)].join(' ');
+
+/** 常用单位（UOM），输入时可直接点选 */
+export const UOMS = ['PCS', 'SET', 'PAIR', 'L', 'BTL', 'CAN', 'KG', 'M', 'ROLL', 'TUBE'];

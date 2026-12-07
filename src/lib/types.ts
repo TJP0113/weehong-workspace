@@ -159,6 +159,8 @@ export interface WsEntry {
   /** ✓ needs repair / ✗ no repair needed (set by the mechanic or admin after checking) */
   need?: 'yes' | 'no';
   needBy?: string;
+  /** 从默认零件清单的服务事项加入时，对应的清单项目 */
+  tpl?: string;
   needAt?: string;
 }
 
