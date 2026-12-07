@@ -1031,6 +1031,8 @@ body:has(.actionbar):has(.updbar) .toasts { bottom: calc(var(--abh, 72px) + 28px
 .urgtag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px; background: #D93036; color: #fff; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; flex: none; }
 .xdot .urgtag { margin-right: 8px; }
 .xrow.urgent { border-color: rgba(255, 90, 95, 0.55); box-shadow: inset 4px 0 0 #FF5A5F; }
+/* 维修完成：跟紧急一样的整行框线和左边色条，用绿色 */
+.xrow.done { border-color: rgba(63, 185, 127, 0.6); box-shadow: inset 4px 0 0 #3FB97F; }
 .dkcard.urgent { border-color: rgba(255, 90, 95, 0.6); box-shadow: inset 4px 0 0 #FF5A5F; }
 .gchip.urgent, [data-theme='glass'] .gchip.urgent { background: #D93036; color: #fff; border-color: transparent; font-weight: 700; }
 .dchip.urgent { background: #D93036; border-color: transparent; color: #fff; font-weight: 700; }
@@ -1141,13 +1143,13 @@ span.needbtn { cursor: default; }
 /* 三种动效区分状态：
    维修中（蓝）＝ 波纹向外扩散，表示正在动工；
    等待（琥珀：待料、等顾客、待检查）＝ 圆点本身慢慢明暗，像待机灯；
-   完成（绿）＝ 静止光圈，不动。 */
+   完成（绿）＝ 不发光，改由整行绿色框线标示。 */
 .gchip i[style*='--blue']::after, .xrow .xdot > i[style*='--blue']::after { inset: 0; animation: ripple 1.8s ease-out infinite; }
 @keyframes ripple { 0% { transform: scale(1); opacity: 0.85; } 100% { transform: scale(2.6); opacity: 0; } }
 .gchip i[style*='--amber'], .xrow .xdot > i[style*='--amber'] { animation: standby 2s ease-in-out infinite; }
 .gchip i[style*='--amber']::after, .xrow .xdot > i[style*='--amber']::after { animation: none; }
 @keyframes standby { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
-.gchip i[style*='--green']::after, .xrow .xdot > i[style*='--green']::after, .xrow .xdot > i.still::after { animation: none; opacity: 0.35; transform: scale(1.2); }
+.gchip i[style*='--green']::after, .xrow .xdot > i[style*='--green']::after, .xrow .xdot > i.still::after { animation: none; opacity: 0; }
 @keyframes breathe { 0%, 100% { transform: scale(0.6); opacity: 0; } 50% { transform: scale(1.35); opacity: 0.45; } }
 .flow li.cur i { animation: breathe-bar 2.4s ease-in-out infinite; }
 @keyframes breathe-bar { 0%, 100% { box-shadow: 0 0 0 0 rgba(210, 244, 92, 0); opacity: 0.75; } 50% { box-shadow: 0 0 12px 2px rgba(210, 244, 92, 0.75); opacity: 1; } }

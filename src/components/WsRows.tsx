@@ -42,7 +42,7 @@ export function WsRows({ rows, label = '工作表', sort, onSort, noCustomer }: 
   const cols = noCustomer ? all.filter((c) => c.sk !== 'customer').map((c) => (c.sk === 'model' ? { ...c, m: 'main' as const, cls: 'b' } : c)) : all.filter((c) => c.sk !== 'created');
   return (
     <>
-      <Rows rows={rows} cols={cols} label={label} tone={(w) => (w.urgent && w.status !== 'closed' ? 'urgent' : undefined)} sort={sort} onSort={onSort} onOpen={(w) => setSel(w.id)} rowLabel={(w) => `${w.plate || w.machineCode || w.no} ${w.customer || ''}，查看进度`} />
+      <Rows rows={rows} cols={cols} label={label} tone={(w) => (w.urgent && w.status !== 'closed' ? 'urgent' : w.status === 'repaired' ? 'done' : undefined)} sort={sort} onSort={onSort} onOpen={(w) => setSel(w.id)} rowLabel={(w) => `${w.plate || w.machineCode || w.no} ${w.customer || ''}，查看进度`} />
       {cur && <WsSheet w={cur} onClose={() => setSel(null)} />}
     </>
   );
