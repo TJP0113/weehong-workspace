@@ -598,8 +598,10 @@ button.dkcard { font: inherit; text-align: left; width: 100%; cursor: pointer; }
 .xrow > .xc.r { text-align: right; }
 .xrow .xgo { color: rgba(241, 244, 249, 0.45); display: grid; place-items: center; }
 .xrow .xbr { display: none; }
-.xrow .xdot { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.xrow .xdot > i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.xrow .xdot { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.xrow .xdot > i { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-left: 7px; }
+/* 呼吸光圈会超出圆点约 7px，留出空间免得被格子裁掉 */
+.xrow .xdot { padding-block: 6px; }
 .xrow .xmini { font-size: 0.74rem; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
 .xrow .xmini.amber { color: #FFD27A; border-color: rgba(255, 196, 92, 0.45); }
 .xrow .xmini.red { color: #FF8A8F; border-color: rgba(255, 138, 143, 0.45); }
