@@ -50,7 +50,7 @@ export default function PrintWorksheet() {
   }, [ready]);
   if (!ready) return <p style={{ padding: 40 }}>载入中…</p>;
   const groups = new Map<string, WsPart[]>();
-  parts.forEach((p) => { const cat = catalog.find((x) => x.code === p.code)?.category || '其他'; groups.set(cat, [...(groups.get(cat) || []), p]); });
+  parts.forEach((p) => { const cat = p.category || catalog.find((x) => x.code === p.code)?.category || '其他'; groups.set(cat, [...(groups.get(cat) || []), p]); });
   const enabled = fields.filter((f) => f.enabled);
   const dateField = enabled.find((f) => f.role === 'date');
   const custField = enabled.find((f) => f.role === 'customer');

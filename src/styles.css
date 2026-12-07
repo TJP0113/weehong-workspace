@@ -1171,3 +1171,36 @@ span.needbtn { cursor: default; }
 .remarkedit { display: flex; gap: 8px; align-items: center; width: 100%; }
 .remarkedit .input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; }
 .remarkedit .input.dark { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.25); color: #fff; }
+
+/* 默认零件清单：按组折叠，勾选项目，点选规格 / 位置，底部一次加入 */
+.tplcard { padding-bottom: 6px; }
+.tplhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 12px 6px; }
+.tplhead h2 { margin: 0; }
+.tplgroup + .tplgroup { border-top: 1px solid var(--line); }
+.tplgtitle { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px; background: none; border: 0; color: var(--ink); font: inherit; font-weight: 700; font-size: 0.86rem; letter-spacing: 0.02em; cursor: pointer; text-align: left; }
+.tplgtitle > span:first-child { flex: 1; }
+.tplgtitle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
+.tplitems { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; padding: 0 12px 12px; }
+.tplitem { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 12px; border: 1.5px solid transparent; }
+.tplitem.on { border-color: var(--accent); background: var(--accent-soft); }
+.tplpick { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 4px; background: none; border: 0; color: var(--ink); font: inherit; font-size: 0.88rem; text-align: left; cursor: pointer; }
+.tplpick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.tplbox { flex: none; width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--ink2); display: inline-flex; align-items: center; justify-content: center; }
+.tplitem.on .tplbox { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tplname { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tplitem.has:not(.on) .tplname { color: var(--muted); }
+.tplmeta { font-size: 0.74rem; color: var(--muted); padding: 0 4px 0 32px; margin-top: -6px; overflow-wrap: anywhere; }
+.tplhint { font-size: 0.76rem; color: var(--amber-ink, #9A5B00); padding: 0 4px 0 32px; }
+.tplopts { display: flex; flex-direction: column; gap: 6px; padding: 0 4px 4px 32px; }
+.tplrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.tplchip { min-height: 30px; padding: 0 11px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink2); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.tplchip.on { background: var(--ink); border-color: var(--ink); color: var(--card); }
+.tplchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tplbar { position: sticky; top: 10px; z-index: 5; margin: 4px 8px 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 10px 10px 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(4, 12, 28, 0.18); }
+[data-theme='glass'] .tplbar { background: rgba(236, 241, 250, 0.97); }
+@media (max-width: 640px) {
+  .tplitems { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 0 8px 10px; }
+  .tplitem.on { grid-column: 1 / -1; }
+  .tplpick { gap: 8px; font-size: 0.82rem; min-height: 34px; }
+  .tplmeta, .tplhint, .tplopts { padding-left: 4px; }
+}

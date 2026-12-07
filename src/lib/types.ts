@@ -138,6 +138,9 @@ export interface WsPart {
   unit?: string;
   note?: string;
   state: 'issued' | 'waiting';
+  /** 从默认零件清单加入时：所属组（打印时分组用）和清单项目 */
+  category?: string;
+  tpl?: string;
 }
 
 export interface WsEntry {

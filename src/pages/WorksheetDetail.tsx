@@ -17,7 +17,8 @@ function useBarSpace() {
 import { customerCodeOf } from '../lib/customers';
 import { CustomerLink } from '../components/CustomerLink';
 import { Link, useParams } from 'react-router-dom';
-import { AddPartDialog } from '../components/AddPartDialog';
+import { AddPartDialog, type NewLine } from '../components/AddPartDialog';
+import { PartTemplatePanel } from '../components/PartTemplatePanel';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
@@ -33,7 +34,7 @@ import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
 import { store, useCollection, useDoc } from '../lib/store';
 import { notifyArrived, notifyShort } from '../lib/partsNotify';
-import { locationLabel, siteHref, roleLabel, wsTypesLabel, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
+import { locationLabel, siteHref, roleLabel, wsTypesLabel, wsTypesOf, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
 import { daysSince, fmtDate, fmtMD, fmtTime, initial, statusOf, inShopDays } from '../lib/utils';
 
 type EntryPhoto = { url: string; path: string };
@@ -106,6 +107,17 @@ export default function WorksheetDetail() {
     const held = next[0] === 'repairing' ? await syncHold({ ...ws, status: 'repairing' }, { partsWaiting, pendingConfirm }, staff!, statuses) : null;
     setBusy(false);
     toast(held ? `已开始，${partsWaiting ? `${partsWaiting} 项零件还没到` : '有事项要等顾客确认'}，自动改为「${statusOf(statuses, held).label}」` : `已改为「${statusOf(statuses, next[0]).label}」，已通知${roleLabel(nextOwner || '')}`, held ? undefined : undo);
+  };
+  // 加入零件（「加入零件」对话框和默认零件清单共用）：写入、重算、记录、缺货通知、自动切换等待零件
+  const addParts = async (ls: NewLine[]) => {
+    if (!parts) return;
+    await Promise.all(ls.map((l) => store.add(`worksheets/${ws.id}/parts`, l)));
+    await recountParts(ws.id, [...parts, ...ls.map((l, i) => ({ ...l, id: `n${i}` }))]);
+    await logChange(ws.id, staff!, `加入零件 ${ls.map((l) => `${l.name}${l.position ? `（${l.position}）` : ''} ×${l.qty}`).join('、')}`);
+    const short = ls.filter((l) => l.state === 'waiting');
+    await notifyShort(ws, short);
+    await syncHold(ws, { partsWaiting: partsWaiting + short.length, pendingConfirm }, staff!, statuses);
+    toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行缺货，已通知仓库订货` : ''}`);
   };
   // 零件或维修事项有变动后，自动切换 维修中 / 等待零件 / 等待顾客确认
   const autoHold = async (w: typeof ws, c: { partsWaiting: number; pendingConfirm: number }) => {
@@ -338,6 +350,8 @@ export default function WorksheetDetail() {
             )}
           </section>
 
+          {can('ws.parts') && !closed && parts && <PartTemplatePanel types={wsTypesOf(ws)} parts={parts} onAdd={addParts} />}
+
           <section className="card" aria-labelledby="log-h">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><h2 id="log-h">维修事项</h2>{pendingConfirm > 0 && <span className="tag amber">{pendingConfirm} 项待顾客确认</span>}{undecided > 0 && <span className="tag">{undecided} 项还没判断要不要修</span>}</div>
             {can('ws.entry') && !closed && (
@@ -494,15 +508,7 @@ export default function WorksheetDetail() {
       )}
       {assigning && <AssignDialog w={ws} onClose={() => setAssigning(false)} />}
       {picking && <VehicleDialog value={ws.vehicleType || vehicle?.k || ''} onClose={() => setPicking(false)} onSave={async (k) => { await store.update(`worksheets/${ws.id}`, { vehicleType: k }); await logChange(ws.id, staff!, `车辆图片改为${vehicleDef(k)?.label || '自动'}`); toast(k ? '已更换车辆图片' : '已改回自动图片'); }} />}
-      {adding && parts && <AddPartDialog title={`${ws.no} · ${ws.plate || ws.model || ''}`} onClose={() => setAdding(false)} onAdd={async (ls) => {
-        await Promise.all(ls.map((l) => store.add(`worksheets/${ws.id}/parts`, l)));
-        await recountParts(ws.id, [...parts, ...ls.map((l, i) => ({ ...l, id: `n${i}` }))]);
-        await logChange(ws.id, staff!, `加入零件 ${ls.map((l) => `${l.name}${l.position ? `（${l.position}）` : ''} ×${l.qty}`).join('、')}`);
-        const short = ls.filter((l) => l.state === 'waiting');
-        await notifyShort(ws, short);
-        await syncHold(ws, { partsWaiting: partsWaiting + short.length, pendingConfirm }, staff!, statuses);
-        toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行缺货，已通知仓库订货` : ''}`);
-      }} />}
+      {adding && parts && <AddPartDialog title={`${ws.no} · ${ws.plate || ws.model || ''}`} onClose={() => setAdding(false)} onAdd={addParts} />}
     </>
   );
 }

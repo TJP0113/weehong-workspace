@@ -882,5 +882,15 @@
   "{0} 项零件还没到，到齐后会自动改回维修中": ["{0} parts not arrived yet; it returns to Repairing automatically when all arrive", "{0} alat ganti belum sampai; akan kembali ke Dibaiki secara automatik apabila semua sampai"],
   "{0} 项维修事项待顾客确认，确认后会自动改回维修中": ["{0} jobs await customer confirmation; it returns to Repairing automatically once confirmed", "{0} kerja menunggu pengesahan pelanggan; akan kembali ke Dibaiki secara automatik selepas disahkan"],
   "零件到齐后会自动改回维修中": ["Returns to Repairing automatically when all parts arrive", "Kembali ke Dibaiki secara automatik apabila semua alat ganti sampai"],
-  "顾客确认后会自动改回维修中": ["Returns to Repairing automatically once the customer confirms", "Kembali ke Dibaiki secara automatik selepas pelanggan mengesahkan"]
+  "顾客确认后会自动改回维修中": ["Returns to Repairing automatically once the customer confirms", "Kembali ke Dibaiki secara automatik selepas pelanggan mengesahkan"],
+  "默认零件清单": ["Default parts list", "Senarai alat ganti lalai"],
+  "勾选这次要用的零件，加入后状态为待料，货仓会收到通知": ["Tick the parts needed this time; they're added as awaiting parts and the warehouse is notified", "Tandakan alat ganti yang diperlukan; ia ditambah sebagai menunggu alat ganti dan stor akan dimaklumkan"],
+  "已加入 {0} / {1}": ["{0} / {1} added", "{0} / {1} ditambah"],
+  "已加入": ["Added", "Ditambah"],
+  "还要选规格或位置：{0}": ["Still need a size or position: {0}", "Masih perlu saiz atau kedudukan: {0}"],
+  "已选 {0} 项，共 {1} 行": ["{0} selected, {1} lines", "{0} dipilih, {1} baris"],
+  "清除": ["Clear", "Kosongkan"],
+  "加入零件清单（待料）": ["Add to parts list (awaiting)", "Tambah ke senarai alat ganti (menunggu)"],
+  "{0} 规格": ["{0} size", "Saiz {0}"],
+  "{0} 位置": ["{0} position", "Kedudukan {0}"]
 }
