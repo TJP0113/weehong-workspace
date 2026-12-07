@@ -892,5 +892,8 @@
   "清除": ["Clear", "Kosongkan"],
   "加入零件清单（待料）": ["Add to parts list (awaiting)", "Tambah ke senarai alat ganti (menunggu)"],
   "{0} 规格": ["{0} size", "Saiz {0}"],
-  "{0} 位置": ["{0} position", "Kedudukan {0}"]
+  "{0} 位置": ["{0} position", "Kedudukan {0}"],
+  "数量（每个位置）": ["Qty (each position)", "Kuantiti (setiap kedudukan)"],
+  "选填": ["Optional", "Pilihan"],
+  "还要选规格、位置或填数量：{0}": ["Still need a size, position or quantity: {0}", "Masih perlu saiz, kedudukan atau kuantiti: {0}"]
 }
