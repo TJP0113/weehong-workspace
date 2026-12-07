@@ -73,13 +73,13 @@ export function PartTemplatePanel({ types, parts, onAdd }: { types: WorksheetTyp
                   const p = sel[it.key];
                   const has = added.has(it.key);
                   return (
-                    <div key={it.key} className={`tplitem ${p ? 'on' : ''} ${has ? 'has' : ''}`}>
+                    <div key={it.key} className={`tplitem ${p ? 'on' : ''} ${has ? 'has' : ''}`} onClick={(e) => { if (!p && e.target === e.currentTarget) toggle(it); }}>
                       <button type="button" className="tplpick" aria-pressed={!!p} onClick={() => toggle(it)}>
                         <span className="tplbox">{p && <Icon name="check" size={12} stroke={3} />}</span>
                         <span className="tplname">{it.name}</span>
                         {has && <span className="tag">已加入</span>}
                       </button>
-                      {!p && (it.specs || it.pos) && <span className="tplmeta">{[...(it.specs || []).map((o) => o.join(' / ')), ...(it.pos ? [it.pos.join(' / ')] : [])].join('　')}</span>}
+                      {!p && (it.specs || it.pos) && <span className="tplmeta" onClick={() => toggle(it)}>{[...(it.specs || []).map((o) => o.join(' / ')), ...(it.pos ? [it.pos.join(' / ')] : [])].join('　')}</span>}
                       {it.hint && <span className="tplhint">{it.hint}</span>}
                       {p && (
                         <div className="tplopts">
