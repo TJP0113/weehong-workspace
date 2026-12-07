@@ -78,9 +78,9 @@ export function useInspectionActions() {
     // 8: failed → the clerk books a retest on PUSPAKOM again; the car stays and the repair can start now
     async fail(i: Inspection, o: { note: string; reports: InspFile[] }) {
       const history = [...(i.history || []), { date: i.date || today(), result: 'fail' as const, note: o.note, reports: o.reports, by: staff!.name }];
-      await up(i, { history, attempt: (i.attempt || 1) + 1, date: '', place: '', bookingNo: '', wantDate: '', wantNote: '', result: 'unbooked', stage: 'book', sentAt: '', worksheetId: '', note: `不通过：${o.note}` });
+      await up(i, { history, attempt: (i.attempt || 1) + 1, date: '', place: '', bookingNo: '', wantDate: '', wantNote: '', result: 'unbooked', stage: 'book', sentAt: '', worksheetId: '', note: o.note ? `不通过：${o.note}` : '不通过' });
       await notify({ role: 'warehouse' }, `${i.plate} 验车不通过，请开维修工作表`, o.note, `/worksheets/new?inspection=${i.id}`, 'red');
-      await notify({ role: 'admin' }, `${i.plate} 验车不通过`, `${i.customer} · ${o.note}`, `/inspections/${i.id}`, 'red');
+      await notify({ role: 'admin' }, `${i.plate} 验车不通过`, o.note ? `${i.customer} · ${o.note}` : i.customer, `/inspections/${i.id}`, 'red');
       toast('已记录不通过：请重新到 PUSPAKOM 预约复验；已通知货仓管理员开维修工作表');
     },
     // 7: each of insurance / road tax is confirmed with one tap; when both are done the clerk invoices
@@ -411,7 +411,7 @@ export function ResultDialog({ i, onClose }: { i: Inspection; onClose: () => voi
         <div className="field"><label htmlFor="res-n">备注（选填）</label><input id="res-n" className="input" value={note} onChange={(e) => setNote(e.target.value)} /></div>
       </>}
       {pass === false && <>
-        <div className="field"><label htmlFor="res-f">不通过的原因（必填）</label><input id="res-f" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：刹车效能不足" /></div>
+        <div className="field"><label htmlFor="res-f">不通过的原因（选填）</label><input id="res-f" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：刹车效能不足" /></div>
         <div className="field"><span className="lbl">Fail Report（照片或 PDF，可多个）</span>
           <div className="entryline">
             {reports.map((r) => <span key={r.path} className="filechip"><a href={r.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />{r.name}</a><button type="button" aria-label={`移除 ${r.name}`} onClick={() => setReports(reports.filter((x) => x.path !== r.path))}><Icon name="x" size={12} /></button></span>)}
@@ -422,7 +422,7 @@ export function ResultDialog({ i, onClose }: { i: Inspection; onClose: () => voi
         </div>
         <span className="small muted">下一步：CLERK 重新到 PUSPAKOM 预约复验日期；同时通知货仓管理员开维修工作表，维修员进一步维修。</span>
       </>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={pass === null || uploading > 0 || (pass === false && !note.trim())} onClick={save}>保存结果</button></div>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={pass === null || uploading > 0} onClick={save}>保存结果</button></div>
     </Modal>
   );
 }
