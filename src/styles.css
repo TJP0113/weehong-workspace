@@ -523,8 +523,8 @@ html, body { overflow-x: clip; }
 /* print */
 .print-page { background: #fff; color: #111; }
 
-/* Job Sheet 打印页：表格框线版面（参考发票样式），Helvetica 字体，灰色栏头，标题格用 logo 深蓝 */
-.jsp { --ink: #16151F; --navy: #1E1A54; --line: #9A9AA6; --rule: #D6D6DE; --mute: #62616E; --band: #E9E9EE;
+/* Job Sheet 打印页：表格框线版面（参考发票样式），Helvetica 字体，全部黑白灰色阶 */
+.jsp { --ink: #111111; --navy: #111111; --line: #999999; --rule: #D9D9D9; --mute: #666666; --band: #EBEBEB;
   box-sizing: border-box; width: 210mm; max-width: 100%; min-height: 297mm; margin: 0 auto; padding: 12mm 14mm 10mm; display: flex; flex-direction: column; gap: 6px;
   font-family: 'Helvetica Neue', Helvetica, Arial, 'Noto Sans SC', sans-serif; font-size: 9.5pt; line-height: 1.4; color: var(--ink);
   -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -540,7 +540,8 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
 .jsp-box-all > * + * { border-top: 1px solid var(--line); }
 .jsp-top { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.3fr; }
 .jsp-top > * + * { border-left: 1px solid var(--line); }
-.jsp-brand { display: flex; align-items: center; padding: 8px 10px; font-size: 14pt; letter-spacing: 0.01em; }
+.jsp-brand { display: flex; align-items: center; padding: 8px 10px; font-size: 16pt; letter-spacing: 0.04em; line-height: 1; }
+.jsp-brand b { font-weight: 700; }
 .jsp-cell { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 6px 10px; font-size: 8.5pt; }
 .jsp-cell b { font-size: 10pt; }
 .jsp-title { display: flex; align-items: center; justify-content: center; background: #fff; color: #000; font-weight: 700; font-size: 16pt; letter-spacing: 0.04em; padding: 8px; }
@@ -561,10 +562,12 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
 .jsp-parts { flex: 1 0 auto; }
 .jsp-pgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
 .jsp-phead { padding: 5px 10px; text-align: left; }
-.jsp-ph, .jsp-pr { display: grid; grid-template-columns: minmax(0, 1fr) 30px 60px; gap: 8px; }
-.jsp-pr { padding: 4px 0; border-bottom: 1px solid var(--rule); break-inside: avoid; }
+.jsp-ph, .jsp-pr { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 0.75fr); gap: 12px; }
+.jsp-pr .rm { border-left: 1px solid var(--rule); padding-left: 10px; min-height: 1.4em; }
+.jsp-ph > :last-child { padding-left: 11px; }
+.jsp-pr { padding: 6px 0; border-bottom: 1px solid var(--rule); break-inside: avoid; }
 .jsp-pr .nm { overflow-wrap: anywhere; }
-.jsp-pr .rm { font-size: 8.5pt; }
+
 .jsp-cat { font-weight: 700; font-size: 8.5pt; padding: 14px 0 3px; color: var(--navy); border-bottom: 1px solid var(--navy); break-after: avoid; }
 .jsp-pad0 > .jsp-cat:first-child { padding-top: 8px; }
 .jsp-foot { break-inside: avoid; }
@@ -578,7 +581,7 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
 @media print {
   .jsp { width: auto; min-height: 266mm; padding: 0 !important; }
 }
-@media screen and (min-width: 860px) { .jsp { margin: 24px auto; outline: 1px solid #E3E3EA; } }
+@media screen and (min-width: 860px) { .jsp { margin: 24px auto; outline: 1px solid #E0E0E0; } }
 /* 手机上看：上下排列（打印仍是 A4 版面） */
 @media screen and (max-width: 640px) {
   .jsp { width: auto; min-height: 0; padding: 16px; }

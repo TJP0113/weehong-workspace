@@ -84,12 +84,12 @@ export default function PrintWorksheet() {
         </section>
 
         <section className="jsp-parts">
-          <div className="jsp-band jsp-pgrid jsp-phead"><PartsHead /><PartsHead /></div>
+          <div className="jsp-band jsp-phead"><PartsHead /></div>
           <div className="jsp-pad0">
             {plist.map(([g, list]) => (
               <Fragment key={g}>
                 <div className="jsp-cat">{g}</div>
-                <div className="jsp-pgrid">
+                <div>
                   {list.map((p) => (
                     <div key={p.id} className="jsp-pr">
                       <span className="nm">{p.name}{p.position ? <span className="jsp-mute">　{p.position}</span> : null}</span>
