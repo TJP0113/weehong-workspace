@@ -61,4 +61,5 @@ export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone
 }
 
 /** Coloured dot + text, for a status cell. */
-export const Dot = ({ tone, children }: { tone: string; children: ReactNode }) => <span className="xdot"><i style={{ background: `var(--${tone})` }} />{children}</span>;
+// 完成（绿色）或传入 still 时圆点只保留静止光圈，不呼吸闪烁
+export const Dot = ({ tone, still, children }: { tone: string; still?: boolean; children: ReactNode }) => <span className="xdot"><i className={still || tone === 'green' ? 'still' : undefined} style={{ background: `var(--${tone})` }} />{children}</span>;
