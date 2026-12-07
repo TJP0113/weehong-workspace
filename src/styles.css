@@ -535,9 +535,9 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
 .jsp .jsp-mute { color: var(--mute); font-weight: 400; }
 .jsp .num { font-variant-numeric: tabular-nums; }
 .jsp .c { text-align: center; }
-.jsp-box-all { flex: 1 0 auto; display: flex; flex-direction: column; border: 1px solid var(--line); }
-.jsp-box-all > * { flex-shrink: 0; }
-.jsp-box-all > * + * { border-top: 1px solid var(--line); }
+.jsp-box-all { flex: 1 0 auto; display: flex; flex-direction: column; gap: 3mm; }
+/* 每个栏位各自一个框，框与框之间留空隙 */
+.jsp-box-all > * { flex-shrink: 0; border: 1px solid var(--line); }
 .jsp-top { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.3fr; }
 .jsp-top > * + * { border-left: 1px solid var(--line); }
 .jsp-brand { display: flex; align-items: center; padding: 8px 10px; font-size: 16pt; letter-spacing: 0.04em; line-height: 1; }
