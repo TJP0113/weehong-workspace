@@ -577,20 +577,23 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
 .jsp-signs .line { min-height: 36px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--ink); font-size: 9.5pt; font-weight: 700; padding-bottom: 2px; }
 .jsp-remark { min-height: 48px; overflow-wrap: anywhere; }
 .jsp-end { display: flex; justify-content: space-between; font-size: 7.5pt; color: var(--mute); }
-/* 打印：固定 A4，内容短也撑满一页，太长就自动接到下一页 */
+/* 打印：固定 A4，内容太长就自动接到下一页；--jsp-h 由页面量出要几页，签名和备注栏就贴在最后一页底部 */
 @media print {
-  .jsp { width: auto; min-height: 266mm; padding: 0 !important; }
+  .jsp { width: auto; min-height: var(--jsp-h, 266mm); padding: 0 !important; }
 }
+/* 量高度用：按 A4 内容宽度、内容自然高度排版 */
+.jsp.measuring { width: 182mm !important; max-width: none !important; min-height: 0 !important; padding: 0 !important; }
+.jsp.measuring .jsp-box-all, .jsp.measuring .jsp-parts { flex: none; }
 @media screen and (min-width: 860px) { .jsp { margin: 24px auto; outline: 1px solid #E0E0E0; } }
 /* 手机上看：上下排列（打印仍是 A4 版面） */
 @media screen and (max-width: 640px) {
-  .jsp { width: auto; min-height: 0; padding: 16px; }
-  .jsp-top { grid-template-columns: 1fr 1fr; }
-  .jsp-top > :nth-child(3) { border-left: 0; }
-  .jsp-top > :nth-child(n+3) { border-top: 1px solid var(--line); }
-  .jsp-two, .jsp-two.jsp-73, .jsp-pgrid { grid-template-columns: minmax(0, 1fr); }
-  .jsp-two > section + section { border-left: 0; border-top: 1px solid var(--line); }
-  .jsp-phead .jsp-ph + .jsp-ph { display: none; }
+  .jsp:not(.measuring) { width: auto; min-height: 0; padding: 16px; }
+  .jsp:not(.measuring) .jsp-top { grid-template-columns: 1fr 1fr; }
+  .jsp:not(.measuring) .jsp-top > :nth-child(3) { border-left: 0; }
+  .jsp:not(.measuring) .jsp-top > :nth-child(n+3) { border-top: 1px solid var(--line); }
+  .jsp:not(.measuring) .jsp-two, .jsp:not(.measuring) .jsp-two.jsp-73, .jsp:not(.measuring) .jsp-pgrid { grid-template-columns: minmax(0, 1fr); }
+  .jsp:not(.measuring) .jsp-two > section + section { border-left: 0; border-top: 1px solid var(--line); }
+  .jsp:not(.measuring) .jsp-phead .jsp-ph + .jsp-ph { display: none; }
 }
 @media print {
   body { background: #fff; }

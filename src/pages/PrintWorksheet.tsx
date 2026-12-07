@@ -1,4 +1,22 @@
-import { Fragment, useEffect } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
+
+// A4 去掉上下 14mm 边距后，每页可用高度
+const PAGE_MM = 269;
+const PX_PER_MM = 96 / 25.4;
+
+/** 按 A4 量出内容要几页，把整张撑到最后一页的底部，签名和备注栏就会贴在最后一页最下面 */
+function fitPages(el: HTMLElement) {
+  el.classList.add('measuring');
+  const box = el.querySelector<HTMLElement>('.jsp-box-all');
+  const end = el.querySelector<HTMLElement>('.jsp-end');
+  const h = (box?.offsetHeight || 0) + (end?.offsetHeight || 0) + 6;
+  el.classList.remove('measuring');
+  const page = PAGE_MM * PX_PER_MM;
+  let pages = Math.max(1, Math.ceil(h / page));
+  // 行不会被切开，换页处会空出一点；留余量免得签名栏被挤到新的一页
+  if (pages > 1 && h + 40 * (pages - 1) > pages * page) pages += 1;
+  el.style.setProperty('--jsp-h', `${pages * PAGE_MM - 3}mm`);
+}
 import { useParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { useCollection, useDoc } from '../lib/store';
@@ -17,13 +35,17 @@ export default function PrintWorksheet() {
   const cat2 = useCollection<Part>(codes.length > 30 ? 'parts' : null, { where: [['code', 'in', codes.slice(30, 60)]] });
   const catalog = parts && cat1 && cat2 ? [...cat1, ...cat2] : null;
   const ready = ws && parts && entries && catalog;
+  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     document.documentElement.dataset.theme = 'light';
+    const fit = () => { if (root.current) fitPages(root.current); };
+    window.addEventListener('beforeprint', fit);
+    return () => window.removeEventListener('beforeprint', fit);
   }, []);
   useEffect(() => {
     if (!ready) return;
     let gone = false;
-    const t = setTimeout(() => { Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]).then(() => { if (!gone) window.print(); }); }, 400);
+    const t = setTimeout(() => { Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]).then(() => { if (gone) return; if (root.current) fitPages(root.current); window.print(); }); }, 400);
     return () => { gone = true; clearTimeout(t); };
   }, [ready]);
   if (!ready) return <p style={{ padding: 40 }}>载入中…</p>;
@@ -41,7 +63,7 @@ export default function PrintWorksheet() {
   const KV = ({ k, v }: { k: string; v: string }) => <div className="jsp-kv"><span>{k}</span><b>{v}</b></div>;
 
   return (
-    <div className="print-page jsp">
+    <div className="print-page jsp" ref={root}>
       <div className="noprint jsp-bar"><button className="btn" type="button" onClick={() => window.print()}>打印 / 存成 PDF</button></div>
 
       <div className="jsp-box-all">
