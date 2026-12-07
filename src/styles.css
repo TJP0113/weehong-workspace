@@ -1149,6 +1149,8 @@ span.needbtn { cursor: default; }
 .gchip i[style*='--amber'], .xrow .xdot > i[style*='--amber'] { animation: standby 2s ease-in-out infinite; }
 .gchip i[style*='--amber']::after, .xrow .xdot > i[style*='--amber']::after { animation: none; }
 @keyframes standby { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+/* 列表里的等待零件不闪，只在完整工作表顶部的状态标签闪 */
+.xrow .xdot > i.still { animation: none; }
 .gchip i[style*='--green']::after, .xrow .xdot > i[style*='--green']::after, .xrow .xdot > i.still::after { animation: none; opacity: 0; }
 @keyframes breathe { 0%, 100% { transform: scale(0.6); opacity: 0; } 50% { transform: scale(1.35); opacity: 0.45; } }
 .flow li.cur i { animation: breathe-bar 2.4s ease-in-out infinite; }

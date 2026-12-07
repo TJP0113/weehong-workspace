@@ -33,7 +33,7 @@ export function WsRows({ rows, label = '工作表', sort, onSort, noCustomer }: 
     { h: '顾客', w: 'minmax(140px, 1.6fr)', m: 'main', cls: 'b', sk: 'customer', c: (w) => w.customer || '—' },
     { h: '车型', w: 'minmax(100px, 1.1fr)', m: 'none', cls: 'k', sk: 'model', c: (w) => w.model || '—' },
     { h: '类型', w: 'minmax(84px, 0.9fr)', m: 'none', cls: 'k', sk: 'type', c: (w) => wsTypesLabel(w) },
-    { h: '状态', w: 'minmax(150px, 1.3fr)', sk: 'status', c: (w) => { const s = statusOf(statuses, w.status); return <span className="xdot">{w.urgent && w.status !== 'closed' && <UrgentTag dark />}<Dot tone={s.tone}>{s.label}</Dot>{(w.waitingParts || 0) > 0 && w.status !== 'closed' && <span className="xmini amber">{w.waitingParts} 待料</span>}{w.location === 'onsite' && <span className="xmini">出场</span>}</span>; } },
+    { h: '状态', w: 'minmax(150px, 1.3fr)', sk: 'status', c: (w) => { const s = statusOf(statuses, w.status); return <span className="xdot">{w.urgent && w.status !== 'closed' && <UrgentTag dark />}<Dot tone={s.tone} still={w.status === 'waiting_parts'}>{s.label}</Dot>{(w.waitingParts || 0) > 0 && w.status !== 'closed' && <span className="xmini amber">{w.waitingParts} 待料</span>}{w.location === 'onsite' && <span className="xmini">出场</span>}</span>; } },
     { h: '进厂', w: '64px', m: 'side', sk: 'days', c: (w) => <b className="num">{inShopDays(w, fields)} 天</b> },
     { h: '维修员', w: 'minmax(84px, 0.9fr)', cls: 'k', sk: 'mech', c: (w) => w.assigneeName || '未派工' },
     { h: '建表日期', w: '96px', cls: 'k', sk: 'created', c: (w) => <span className="num">{fmtDate(w.createdAt)}</span> },
