@@ -27,7 +27,7 @@ import { VehicleDialog } from '../components/VehiclePicker';
 import { vehicleDef, vehicleFor } from '../lib/vehicles';
 import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Pill, useUi } from '../components/ui';
-import { addEntry, addPhoto, changeStatus, editEntry, handoverBlockers, logChange, recountParts, review, setNeed } from '../lib/actions';
+import { addEntry, addPhoto, changeStatus, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
@@ -87,7 +87,12 @@ export default function WorksheetDetail() {
   // anyone who may edit the worksheet details may change its picture
   const canPick = !closed && can('ws.create');
   const flowIdx = Math.max(0, FLOW.indexOf(HOLD_STATES.includes(ws.status) ? 'repairing' : ws.status === 'repaired' ? 'clerk' : ws.status));
-  const next = NEXT_STEP[ws.status];
+  const partsWaiting = (parts || []).filter((p) => p.state === 'waiting').length;
+  const pendingConfirm = (entries || []).filter((x) => x.confirm === 'pending').length;
+  const undecided = (entries || []).filter((x) => x.text && !x.need).length;
+  // 等待零件 / 等待顾客确认会自己恢复；只有等的东西已经没了（例如旧资料）才给手动继续的按钮
+  const holdOpen = (ws.status === 'waiting_parts' && partsWaiting > 0) || (ws.status === 'waiting_customer' && pendingConfirm > 0);
+  const next = holdOpen ? undefined : NEXT_STEP[ws.status];
   const nextOwner = next ? statusOf(statuses, next[0]).owner : null;
   const canNext = !!next && can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(ws.status) && role === 'mechanic'));
   const enabled = fields.filter((f) => f.enabled);
@@ -97,21 +102,17 @@ export default function WorksheetDetail() {
     if (!next || blocked) return;
     setBusy(true);
     const undo = await changeStatus(ws, next[0], staff!, statuses);
+    // 开始维修时零件还没齐 / 有事项要问顾客：直接进入对应的等待状态
+    const held = next[0] === 'repairing' ? await syncHold({ ...ws, status: 'repairing' }, { partsWaiting, pendingConfirm }, staff!, statuses) : null;
     setBusy(false);
-    toast(`已改为「${statusOf(statuses, next[0]).label}」，已通知${roleLabel(nextOwner || '')}`, undo);
+    toast(held ? `已开始，${partsWaiting ? `${partsWaiting} 项零件还没到` : '有事项要等顾客确认'}，自动改为「${statusOf(statuses, held).label}」` : `已改为「${statusOf(statuses, next[0]).label}」，已通知${roleLabel(nextOwner || '')}`, held ? undefined : undo);
   };
-  const setHold = async (to: 'waiting_parts' | 'waiting_customer') => {
-    const st = statusOf(statuses, to);
-    const undo = await changeStatus(ws, to, staff!, statuses, st.label);
-    toast(`已改为「${st.label}」，已通知${roleLabel(st.owner)}`, undo);
+  // 零件或维修事项有变动后，自动切换 维修中 / 等待零件 / 等待顾客确认
+  const autoHold = async (w: typeof ws, c: { partsWaiting: number; pendingConfirm: number }) => {
+    const to = await syncHold(w, c, staff!, statuses);
+    if (to) toast(`工作表自动改为「${statusOf(statuses, to).label}」`);
+    return to;
   };
-  // 等待按钮只在真的有需要等的事项时才出现：有零件待料 → 等待零件；有维修事项待顾客确认 → 等待顾客确认
-  const partsWaiting = (parts || []).filter((p) => p.state === 'waiting').length;
-  const pendingConfirm = (entries || []).filter((x) => x.confirm === 'pending').length;
-  const undecided = (entries || []).filter((x) => x.text && !x.need).length;
-  const canPartsHold = ws.status === 'repairing' && partsWaiting > 0 && (role === 'mechanic' || role === 'admin' || role === 'warehouse');
-  const canCustomerHold = ws.status === 'repairing' && pendingConfirm > 0 && (role === 'mechanic' || role === 'admin' || role === 'clerk');
-  // 交给文员之前：零件要齐、维修事项都要打勾或打叉、要问顾客的都已确认
   const blockers = next?.[0] === 'repaired' ? handoverBlockers(parts || [], entries || []) : [];
   const blocked = blockers.length > 0;
   const doReview = async (pass: boolean) => {
@@ -161,10 +162,8 @@ export default function WorksheetDetail() {
     await store.update(`worksheets/${ws.id}/entries/${e.id}`, { confirm: ok ? 'yes' : 'no', confirmBy: staff!.name, confirmAt: new Date().toISOString() });
     await logChange(ws.id, staff!, `记录顾客${ok ? '同意' : '不同意'}「${e.text.slice(0, 24)}」`);
     const stillPending = (entries || []).some((x) => x.id !== e.id && x.confirm === 'pending');
-    if (!stillPending && ws.status === 'waiting_customer') {
-      const undo = await changeStatus(ws, 'repairing', staff!, statuses, '顾客已确认');
-      toast(`已记录顾客${ok ? '同意' : '不同意'}，所有事项都已确认，改回「${statusOf(statuses, 'repairing').label}」`, undo);
-    } else toast(`已记录顾客${ok ? '同意' : '不同意'}`);
+    const to = !stillPending ? await syncHold(ws, { partsWaiting, pendingConfirm: 0 }, staff!, statuses) : null;
+    toast(to ? `已记录顾客${ok ? '同意' : '不同意'}，所有事项都已确认，自动改为「${statusOf(statuses, to).label}」` : `已记录顾客${ok ? '同意' : '不同意'}`);
   };
   const canJudge = !closed && can('ws.entry');
   // delete a work note (author or admin, like 修改); undo puts it back as it was, photos included
@@ -175,11 +174,10 @@ export default function WorksheetDetail() {
     await logChange(ws.id, staff!, `删除维修事项「${e.text.slice(0, 24)}${e.text.length > 24 ? '…' : ''}」`);
     // the last note still waiting for the customer is gone: the worksheet no longer waits for the customer
     const stillPending = (entries || []).some((x) => x.id !== eid && x.confirm === 'pending');
-    let undoStatus: (() => Promise<void>) | undefined;
-    if (e.confirm === 'pending' && !stillPending && ws.status === 'waiting_customer') undoStatus = await changeStatus(ws, 'repairing', staff!, statuses, '要顾客确认的事项已删除');
-    toast(undoStatus ? `已删除，没有事项要等顾客确认，改回「${statusOf(statuses, 'repairing').label}」` : '已删除这条维修事项', async () => {
+    const to = e.confirm === 'pending' && !stillPending ? await syncHold(ws, { partsWaiting, pendingConfirm: 0 }, staff!, statuses, '要顾客确认的事项已删除') : null;
+    toast(to ? `已删除，没有事项要等顾客确认，自动改为「${statusOf(statuses, to).label}」` : '已删除这条维修事项', async () => {
       await store.set(`worksheets/${ws.id}/entries/${eid}`, data);
-      if (undoStatus) await undoStatus();
+      if (to) await syncHold({ ...ws, status: to }, { partsWaiting, pendingConfirm: 1 }, staff!, statuses, '恢复删除的维修事项');
     });
   };
   const pickPhoto = (target: 'draft' | 'edit' | 'gallery') => { photoTarget.current = target; fileRef.current?.click(); };
@@ -237,10 +235,9 @@ export default function WorksheetDetail() {
             : nextOwner && <span className="small muted">会通知{roleLabel(nextOwner)}（手机和电脑弹窗）</span>}
         </>
       ) : (
-        <span className="muted small">目前由{roleLabel(s.owner)}处理</span>
+        holdOpen ? <span className="muted small">{ws.status === 'waiting_parts' ? `${partsWaiting} 项零件还没到，到齐后会自动改回维修中` : `${pendingConfirm} 项维修事项待顾客确认，确认后会自动改回维修中`}</span>
+          : <span className="muted small">目前由{roleLabel(s.owner)}处理</span>
       )}
-      {canPartsHold && <button className="btn ghost sm" type="button" onClick={() => setHold('waiting_parts')}>零件还没到，改为等待零件</button>}
-      {canCustomerHold && <button className="btn ghost sm" type="button" onClick={() => setHold('waiting_customer')}>需要顾客确认，改为等待顾客确认</button>}
     </div>
   );
 
@@ -322,13 +319,16 @@ export default function WorksheetDetail() {
                         await store.update(`worksheets/${ws.id}/parts/${p.id}`, { state: st });
                         await recountParts(ws.id, after);
                         await logChange(ws.id, staff!, `${p.name} 标为${st === 'waiting' ? '待料' : '已领料'}`);
+                        await autoHold(ws, { partsWaiting: after.filter((x) => x.state === 'waiting').length, pendingConfirm });
                         if (st === 'waiting') { await notifyShort(ws, [p]); toast(`${p.name} 标为待料，已通知仓库订货`); }
                         else { const who = await notifyArrived(ws, [p], after.filter((x) => x.state === 'waiting').length); toast(`${p.name} 已领料，已通知${who}`); }
                       }}>{p.state === 'waiting' ? '标为已领料' : '标为待料'}</button>
                       <button className="btn ghost sm" type="button" onClick={async () => {
                         await store.remove(`worksheets/${ws.id}/parts/${p.id}`);
-                        await recountParts(ws.id, parts.filter((x) => x.id !== p.id));
+                        const left = parts.filter((x) => x.id !== p.id);
+                        await recountParts(ws.id, left);
                         await logChange(ws.id, staff!, `移除零件 ${p.name}`);
+                        await autoHold(ws, { partsWaiting: left.filter((x) => x.state === 'waiting').length, pendingConfirm });
                         toast(`已移除 ${p.name}`, async () => { const { id: _i, ...rest } = p; await store.add(`worksheets/${ws.id}/parts`, rest); await recountParts(ws.id, parts); });
                       }}>移除</button>
                     </div>
@@ -489,8 +489,6 @@ export default function WorksheetDetail() {
         <div className="actionbar noprint" role="region" aria-label="下一步" ref={barSpace}>
           {blocked ? <span className="hint blockers"><span>还不能交给文员：</span>{blockers.map((b) => <b key={b}>{b}</b>)}</span>
             : <span className="hint">{nextOwner ? `按下去会通知${roleLabel(nextOwner)}（手机和电脑弹窗）` : '下一步'}</span>}
-          {canPartsHold && <button className="btn ghost" type="button" onClick={() => setHold('waiting_parts')}>等待零件</button>}
-          {canCustomerHold && <button className="btn ghost" type="button" onClick={() => setHold('waiting_customer')}>等待顾客确认</button>}
           <button className="btn" type="button" disabled={busy || blocked} onClick={doNext}>{next![1]}<Icon name="right" /></button>
         </div>
       )}
@@ -502,6 +500,7 @@ export default function WorksheetDetail() {
         await logChange(ws.id, staff!, `加入零件 ${ls.map((l) => `${l.name}${l.position ? `（${l.position}）` : ''} ×${l.qty}`).join('、')}`);
         const short = ls.filter((l) => l.state === 'waiting');
         await notifyShort(ws, short);
+        await syncHold(ws, { partsWaiting: partsWaiting + short.length, pendingConfirm }, staff!, statuses);
         toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行缺货，已通知仓库订货` : ''}`);
       }} />}
     </>

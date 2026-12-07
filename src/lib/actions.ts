@@ -69,7 +69,21 @@ export async function handoverBlockersOf(wsId: string) {
   return handoverBlockers(parts, entries);
 }
 
-export async function changeStatus(ws: Worksheet, to: string, staff: Staff, statuses: StatusDef[], note?: string) {
+/** 等待状态全自动：维修中、等待零件、等待顾客确认三者之间，按零件和维修事项自己切换。
+ *  有零件待料 → 等待零件；零件齐了但有事项待顾客确认 → 等待顾客确认；都没有 → 维修中。
+ *  零件的通知另外发（缺货通知仓库、到货通知维修员），这里切到/离开等待零件时不重复通知。
+ *  返回切换后的状态，没变就返回 null。 */
+export async function syncHold(ws: Worksheet, c: { partsWaiting: number; pendingConfirm: number }, staff: Staff, statuses: StatusDef[], note?: string) {
+  if (!['repairing', 'waiting_parts', 'waiting_customer'].includes(ws.status)) return null;
+  const to = c.partsWaiting > 0 ? 'waiting_parts' : c.pendingConfirm > 0 ? 'waiting_customer' : 'repairing';
+  if (to === ws.status) return null;
+  const quiet = to === 'waiting_parts' || ws.status === 'waiting_parts';
+  const why = note || (to === 'waiting_parts' ? `${c.partsWaiting} 项零件待料` : to === 'waiting_customer' ? '有维修事项要等顾客确认' : ws.status === 'waiting_parts' ? '零件已到齐' : '顾客已确认');
+  await changeStatus(ws, to, staff, statuses, why, quiet);
+  return to;
+}
+
+export async function changeStatus(ws: Worksheet, to: string, staff: Staff, statuses: StatusDef[], note?: string, quiet = false) {
   const t = now();
   const patch: any = { status: to, statusSince: t, updatedAt: t };
   if (to === 'repairing' && !assigneesOf(ws).length && staff.role === 'mechanic') { patch.assignee = staff.id; patch.assignees = [staff.id]; patch.assigneeName = staff.name; }
@@ -78,7 +92,7 @@ export async function changeStatus(ws: Worksheet, to: string, staff: Staff, stat
   const s = statusOf(statuses, to);
   const mechs = patch.assignees || assigneesOf(ws);
   const targets: (string | { role: Role })[] = s.owner === 'mechanic' && mechs.length ? mechs.filter((id: string) => id !== staff.id) : [{ role: s.owner }];
-  if (to !== 'closed') {
+  if (to !== 'closed' && !quiet) {
     await Promise.all(targets.map((t) => notify(t, `${ws.no} 轮到你处理`, `${staff.name} 把状态改为「${s.label}」· ${ws.customer || ''} ${ws.plate || ''}`, `/worksheets/${ws.id}`, s.tone)));
   }
   return () => undoStatus(ws, staff);

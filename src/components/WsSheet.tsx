@@ -2,7 +2,7 @@
    Used by 看板 and 我的工作 so both behave the same. */
 import { CustomerLink } from './CustomerLink';
 import { Link } from 'react-router-dom';
-import { changeStatus, handoverBlockersOf } from '../lib/actions';
+import { changeStatus, handoverBlockersOf, syncHold } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
 import { locationLabel, siteHref, roleLabel, wsTypesLabel, type Worksheet } from '../lib/types';
@@ -25,24 +25,25 @@ export function useWsActions() {
     const s = statusOf(statuses, w.status);
     return !!NEXT_STEP[w.status] && can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(w.status) && role === 'mechanic'));
   };
-  // 这里只看得到待料数量：有零件待料才显示「等待零件」；等待顾客确认在完整工作表里按维修事项判断
-  const canHold = (w: Worksheet, to: string) => w.status === 'repairing' && to === 'waiting_parts' && (w.waitingParts || 0) > 0 && can('ws.status') && (role === 'admin' || role === 'mechanic' || role === 'warehouse');
   const move = async (w: Worksheet, to: string) => {
     if (to === 'repaired' && (await handoverBlockersOf(w.id)).length) { toast('还不能交给文员，先打开工作表处理未完成的事项'); return; }
     const undo = await changeStatus(w, to, staff!, statuses);
-    toast(`已改为「${statusOf(statuses, to).label}」，已通知${roleLabel(statusOf(statuses, to).owner)}`, undo);
+    // 开始维修时零件还没齐：自动进入等待零件
+    const held = to === 'repairing' ? await syncHold({ ...w, status: 'repairing' }, { partsWaiting: w.waitingParts || 0, pendingConfirm: 0 }, staff!, statuses) : null;
+    toast(held ? `已开始，${w.waitingParts} 项零件还没到，自动改为「${statusOf(statuses, held).label}」` : `已改为「${statusOf(statuses, to).label}」，已通知${roleLabel(statusOf(statuses, to).owner)}`, held ? undefined : undo);
   };
-  return { canMove, canHold, move };
+  return { canMove, move };
 }
 
 export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
   const { statuses, fields, can } = useApp();
-  const { canMove, canHold, move } = useWsActions();
+  const { canMove, move } = useWsActions();
   const [assigning, setAssigning] = useState(false);
   const s = statusOf(statuses, w.status);
-  const next = NEXT_STEP[w.status];
+  // 等待零件 / 等待顾客确认会自动恢复，这里不给手动继续
+  const holding = HOLD_STATES.includes(w.status);
+  const next = holding ? undefined : NEXT_STEP[w.status];
   const nextOwner = next ? statusOf(statuses, next[0]).owner : '';
-  const holds = HOLD_STATES.filter((k) => canHold(w, k));
   const step = Math.max(0, FLOW.indexOf(HOLD_STATES.includes(w.status) ? 'repairing' : w.status === 'repaired' ? 'clerk' : w.status));
   return (
     <Sheet label={`工作表 ${w.no}`} onClose={onClose} badge={w.plate || w.machineCode || w.no} title={w.customer || '—'} sub={`${w.no}${w.model ? ` · ${w.model}` : ''}`}
@@ -55,9 +56,9 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
       </>}
       foot={<>
         {next && canMove(w) && <button className="btn" type="button" onClick={() => move(w, next[0])}><Icon name="check" />{next[1]}</button>}
-        {holds.map((k) => <button key={k} className="btn ghost" type="button" onClick={() => move(w, k)}>{statusOf(statuses, k).label}</button>)}
         {next && !canMove(w) && <span className="qnote">这一步由{roleLabel(nextOwner)}处理</span>}
-        {!next && <span className="qnote">这张工作表目前没有可以直接推进的步骤</span>}
+        {holding && <span className="qnote">{w.status === 'waiting_parts' ? '零件到齐后会自动改回维修中' : '顾客确认后会自动改回维修中'}</span>}
+        {!next && !holding && <span className="qnote">这张工作表目前没有可以直接推进的步骤</span>}
         <UrgentButton w={w} className="btn ghost" />
         <Link className="btn ghost" to={`/worksheets/${w.id}`}>打开完整工作表</Link>
       </>}>
