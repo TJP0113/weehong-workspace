@@ -9,11 +9,12 @@ import { now } from '../lib/utils';
 import { useUi } from './ui';
 
 export function RemarkField({ w, dark }: { w: Worksheet; dark?: boolean }) {
-  const { staff } = useApp();
+  const { staff, role } = useApp();
   const { toast } = useUi();
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(w.remark || '');
-  const canEdit = !!staff && w.status !== 'closed';
+  // DO 号码只有管理员或文员可以填写（名字会印在 Job Sheet 的文员栏）
+  const canEdit = !!staff && (role === 'admin' || role === 'clerk') && w.status !== 'closed';
   const save = async () => {
     const t = v.trim();
     setEdit(false);

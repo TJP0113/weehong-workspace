@@ -76,6 +76,10 @@ service cloud.firestore {
         || (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['urgent', 'urgentBy', 'urgentAt'])
             && resource.data.get('assignees', []).hasOnly([email()])
             && request.resource.data.get('assignees', []).hasOnly([email()]))
+      ) && (
+        // DO 号码只有管理员或文员可以填写（填写人的名字会印在 Job Sheet 的文员栏）
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['remark', 'remarkBy', 'remarkById', 'remarkAt'])
+        || roleIn(['admin', 'clerk'])
       );
       allow delete: if isAdmin();
       // 零件清单：建表时一起写入（创建工作表），之后由「编辑零件清单」修改
