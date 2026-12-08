@@ -366,7 +366,7 @@ export default function WorksheetDetail() {
             {!parts ? <Loading /> : (
               <ExpandList rows={parts} cols="minmax(0,2.2fr) minmax(0,0.7fr) minmax(0,0.8fr)" head={['零件 · 位置', '数量', '状态']} sortKeys={['name', 'qty', 'state']} sort={partSort.sort} onSort={partSort.choose}
                 sheet={(p) => ({ label: `零件 ${p.name}`, badge: p.code, title: p.name, sub: `${p.position ? `${p.position} · ` : ''}${p.qty} ${p.unit || ''}`, chips: <span className={`dchip ${p.state === 'waiting' ? 'hold' : ''}`}>{PART_STATE[p.state || 'issued'][0]}</span> })}
-                empty={<div className="pempty"><span className="muted">还没有零件</span>{can('ws.parts') && !closed && tplGroupsFor(wsTypesOf(ws)).length > 0 && <button className="btn sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />从{wsTypesLabel(ws)}清单加入</button>}</div>}
+                empty={<div className="pempty"><span className="muted">还没有零件</span>{can('ws.parts') && !closed && tplGroupsFor(wsTypesOf(ws)).length > 0 && <button className="btn sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />从默认清单加入</button>}</div>}
                 summary={(p) => <>
                   <span className="pname"><span className="pname-top"><span className="ell" style={{ fontWeight: 500 }}>{p.name}</span>{p.position && <span className="tag">{p.position}</span>}</span>{p.note && <span className="pname-note ell">{p.note}</span>}</span>
                   <span><span className="num">{p.qty}</span>{p.unit ? <> <span>{p.unit}</span></> : null}</span>
@@ -559,7 +559,7 @@ export default function WorksheetDetail() {
         toast(`已开单，交管理员检查；验车服务 ${insp.plate} 已完成`);
       }} />}
       {adding && parts && <AddPartDialog title={`${ws.no} · ${ws.plate || ws.model || ''}`} onClose={() => setAdding(false)} onAdd={addParts}
-        tpl={{ label: wsTypesLabel(ws), types: wsTypesOf(ws), parts, entries: entries || [], onAdd: addFromTemplate }} />}
+        tpl={{ types: wsTypesOf(ws), parts, entries: entries || [], onAdd: addFromTemplate }} />}
     </>
   );
 }

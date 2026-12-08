@@ -970,5 +970,8 @@
   "验车不通过：{0}（复验前修好）": ["Failed inspection: {0} (fix before retest)", "Gagal pemeriksaan: {0} (baiki sebelum pemeriksaan semula)"],
   "验车不通过（复验前修好）": ["Failed inspection (fix before retest)", "Gagal pemeriksaan (baiki sebelum pemeriksaan semula)"],
   "已记录不通过：{0} 退回维修中，复验费用合并在这张单；请重新预约复验": ["Failure recorded: {0} back to repairing, retest costs go on this sheet; please book a retest", "Kegagalan direkod: {0} kembali ke dibaiki, kos pemeriksaan semula dalam helaian ini; sila tempah semula"],
-  "已记录不通过：请重新到 GiCheck 预约复验；已通知货仓管理员开维修工作表": ["Failure recorded: book a retest on GiCheck; the storekeeper is told to open a repair job sheet", "Kegagalan direkod: tempah semula di GiCheck; penjaga stor dimaklumkan untuk buka helaian pembaikan"]
+  "已记录不通过：请重新到 GiCheck 预约复验；已通知货仓管理员开维修工作表": ["Failure recorded: book a retest on GiCheck; the storekeeper is told to open a repair job sheet", "Kegagalan direkod: tempah semula di GiCheck; penjaga stor dimaklumkan untuk buka helaian pembaikan"],
+  "默认清单": ["Default list", "Senarai lalai"],
+  "从默认清单加入": ["Add from the default list", "Tambah dari senarai lalai"],
+  "按类型列出": ["Listed for", "Disenaraikan untuk"]
 }

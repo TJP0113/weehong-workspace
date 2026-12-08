@@ -8,7 +8,7 @@ import { Icon } from './Icon';
 import { PartForm } from './PartForm';
 import { Sheet } from './Sheet';
 import { TplList, useTplPick, type TplService } from './PartTemplatePanel';
-import type { WorksheetType, WsEntry } from '../lib/types';
+import { wsTypeLabel, type WorksheetType, type WsEntry } from '../lib/types';
 
 export type NewLine = Omit<WsPart, 'id'>;
 
@@ -89,7 +89,7 @@ export function PositionPicker({ part, sel, setSel }: { part: Part; sel: Record<
 /** 加入零件：从右边滑出（手机从下方滑上）。有默认清单的工作表类型，第一个分页是「xx 清单」，第二个是搜索零件库。 */
 export function AddPartDialog({ title, onClose, onAdd, tpl }: {
   title: string; onClose: () => void; onAdd: (lines: NewLine[]) => Promise<void> | void;
-  tpl?: { label: string; types: WorksheetType[]; parts: WsPart[]; entries: WsEntry[]; onAdd: (lines: NewLine[], services: TplService[]) => Promise<void> };
+  tpl?: { types: WorksheetType[]; parts: WsPart[]; entries: WsEntry[]; onAdd: (lines: NewLine[], services: TplService[]) => Promise<void> };
 }) {
   const { positions, can } = useApp();
   const t = useTplPick(tpl?.types || [], tpl?.parts || [], tpl?.entries || []);
@@ -133,11 +133,13 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
     <Sheet label="加入零件" title="加入零件" sub={title} onClose={close} foot={foot} wide>
       {hasTpl && (
         <div className="seg qtabs" role="tablist" aria-label="加入方式">
-          <button type="button" role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>{tpl!.label}清单</button>
+          <button type="button" role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>默认清单</button>
           <button type="button" role="tab" aria-selected={tab === 'search'} className={tab === 'search' ? 'on' : ''} onClick={() => setTab('search')}>搜索零件</button>
         </div>
       )}
       {tab === 'tpl' && hasTpl && <>
+        {/* 按工作表类型列出；每个类型一个小标签（多个类型时不会挤成一长串） */}
+        <div className="tpltypes"><span className="small muted">按类型列出</span>{tpl!.types.map((t) => <span key={t} className="tag">{wsTypeLabel(t)}</span>)}</div>
         <p className="small muted" style={{ margin: 0 }}>零件加入后为待料并通知货仓；服务事项加入维修事项</p>
         <TplList t={t} />
       </>}
