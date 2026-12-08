@@ -26,7 +26,7 @@ export const TPL_GROUPS: TplGroup[] = [
     it(S, 'GEAR OIL 80W90'), it(S, 'GEAR OIL 140'), it(S, 'BATTERY WATER'), sv(S, 'GREASING'),
     it(S, 'POWER STEERING FLUID'),
     it(S, 'TRANSMISSION OIL', { specs: [['ATF', 'CVT', 'DEXRON']] }),
-    it(S, 'HYDRAULIC OIL'), it(S, 'ENGINE FLUSH'), it(S, 'FUEL SYSTEM CLEANER'), it(S, 'DIESEL SYSTEM CLEANER'),
+    it(S, 'HYDRAULIC OIL'), sv(S, 'ENGINE FLUSH'), it(S, 'FUEL SYSTEM CLEANER'), it(S, 'DIESEL SYSTEM CLEANER'),
   ] },
   { key: W, name: 'REPAIR WHEEL BRAKE', items: [
     it(W, 'NEW TYRE', { pos: FRLR }), it(W, 'TYRE TUBE'), it(W, 'TYRE FLAP'), it(W, 'BRAKE DRUM'),
