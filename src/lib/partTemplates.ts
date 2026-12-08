@@ -90,8 +90,9 @@ export const tplName = (item: TplItem, specs: string[]) => [item.name, ...specs.
 /** 常用单位（UOM），输入时可直接点选 */
 export const UOMS = ['PCS', 'SET', 'PAIR', 'L', 'BTL', 'CAN', 'KG', 'M', 'ROLL', 'TUBE'];
 
-/** CHECK LIGHTING：验车保养工作表的维修事项里逐项检查（✓ 坏了要换 / ✗ 正常），要换的再跟货仓拿零件。 */
+/** CHECK LIGHTING：验车保养工作表只加一条维修事项「CHECK LIGHTING」。维修员去检查所有灯，
+ *  打 ✓ 表示有坏的要换（通知货仓），缺的零件由货仓处理；✗ 表示全部正常。 */
 export const LIGHTING_GROUP = L;
-export const checkEntryText = (it: TplItem) => `CHECK LIGHTING · ${it.name}`;
+export const LIGHTING_CHECK_TPL = 'inspection:CHECK LIGHTING';
 export const checkEntriesFor = (types: WorksheetType[]) =>
-  types.includes('inspection') ? (TPL_GROUPS.find((g) => g.key === L)?.items || []).map((it) => ({ text: checkEntryText(it), tpl: `check:${it.key}` })) : [];
+  types.includes('inspection') ? [{ text: 'CHECK LIGHTING', tpl: LIGHTING_CHECK_TPL }] : [];

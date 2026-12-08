@@ -141,7 +141,7 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
         {/* 按工作表类型列出；每个类型一个小标签（多个类型时不会挤成一长串） */}
         <div className="tpltypes"><span className="small muted">按类型列出</span>{tpl!.types.map((t) => <span key={t} className="tag">{wsTypeLabel(t)}</span>)}</div>
         <p className="small muted" style={{ margin: 0 }}>零件加入后为待料并通知货仓；服务事项加入维修事项</p>
-        <TplList t={t} onAddChecks={async (checks) => { await tpl!.onAdd([], checks); }} />
+        <TplList t={t} />
       </>}
       {tab === 'search' && <>
       <label className="searchbox" style={{ maxWidth: 'none', height: 48 }}><Icon name="search" /><input autoFocus={!hasTpl} value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索零件名称" aria-label="搜索零件" /></label>

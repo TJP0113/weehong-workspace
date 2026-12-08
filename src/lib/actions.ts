@@ -42,7 +42,7 @@ export async function createWorksheet(opts: {
   for (let i = 0; i < jobs.length; i++) await store.add(`worksheets/${id}/entries`, { text: jobs[i], by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + i).toISOString() });
   // 验车保养工作表：自动加一条「验车服务」（还没判断），和保养事项、更换零件一起列在工作表上
   if (opts.types.includes('inspection')) await store.add(`worksheets/${id}/entries`, { text: '验车服务（PUSPAKOM）', by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + jobs.length).toISOString(), tpl: 'inspection:SERVICE' });
-  // 验车保养：CHECK LIGHTING 每一项都加成维修事项，维修员逐项检查（✓ 坏了要换 / ✗ 正常）
+  // 验车保养：加一条「CHECK LIGHTING」维修事项，维修员检查所有灯（✓ 有坏的要换 / ✗ 全部正常）
   const checks = checkEntriesFor(opts.types);
   for (let i = 0; i < checks.length; i++) await store.add(`worksheets/${id}/entries`, { ...checks[i], by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + jobs.length + 1 + i).toISOString() });
   const who: (string | { role: Role })[] = opts.assignees?.length ? opts.assignees.map((a) => a.id) : [{ role: 'mechanic' }];
@@ -135,8 +135,8 @@ export async function setNeed(ws: Worksheet, e: WsEntry, v: 'yes' | 'no', staff:
   const next = e.need === v ? null : v;
   await store.update(`worksheets/${ws.id}/entries/${e.id}`, { need: next, needBy: next ? staff.name : null, needAt: next ? now() : null });
   await logChange(ws.id, staff, `「${e.text.slice(0, 24)}」${next === 'yes' ? '✓ 需要维修' : next === 'no' ? '✗ 不需要维修' : '取消判断'}`);
-  // CHECK LIGHTING 检查出坏了：通知货仓准备零件，维修员再去拿
-  if (next === 'yes' && e.tpl?.startsWith('check:')) await notify({ role: 'warehouse' }, `${ws.no} 需要更换零件`, `${e.text.replace('CHECK LIGHTING · ', '')} 坏了 · ${ws.plate || ws.machineCode || ''} · 请在工作表加入零件并准备`, `/worksheets/${ws.id}`, 'amber');
+  // CHECK LIGHTING（或旧的逐项检查）打 ✓：有灯坏了，通知货仓处理缺的零件
+  if (next === 'yes' && (e.tpl === 'inspection:CHECK LIGHTING' || e.tpl?.startsWith('check:'))) await notify({ role: 'warehouse' }, `${ws.no} 需要更换零件`, `${e.text.replace('CHECK LIGHTING · ', '')} 有坏的 · ${ws.plate || ws.machineCode || ''} · 请向维修员确认后加入零件并准备`, `/worksheets/${ws.id}`, 'amber');
 }
 
 /** One line in a worksheet's 变更记录: who changed what (status changes are logged by changeStatus). */

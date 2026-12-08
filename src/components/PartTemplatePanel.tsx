@@ -3,7 +3,7 @@
    零件加入零件清单（待料）；服务事项（洗车、喷漆、检查线路等）加入维修事项。 */
 import { useMemo, useState } from 'react';
 import { Icon } from './Icon';
-import { checkEntriesFor, LIGHTING_GROUP, tplGroupsFor, tplName, UOMS, type TplGroup, type TplItem } from '../lib/partTemplates';
+import { tplGroupsFor, tplName, UOMS, type TplGroup, type TplItem } from '../lib/partTemplates';
 import type { WorksheetType, WsEntry, WsPart } from '../lib/types';
 import type { NewLine } from './AddPartDialog';
 
@@ -45,13 +45,11 @@ export function useTplPick(types: WorksheetType[], parts: WsPart[], entries: WsE
     return { lines, services };
   };
   const summary = [nParts ? `${nParts} 行零件` : '', nServices ? `${nServices} 项服务` : ''].filter(Boolean).join('、');
-  // CHECK LIGHTING 的检查事项还没在维修事项里的（旧工作表），可以一键加入
-  const missingChecks = checkEntriesFor(types).filter((c) => !added.has(c.tpl));
-  return { missingChecks, groups, sel, open, setOpen, added, picked, missing, summary, toggle, setSpec, setField, togglePos, build, clear: () => setSel({}) };
+  return { groups, sel, open, setOpen, added, picked, missing, summary, toggle, setSpec, setField, togglePos, build, clear: () => setSel({}) };
 }
 export type TplPick = ReturnType<typeof useTplPick>;
 
-export function TplList({ t, onAddChecks }: { t: TplPick; onAddChecks?: (checks: TplService[]) => Promise<void> }) {
+export function TplList({ t }: { t: TplPick }) {
   const row = (it: TplItem) => {
     const p = t.sel[it.key];
     const has = t.added.has(it.key);
@@ -111,13 +109,6 @@ export function TplList({ t, onAddChecks }: { t: TplPick; onAddChecks?: (checks:
               <Icon name={isOpen(g) ? 'up' : 'down'} size={14} />
             </button>
             {isOpen(g) && <>
-              {g.key === LIGHTING_GROUP && (
-                <div className="tcheck">
-                  {t.missingChecks.length && onAddChecks
-                    ? <><span>先把 {t.missingChecks.length} 项检查加入维修事项，维修员逐项检查（✓ 坏了要换 / ✗ 正常）</span><button type="button" className="btn sm" onClick={() => onAddChecks(t.missingChecks)}><Icon name="plus" />加入检查事项</button></>
-                    : <span>检查事项已在维修事项里。维修员检查出坏了的，在下面加入要更换的零件</span>}
-                </div>
-              )}
               {svcs.length > 0 && <><div className="tsub">服务事项 · 加入维修事项</div>{svcs.map(row)}<div className="tsub">零件 · 加入零件清单（待料）</div></>}
               {prts.map(row)}
             </>}
