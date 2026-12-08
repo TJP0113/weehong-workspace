@@ -1218,6 +1218,8 @@ span.needbtn { cursor: default; }
 .tplfields { display: grid; grid-template-columns: 96px 110px minmax(0, 1fr); gap: 8px; }
 .tplfields.svc { grid-template-columns: minmax(0, 1fr); }
 .tplfields label { display: flex; flex-direction: column; gap: 3px; font-size: 0.74rem; }
+/* 标签固定一行，三个输入框上下对齐 */
+.tplfields label > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tplfields .input { min-height: 40px; padding: 0 10px; font-size: 0.88rem; }
 .tplfields .input[aria-invalid='true'] { border-color: #FF8A8E; }
 .pempty { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 4px 14px 6px; }

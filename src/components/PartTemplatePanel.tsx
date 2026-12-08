@@ -80,7 +80,7 @@ export function TplList({ t }: { t: TplPick }) {
               </div>
             ) : (
               <div className="tplfields">
-                <label><span>{it.pos ? '数量（每个位置）' : '数量'}</span><input className="input" type="number" inputMode="decimal" min="0" step="any" value={p.qty} aria-invalid={!qtyOk(p)} onChange={(e) => t.setField(it, 'qty', e.target.value)} /></label>
+                <label><span>数量</span><input className="input" type="number" inputMode="decimal" min="0" step="any" value={p.qty} aria-invalid={!qtyOk(p)} onChange={(e) => t.setField(it, 'qty', e.target.value)} /></label>
                 <label><span>单位 UOM</span><input className="input" list="tpl-uom" value={p.unit} onChange={(e) => t.setField(it, 'unit', e.target.value)} /></label>
                 <label className="wide"><span>型号 / 序号</span><input className="input" value={p.note} placeholder="零件型号或 Serial No.（选填）" onChange={(e) => t.setField(it, 'note', e.target.value)} /></label>
               </div>
