@@ -14,6 +14,8 @@ import { bookingUrl, expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel
 import { NOTIFY_DAYS, plateKey, type FleetCar } from '../lib/fleet';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
+import { changeStatus, logChange } from '../lib/actions';
+import { HOLD_STATES } from '../lib/defaults';
 import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPhone } from '../lib/customers';
 import { CustomerInput } from '../components/CustomerInput';
 import { FleetView } from './InspFleet';
@@ -28,7 +30,7 @@ const SOON = 30;
 const DONE_DAYS = 3; // finished inspections drop off the list after this many days // days before 验车到期日 that a vehicle shows up as 即将到期
 
 export function useInspectionActions() {
-  const { staff } = useApp();
+  const { staff, statuses } = useApp();
   const { toast } = useUi();
   const up = (i: Inspection, patch: Partial<Inspection>) => store.update(`inspections/${i.id}`, patch);
   return {
@@ -75,13 +77,25 @@ export function useInspectionActions() {
       if (stage === 'invoice') await notify({ role: 'clerk' }, `${i.plate} 验车通过，请开单`, i.worksheetId ? `${i.customer} · 在工作表开单` : i.customer, i.worksheetId ? `/worksheets/${i.worksheetId}` : `/inspections/${i.id}`, 'amber');
       toast(stage === 'renew' ? '已记录通过，下一步：更新保险 / 路税' : '已记录通过，下一步：开单');
     },
-    // 8: failed → the clerk books a retest on PUSPAKOM again; the car stays and the repair can start now
+    // 8: failed → the clerk books a retest; the car stays here.
+    //    复验的维修合并到第一张工作表一起开单：原本的工作表退回「维修中」，加上不通过的原因当维修事项。
+    //    （原本没开工作表、或已经结案的，才通知货仓另开一张维修工作表）
     async fail(i: Inspection, o: { note: string; reports: InspFile[] }) {
       const history = [...(i.history || []), { date: i.date || today(), result: 'fail' as const, note: o.note, reports: o.reports, by: staff!.name }];
-      await up(i, { history, attempt: (i.attempt || 1) + 1, date: '', place: '', bookingNo: '', wantDate: '', wantNote: '', result: 'unbooked', stage: 'book', sentAt: '', worksheetId: '', note: o.note ? `不通过：${o.note}` : '不通过' });
-      await notify({ role: 'warehouse' }, `${i.plate} 验车不通过，请开维修工作表`, o.note, `/worksheets/new?inspection=${i.id}`, 'red');
+      const ws = i.worksheetId ? await store.get<Worksheet>(`worksheets/${i.worksheetId}`) : null;
+      const reopen = !!ws && ws.status !== 'closed';
+      await up(i, { history, attempt: (i.attempt || 1) + 1, date: '', place: '', bookingNo: '', wantDate: '', wantNote: '', result: 'unbooked', stage: 'book', sentAt: '', worksheetId: reopen ? i.worksheetId : '', note: o.note ? `不通过：${o.note}` : '不通过' });
+      if (reopen && ws) {
+        const t = now();
+        await store.add(`worksheets/${ws.id}/entries`, { text: `验车不通过${o.note ? `：${o.note}` : ''}（复验前修好）`, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: t, need: 'yes', needBy: staff!.name, needAt: t });
+        await logChange(ws.id, staff!, `验车不通过${o.note ? `：${o.note}` : ''}，退回维修，复验费用合并在这张单`);
+        if (ws.status !== 'repairing' && !HOLD_STATES.includes(ws.status)) await changeStatus(ws, 'repairing', staff!, statuses, '验车不通过，继续维修');
+        await notify({ role: 'warehouse' }, `${i.plate} 验车不通过，退回 ${ws.no} 继续维修`, `${o.note || ''} · 需要零件请在这张工作表准备`.replace(/^ · /, ''), `/worksheets/${ws.id}`, 'red');
+      } else {
+        await notify({ role: 'warehouse' }, `${i.plate} 验车不通过，请开维修工作表`, o.note, `/worksheets/new?inspection=${i.id}`, 'red');
+      }
       await notify({ role: 'admin' }, `${i.plate} 验车不通过`, o.note ? `${i.customer} · ${o.note}` : i.customer, `/inspections/${i.id}`, 'red');
-      toast('已记录不通过：请重新到 PUSPAKOM 预约复验；已通知货仓管理员开维修工作表');
+      toast(reopen && ws ? `已记录不通过：${ws.no} 退回维修中，复验费用合并在这张单；请重新预约复验` : '已记录不通过：请重新到 GiCheck 预约复验；已通知货仓管理员开维修工作表');
     },
     // 7: each of insurance / road tax is confirmed with one tap; when both are done the clerk invoices
     async renewDone(i: Inspection, k: 'insurance' | 'roadtax') {
@@ -111,9 +125,10 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   const edit = can('inspection.edit');
   const cls = `btn ${big ? 'big' : ''}`;
   const retest = failedBefore(i);
-  // after a failed test the earlier worksheet no longer counts: a new repair worksheet is needed
+  // 复验的维修合并在原本的工作表；只有原本那张已经结案，才要另开维修工作表
   const lastFail = [...(i.history || [])].reverse().find((h) => h.result === 'fail')?.date || '';
-  const cur = ws && (!lastFail || ws.createdAt.slice(0, 10) >= lastFail) ? ws : undefined;
+  // 复验的维修合并在原本的工作表：还没结案的工作表一直算数；已结案的，要是不通过之后开的才算
+  const cur = ws && (ws.status !== 'closed' || !lastFail || ws.createdAt.slice(0, 10) >= lastFail) ? ws : undefined;
   const ready = !!cur && READY.includes(cur.status);
   const btns: JSX.Element[] = [];
   const t0 = today();
@@ -423,7 +438,7 @@ export function ResultDialog({ i, onClose }: { i: Inspection; onClose: () => voi
           </div>
           <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => { upload(Array.from(e.target.files || [])); e.target.value = ''; }} />
         </div>
-        <span className="small muted">下一步：CLERK 重新到 PUSPAKOM 预约复验日期；同时通知货仓管理员开维修工作表，维修员进一步维修。</span>
+        <span className="small muted">{i.worksheetId ? '下一步：文员到 GiCheck 重新预约复验；原本的工作表退回维修中，复验的维修费用合并在同一张单开单。' : '下一步：文员到 GiCheck 重新预约复验；同时通知货仓管理员开维修工作表，维修员进一步维修。'}</span>
       </>}
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={pass === null || uploading > 0} onClick={save}>保存结果</button></div>
     </Modal>

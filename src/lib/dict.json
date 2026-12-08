@@ -964,5 +964,11 @@
   "开单 · {0}": ["Invoice · {0}", "Invois · {0}"],
   "{0} · {1} · 验车已通过": ["{0} · {1} · inspection passed", "{0} · {1} · lulus pemeriksaan"],
   "在 AutoCount 开好单后填 DO 号码，确认下一次验车到期日。工作表会交给管理员检查，验车服务同时完成。": ["After invoicing in AutoCount, enter the DO no. and confirm the next inspection due date. The job sheet goes to the admin for checking and the inspection is completed.", "Selepas invois di AutoCount, isi no. DO dan sahkan tarikh pemeriksaan seterusnya. Helaian dihantar kepada pentadbir dan pemeriksaan selesai."],
-  "到期日会记进顾客名单，到期前 3 个礼拜提醒通知顾客。": ["The due date goes into the customer roster; you'll be reminded 3 weeks before to notify the customer.", "Tarikh disimpan dalam senarai pelanggan; peringatan 3 minggu sebelum untuk maklumkan pelanggan."]
+  "到期日会记进顾客名单，到期前 3 个礼拜提醒通知顾客。": ["The due date goes into the customer roster; you'll be reminded 3 weeks before to notify the customer.", "Tarikh disimpan dalam senarai pelanggan; peringatan 3 minggu sebelum untuk maklumkan pelanggan."],
+  "下一步：文员到 GiCheck 重新预约复验；原本的工作表退回维修中，复验的维修费用合并在同一张单开单。": ["Next: the clerk books a retest on GiCheck; the original job sheet goes back to repairing and the retest repair is invoiced on the same sheet.", "Seterusnya: kerani tempah pemeriksaan semula di GiCheck; helaian asal kembali ke dibaiki dan pembaikan dicaj dalam helaian sama."],
+  "下一步：文员到 GiCheck 重新预约复验；同时通知货仓管理员开维修工作表，维修员进一步维修。": ["Next: the clerk books a retest on GiCheck; the storekeeper is told to open a repair job sheet.", "Seterusnya: kerani tempah pemeriksaan semula di GiCheck; penjaga stor dimaklumkan untuk buka helaian pembaikan."],
+  "验车不通过：{0}（复验前修好）": ["Failed inspection: {0} (fix before retest)", "Gagal pemeriksaan: {0} (baiki sebelum pemeriksaan semula)"],
+  "验车不通过（复验前修好）": ["Failed inspection (fix before retest)", "Gagal pemeriksaan (baiki sebelum pemeriksaan semula)"],
+  "已记录不通过：{0} 退回维修中，复验费用合并在这张单；请重新预约复验": ["Failure recorded: {0} back to repairing, retest costs go on this sheet; please book a retest", "Kegagalan direkod: {0} kembali ke dibaiki, kos pemeriksaan semula dalam helaian ini; sila tempah semula"],
+  "已记录不通过：请重新到 GiCheck 预约复验；已通知货仓管理员开维修工作表": ["Failure recorded: book a retest on GiCheck; the storekeeper is told to open a repair job sheet", "Kegagalan direkod: tempah semula di GiCheck; penjaga stor dimaklumkan untuk buka helaian pembaikan"]
 }
