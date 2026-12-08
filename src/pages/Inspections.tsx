@@ -72,7 +72,7 @@ export function useInspectionActions() {
       const stage: InspStage = o.insurance || o.roadtax ? 'renew' : 'invoice';
       await up(i, { result: 'pass', stage, history, renew, note: o.note || '通过' });
       await notify({ role: 'admin' }, `${i.plate} 验车通过`, `${i.customer} · ${staff!.name}`, `/inspections/${i.id}`, 'green');
-      if (stage === 'invoice') await notify({ role: 'clerk' }, `${i.plate} 验车通过，请开单`, i.customer, `/inspections/${i.id}`, 'amber');
+      if (stage === 'invoice') await notify({ role: 'clerk' }, `${i.plate} 验车通过，请开单`, i.worksheetId ? `${i.customer} · 在工作表开单` : i.customer, i.worksheetId ? `/worksheets/${i.worksheetId}` : `/inspections/${i.id}`, 'amber');
       toast(stage === 'renew' ? '已记录通过，下一步：更新保险 / 路税' : '已记录通过，下一步：开单');
     },
     // 8: failed → the clerk books a retest on PUSPAKOM again; the car stays and the repair can start now
@@ -88,7 +88,7 @@ export function useInspectionActions() {
       const renew = { ...(i.renew || {}), [k]: 'done' as const };
       const left = (['insurance', 'roadtax'] as const).some((x) => renew[x] === 'todo');
       await up(i, { renew, ...(left ? {} : { stage: 'invoice' as InspStage }) });
-      if (!left) await notify({ role: 'clerk' }, `${i.plate} 保险 / 路税已更新，请开单`, i.customer, `/inspections/${i.id}`, 'amber');
+      if (!left) await notify({ role: 'clerk' }, `${i.plate} 保险 / 路税已更新，请开单`, i.worksheetId ? `${i.customer} · 在工作表开单` : i.customer, i.worksheetId ? `/worksheets/${i.worksheetId}` : `/inspections/${i.id}`, 'amber');
       const label = k === 'insurance' ? '保险' : '路税';
       toast(left ? `${label}已更新` : `${label}已更新，下一步：开单`, () => up(i, { renew: i.renew, stage: 'renew' }));
     },
@@ -158,7 +158,10 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
     if (s === 'renew') (['insurance', 'roadtax'] as const).filter((k) => i.renew?.[k] === 'todo').forEach((k) => btns.push(
       <button key={`rn-${k}`} className={cls} type="button" onClick={() => act.renewDone(i, k)}><Icon name="check" />{k === 'insurance' ? '保险已更新' : '路税已更新'}</button>,
     ));
-    if (s === 'invoice') btns.push(<button key="iv" className={cls} type="button" onClick={() => setDlg('invoice')}>开单</button>);
+    // 有保养 / 维修工作表的：在工作表开单（文员处理那一步），这里只带过去；没开工作表的才在这里开单
+    if (s === 'invoice') btns.push(i.worksheetId
+      ? <Link key="iv" className={cls} to={`/worksheets/${i.worksheetId}`}>到工作表开单</Link>
+      : <button key="iv" className={cls} type="button" onClick={() => setDlg('invoice')}>开单</button>);
   }
   // a booked date can still change (PUSPAKOM moved it, the customer asked for another day) until the result is in
   if (edit && i.date && (s === 'service' || (s === 'inspect' && !i.sentAt))) btns.push(<button key="rb" className="btn ghost" type="button" onClick={() => setDlg('rebook')}><Icon name="cal" />改验车日期</button>);

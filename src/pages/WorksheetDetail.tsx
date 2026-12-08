@@ -28,15 +28,17 @@ import { RemarkField } from '../components/RemarkField';
 import { VehicleDialog } from '../components/VehiclePicker';
 import { vehicleDef, vehicleFor } from '../lib/vehicles';
 import { AssignDialog, UrgentButton } from '../components/WsAssign';
-import { Empty, ExpandList, Loading, Pill, useUi } from '../components/ui';
+import { Empty, ExpandList, Loading, Modal, Pill, useUi } from '../components/ui';
+import { useInspectionActions } from './Inspections';
+import { stageLabel, stageOf } from '../lib/inspection';
 import { addEntry, addPhoto, changeStatus, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
-import { HOLD_STATES, nextStepOf, skipsClerk } from '../lib/defaults';
+import { HOLD_STATES, nextStepOf } from '../lib/defaults';
 import { store, useCollection, useDoc } from '../lib/store';
 import { notifyReady, notifyShort } from '../lib/partsNotify';
-import { locationLabel, siteHref, roleLabel, wsTypesLabel, wsTypesOf, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
-import { daysSince, fmtDate, fmtMD, fmtTime, initial, statusOf, inShopDays } from '../lib/utils';
+import { locationLabel, siteHref, roleLabel, wsTypesLabel, wsTypesOf, type Inspection, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
+import { addMonths, daysSince, fmtDate, fmtMD, fmtTime, initial, now, statusOf, inShopDays, today } from '../lib/utils';
 
 type EntryPhoto = { url: string; path: string };
 
@@ -47,6 +49,8 @@ const FLOW_LABEL = ['建表', '维修中', '文员处理', '管理员检查', '�
 export default function WorksheetDetail() {
   const { id } = useParams();
   const ws = useDoc<Worksheet>(`worksheets/${id}`);
+  // 从验车服务开的工作表：文员要等验车完成，才在工作表开单
+  const insp = useDoc<Inspection>(ws?.source?.kind === 'inspection' ? `inspections/${ws.source.id}` : null);
   const barSpace = useBarSpace();
   const partsRaw = useCollection<WsPart>(`worksheets/${id}/parts`);
   const partSort = useSort<WsPart>('ws-parts', [
@@ -71,6 +75,7 @@ export default function WorksheetDetail() {
   const [vals, setVals] = useState<Record<string, string>>({});
   const [reviewNote, setReviewNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [invoicing, setInvoicing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   // where the next picked photo goes: the new 维修事项, the one being edited, or only the gallery
   const photoTarget = useRef<'draft' | 'edit' | 'gallery'>('gallery');
@@ -89,8 +94,7 @@ export default function WorksheetDetail() {
   const vehicle = vehicleFor(ws);
   // anyone who may edit the worksheet details may change its picture
   const canPick = !closed && can('ws.create');
-  // 验车保养工作表没有文员这一步（开单在验车服务）
-  const flow = skipsClerk(ws) ? FLOW.filter((k) => k !== 'clerk') : FLOW;
+  const flow = FLOW;
   const flowIdx = Math.max(0, flow.indexOf(HOLD_STATES.includes(ws.status) ? 'repairing' : ws.status === 'repaired' ? 'clerk' : ws.status));
   const partsWaiting = (parts || []).filter((p) => p.state === 'waiting').length;
   const waitingList = (parts || []).filter((p) => p.state === 'waiting');
@@ -109,6 +113,8 @@ export default function WorksheetDetail() {
 
   const doNext = async () => {
     if (!next || blocked) return;
+    // 验车保养工作表：验车完成后，文员在这里开单（DO 号码 + 下次验车到期日），再交管理员检查
+    if (inspClerk) { setInvoicing(true); return; }
     setBusy(true);
     const undo = await changeStatus(ws, next[0], staff!, statuses);
     // 开始维修时零件还没齐 / 有事项要问顾客：直接进入对应的等待状态
@@ -164,8 +170,11 @@ export default function WorksheetDetail() {
     if (to) toast(`工作表自动改为「${statusOf(statuses, to).label}」`);
     return to;
   };
-  const blockers = ws.status === 'repairing' && next ? handoverBlockers(parts || [], entries || []) : [];
-  const blockedTitle = skipsClerk(ws) ? '还不能交管理员检查：' : '还不能交给文员：';
+  const inspClerk = ws.status === 'clerk' && ws.source?.kind === 'inspection';
+  const inspPassed = !!insp && ['invoice', 'done'].includes(stageOf(insp));
+  const blockers = ws.status === 'repairing' && next ? handoverBlockers(parts || [], entries || [])
+    : inspClerk && !inspPassed ? [insp ? `等验车完成（目前：${stageLabel(insp)}）` : '等验车完成'] : [];
+  const blockedTitle = inspClerk ? '还不能开单：' : '还不能交给文员：';
   const blocked = blockers.length > 0;
   const doReview = async (pass: boolean, back: 'mechanic' | 'clerk' = 'mechanic') => {
     if (pass && !(await confirm({ title: `确认结案 ${ws.no}？`, body: '结案后工作表不能再修改，PDF 会存到 Google Drive。', ok: '确认结案' }))) return;
@@ -276,14 +285,14 @@ export default function WorksheetDetail() {
           <div className="col" style={{ gap: 8 }}>
             <button className="btn" type="button" onClick={() => doReview(true)}><Icon name="check" />检查通过，结案</button>
             <button className="btn ghost" type="button" onClick={() => doReview(false, 'mechanic')}>退回维修员</button>
-            {!skipsClerk(ws) && <button className="btn ghost" type="button" onClick={() => doReview(false, 'clerk')}>退回文员</button>}
+            <button className="btn ghost" type="button" onClick={() => doReview(false, 'clerk')}>退回文员</button>
           </div>
         </>
       ) : closed ? (
         <span>已结案{ws.review ? ` · ${ws.review.by} ${fmtDate(ws.review.at)}` : ''}</span>
       ) : canNext ? (
         <>
-          <button className="btn big" type="button" disabled={busy || blocked} onClick={doNext}>{next![1]}</button>
+          <button className="btn big" type="button" disabled={busy || blocked} onClick={doNext}>{inspClerk ? '开单，交管理员检查' : next![1]}</button>
           {blocked ? <div className="blockers"><span>{blockedTitle}</span>{blockers.map((b) => <b key={b}>{b}</b>)}</div>
             : nextOwner && <span className="small muted">会通知{roleLabel(nextOwner)}（手机和电脑弹窗）</span>}
         </>
@@ -539,13 +548,50 @@ export default function WorksheetDetail() {
         <div className="actionbar noprint" role="region" aria-label="下一步" ref={barSpace}>
           {blocked ? <span className="hint blockers"><span>{blockedTitle}</span>{blockers.map((b) => <b key={b}>{b}</b>)}</span>
             : <span className="hint">{nextOwner ? `按下去会通知${roleLabel(nextOwner)}（手机和电脑弹窗）` : '下一步'}</span>}
-          <button className="btn" type="button" disabled={busy || blocked} onClick={doNext}>{next![1]}<Icon name="right" /></button>
+          <button className="btn" type="button" disabled={busy || blocked} onClick={doNext}>{inspClerk ? '开单，交管理员检查' : next![1]}<Icon name="right" /></button>
         </div>
       )}
       {assigning && <AssignDialog w={ws} onClose={() => setAssigning(false)} />}
       {picking && <VehicleDialog value={ws.vehicleType || vehicle?.k || ''} onClose={() => setPicking(false)} onSave={async (k) => { await store.update(`worksheets/${ws.id}`, { vehicleType: k }); await logChange(ws.id, staff!, `车辆图片改为${vehicleDef(k)?.label || '自动'}`); toast(k ? '已更换车辆图片' : '已改回自动图片'); }} />}
+      {invoicing && insp && <InspInvoiceDialog ws={ws} i={insp} onClose={() => setInvoicing(false)} onDone={async () => {
+        setInvoicing(false);
+        await changeStatus(ws, 'review', staff!, statuses, '已开单');
+        toast(`已开单，交管理员检查；验车服务 ${insp.plate} 已完成`);
+      }} />}
       {adding && parts && <AddPartDialog title={`${ws.no} · ${ws.plate || ws.model || ''}`} onClose={() => setAdding(false)} onAdd={addParts}
         tpl={{ label: wsTypesLabel(ws), types: wsTypesOf(ws), parts, entries: entries || [], onAdd: addFromTemplate }} />}
     </>
+  );
+}
+
+/** 验车保养工作表开单：DO 号码（存到工作表）+ 下一次验车到期日（记进顾客名单），验车服务同时完成。 */
+function InspInvoiceDialog({ ws, i, onClose, onDone }: { ws: Worksheet; i: Inspection; onClose: () => void; onDone: () => Promise<void> }) {
+  const { staff } = useApp();
+  const { invoice } = useInspectionActions();
+  const [no, setNo] = useState(ws.remark || '');
+  const [next, setNext] = useState(i.nextExpiry || addMonths(i.expiry || i.date || today(), 12));
+  const [busy, setBusy] = useState(false);
+  const ok = !!no.trim() && !!next && !busy;
+  const done = async () => {
+    if (!ok) return;
+    setBusy(true);
+    const t = no.trim();
+    if (t !== (ws.remark || '')) {
+      await store.update(`worksheets/${ws.id}`, { remark: t, remarkBy: staff!.name, remarkById: staff!.id, remarkAt: now() });
+      await logChange(ws.id, staff!, `DO 号码：${ws.remark || '—'} → ${t}`);
+    }
+    if (stageOf(i) !== 'done') await invoice(i, t, next);
+    await onDone();
+  };
+  return (
+    <Modal title={`开单 · ${ws.no}`} sub={`${i.plate} · ${i.customer} · 验车已通过`} onClose={onClose}>
+      <span className="small muted">在 AutoCount 开好单后填 DO 号码，确认下一次验车到期日。工作表会交给管理员检查，验车服务同时完成。</span>
+      <div className="grid2">
+        <div className="field"><label htmlFor="ii-no">DO 号码</label><input id="ii-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：DO 2612 0001" onKeyDown={(e) => e.key === 'Enter' && done()} /></div>
+        <div className="field"><label htmlFor="ii-next">下一次验车到期日</label><input id="ii-next" type="date" className="input" value={next} onChange={(e) => setNext(e.target.value)} /></div>
+      </div>
+      <span className="small muted">到期日会记进顾客名单，到期前 3 个礼拜提醒通知顾客。</span>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!ok} onClick={done}>开单，交管理员检查</button></div>
+    </Modal>
   );
 }

@@ -4,7 +4,7 @@ import { CustomerLink } from './CustomerLink';
 import { Link } from 'react-router-dom';
 import { changeStatus, handoverBlockersOf, syncHold } from '../lib/actions';
 import { useApp } from '../lib/app';
-import { HOLD_STATES, nextStepOf, skipsClerk } from '../lib/defaults';
+import { HOLD_STATES, nextStepOf } from '../lib/defaults';
 import { locationLabel, siteHref, roleLabel, wsTypesLabel, type Worksheet } from '../lib/types';
 import { daysSince, fmtDate, statusOf, inShopDays } from '../lib/utils';
 import { Icon } from './Icon';
@@ -26,7 +26,9 @@ export function useWsActions() {
     return !!nextStepOf(w) && can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(w.status) && role === 'mechanic'));
   };
   const move = async (w: Worksheet, to: string) => {
-    if (w.status === 'repairing' && (await handoverBlockersOf(w.id)).length) { toast(skipsClerk(w) ? '还不能交管理员检查，先打开工作表处理未完成的事项' : '还不能交给文员，先打开工作表处理未完成的事项'); return; }
+    if (w.status === 'repairing' && (await handoverBlockersOf(w.id)).length) { toast('还不能交给文员，先打开工作表处理未完成的事项'); return; }
+    // 验车保养工作表：文员要等验车完成，在工作表里开单（填 DO 号码和下次到期日）
+    if (w.status === 'clerk' && w.source?.kind === 'inspection') { toast('验车保养工作表请打开工作表开单'); return; }
     const undo = await changeStatus(w, to, staff!, statuses);
     // 开始维修时零件还没齐：自动进入等待零件
     const held = to === 'repairing' ? await syncHold({ ...w, status: 'repairing' }, { partsWaiting: w.waitingParts || 0, pendingConfirm: 0 }, staff!, statuses) : null;
@@ -44,10 +46,7 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
   const holding = HOLD_STATES.includes(w.status);
   const next = holding ? undefined : nextStepOf(w);
   const nextOwner = next ? statusOf(statuses, next[0]).owner : '';
-  // 验车保养工作表没有文员这一步
-  const flow = skipsClerk(w) ? FLOW.filter((k) => k !== 'clerk') : FLOW;
-  const flowLabel = flow.map((k) => FLOW_LABEL[FLOW.indexOf(k)]);
-  const step = Math.max(0, flow.indexOf(HOLD_STATES.includes(w.status) ? 'repairing' : w.status === 'repaired' ? 'clerk' : w.status));
+  const step = Math.max(0, FLOW.indexOf(HOLD_STATES.includes(w.status) ? 'repairing' : w.status === 'repaired' ? 'clerk' : w.status));
   return (
     <Sheet label={`工作表 ${w.no}`} onClose={onClose} badge={w.plate || w.machineCode || w.no} title={w.customer || '—'} sub={`${w.no}${w.model ? ` · ${w.model}` : ''}`}
       chips={<>
@@ -66,7 +65,7 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
         <Link className="btn ghost" to={`/worksheets/${w.id}`}>打开完整工作表</Link>
       </>}>
       {/* progress through the five steps */}
-      <Steps labels={flowLabel} cur={step} />
+      <Steps labels={FLOW_LABEL} cur={step} />
       <div>
         <SheetRow k="顾客"><CustomerLink name={w.customer} /></SheetRow>
         <SheetRow k="维修地点">{locationLabel(w.location)}{w.location === 'onsite' && w.site && <a className="linkbtn" href={siteHref(w.site)} target="_blank" rel="noreferrer">导航</a>}</SheetRow>

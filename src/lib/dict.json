@@ -951,5 +951,18 @@
   "退回文员：{0}": ["Returned to clerk: {0}", "Dipulangkan kepada kerani: {0}"],
   "已加入 {0} 行零件，{1} 行待料，已通知仓库": ["Added {0} part lines; {1} awaiting, store notified", "{0} baris ditambah; {1} menunggu, stor dimaklumkan"],
   "已加入 {0} 行零件，{1} 行已备好，已通知维修员领取": ["Added {0} part lines; {1} ready, mechanic notified to collect", "{0} baris ditambah; {1} sedia, mekanik dimaklumkan"],
-  "已加入 {0} 行零件，{1} 行待料，已通知仓库，{2} 行已备好，已通知维修员领取": ["Added {0} part lines; {1} awaiting (store notified), {2} ready (mechanic notified)", "{0} baris ditambah; {1} menunggu (stor dimaklumkan), {2} sedia (mekanik dimaklumkan)"]
+  "已加入 {0} 行零件，{1} 行待料，已通知仓库，{2} 行已备好，已通知维修员领取": ["Added {0} part lines; {1} awaiting (store notified), {2} ready (mechanic notified)", "{0} baris ditambah; {1} menunggu (stor dimaklumkan), {2} sedia (mekanik dimaklumkan)"],
+  "等验车完成（目前：{0}）": ["Waiting for the inspection to finish (now: {0})", "Menunggu pemeriksaan selesai (kini: {0})"],
+  "等验车完成": ["Waiting for the inspection to finish", "Menunggu pemeriksaan selesai"],
+  "还不能开单：": ["Can't invoice yet:", "Belum boleh buat invois:"],
+  "开单，交管理员检查": ["Invoice and send to admin", "Buat invois dan hantar kepada pentadbir"],
+  "验车保养工作表请打开工作表开单": ["For inspection job sheets, open the job sheet to invoice", "Untuk helaian pemeriksaan, buka helaian kerja untuk buat invois"],
+  "到工作表开单": ["Invoice on the job sheet", "Buat invois di helaian kerja"],
+  "{0} · 在工作表开单": ["{0} · invoice on the job sheet", "{0} · buat invois di helaian kerja"],
+  "已开单": ["Invoiced", "Invois dibuat"],
+  "已开单，交管理员检查；验车服务 {0} 已完成": ["Invoiced and sent to admin; inspection {0} completed", "Invois dibuat dan dihantar kepada pentadbir; pemeriksaan {0} selesai"],
+  "开单 · {0}": ["Invoice · {0}", "Invois · {0}"],
+  "{0} · {1} · 验车已通过": ["{0} · {1} · inspection passed", "{0} · {1} · lulus pemeriksaan"],
+  "在 AutoCount 开好单后填 DO 号码，确认下一次验车到期日。工作表会交给管理员检查，验车服务同时完成。": ["After invoicing in AutoCount, enter the DO no. and confirm the next inspection due date. The job sheet goes to the admin for checking and the inspection is completed.", "Selepas invois di AutoCount, isi no. DO dan sahkan tarikh pemeriksaan seterusnya. Helaian dihantar kepada pentadbir dan pemeriksaan selesai."],
+  "到期日会记进顾客名单，到期前 3 个礼拜提醒通知顾客。": ["The due date goes into the customer roster; you'll be reminded 3 weeks before to notify the customer.", "Tarikh disimpan dalam senarai pelanggan; peringatan 3 minggu sebelum untuk maklumkan pelanggan."]
 }

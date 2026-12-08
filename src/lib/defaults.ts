@@ -1,4 +1,4 @@
-import { wsTypesOf, type FieldDef, type GeneralSettings, type Permissions, type PositionGroup, type StatusDef, type WorksheetType } from './types';
+import type { FieldDef, GeneralSettings, Permissions, PositionGroup, StatusDef } from './types';
 
 export const DEFAULT_FIELDS: FieldDef[] = [
   { id: 'customer', label: '顾客公司名', type: 'customer', required: true, enabled: true, role: 'customer', editors: ['admin', 'warehouse'] },
@@ -34,11 +34,8 @@ export const NEXT_STEP: Record<string, [string, string]> = {
   clerk: ['review', '处理完成，交管理员检查'],
 };
 
-/** 验车保养工作表不经文员：修好直接交管理员检查，开单统一在验车服务那边做。 */
-export const skipsClerk = (w: { type: WorksheetType; types?: WorksheetType[] }) => wsTypesOf(w).includes('inspection');
-/** 这张工作表的下一步（大部分照 NEXT_STEP；验车保养工作表维修中 → 待管理员检查）。 */
-export function nextStepOf(w: { status: string; type: WorksheetType; types?: WorksheetType[] }): [string, string] | undefined {
-  if (w.status === 'repairing' && skipsClerk(w)) return ['review', '维修完成，交管理员检查'];
+/** 这张工作表的下一步。验车保养工作表也经文员：文员等验车完成后在工作表开单（见 WorksheetDetail）。 */
+export function nextStepOf(w: { status: string }): [string, string] | undefined {
   return NEXT_STEP[w.status];
 }
 
