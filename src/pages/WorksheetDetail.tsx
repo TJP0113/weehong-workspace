@@ -19,7 +19,7 @@ import { CustomerLink } from '../components/CustomerLink';
 import { Link, useParams } from 'react-router-dom';
 import { AddPartDialog, type NewLine } from '../components/AddPartDialog';
 import type { TplService } from '../components/PartTemplatePanel';
-import { TPL_GROUPS, tplGroupsFor } from '../lib/partTemplates';
+import { checkEntriesFor, TPL_GROUPS, tplGroupsFor } from '../lib/partTemplates';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
@@ -37,7 +37,7 @@ import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
 import { store, useCollection, useDoc } from '../lib/store';
 import { notifyReady, notifyShort } from '../lib/partsNotify';
-import { locationLabel, needsSite, siteHref, siteLabel, type WsLocation, roleLabel, wsTypesLabel, wsTypesOf, type Inspection, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
+import { locationLabel, needsSite, siteHref, siteLabel, WS_TYPES, wsTypeLabel, type WorksheetType, type WsLocation, roleLabel, wsTypesLabel, wsTypesOf, type Inspection, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
 import { addMonths, daysSince, fmtDate, fmtMD, fmtTime, initial, now, statusOf, inShopDays, today } from '../lib/utils';
 
 type EntryPhoto = { url: string; path: string };
@@ -76,6 +76,7 @@ export default function WorksheetDetail() {
   const [reviewNote, setReviewNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [invoicing, setInvoicing] = useState(false);
+  const [editTypes, setEditTypes] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   // where the next picked photo goes: the new 维修事项, the one being edited, or only the gallery
   const photoTarget = useRef<'draft' | 'edit' | 'gallery'>('gallery');
@@ -311,7 +312,9 @@ export default function WorksheetDetail() {
       <div className="wshead noprint">
         <BackButton fallback="/worksheets" />
         <span className="gchip num">{ws.no}</span>
-        <span className="gchip">{wsTypesLabel(ws)}</span>
+        {canPick && !closed
+          ? <button type="button" className="gchip" onClick={() => setEditTypes(true)} title="按一下添加或修改工作表类型">{wsTypesLabel(ws)}<Icon name="edit" size={13} /></button>
+          : <span className="gchip">{wsTypesLabel(ws)}</span>}
         {ws.urgent && <span className="gchip urgent" title={ws.urgentBy ? `${ws.urgentBy} ${fmtDate(ws.urgentAt)} 标为紧急` : undefined}><Icon name="warn" size={14} stroke={2.4} />紧急</span>}
         <span className="gchip dark"><i style={{ background: `var(--${s.tone})` }} />{s.label}</span>
         {canPick
@@ -560,6 +563,7 @@ export default function WorksheetDetail() {
       )}
       {assigning && <AssignDialog w={ws} onClose={() => setAssigning(false)} />}
       {picking && <VehicleDialog value={ws.vehicleType || vehicle?.k || ''} onClose={() => setPicking(false)} onSave={async (k) => { await store.update(`worksheets/${ws.id}`, { vehicleType: k }); await logChange(ws.id, staff!, `车辆图片改为${vehicleDef(k)?.label || '自动'}`); toast(k ? '已更换车辆图片' : '已改回自动图片'); }} />}
+      {editTypes && <TypesDialog ws={ws} entries={entries || []} onClose={() => setEditTypes(false)} />}
       {invoicing && insp && <InspInvoiceDialog ws={ws} i={insp} onClose={() => setInvoicing(false)} onDone={async () => {
         setInvoicing(false);
         await changeStatus(ws, 'review', staff!, statuses, '已开单');
@@ -639,5 +643,50 @@ function CheckGroup({ name, items, canJudge, onJudge }: { name: string; items: W
         </ul>
       )}
     </div>
+  );
+}
+
+/** 建好以后添加或修改工作表类型。加上「验车保养」时，补上验车服务和 CHECK LIGHTING 检查事项（已有的不重复加）。 */
+function TypesDialog({ ws, entries, onClose }: { ws: Worksheet; entries: WsEntry[]; onClose: () => void }) {
+  const { staff } = useApp();
+  const { toast } = useUi();
+  const before = wsTypesOf(ws);
+  const [types, setTypes] = useState<WorksheetType[]>(before);
+  const [busy, setBusy] = useState(false);
+  const toggle = (k: WorksheetType) => setTypes((x) => (x.includes(k) ? x.filter((y) => y !== k) : WS_TYPES.map((t) => t.key).filter((y) => y === k || x.includes(y))));
+  const same = types.length === before.length && types.every((t) => before.includes(t));
+  const save = async () => {
+    if (!types.length || same) return;
+    setBusy(true);
+    const t = new Date().toISOString();
+    await store.update(`worksheets/${ws.id}`, { types, type: types[0], updatedAt: t });
+    await logChange(ws.id, staff!, `工作表类型：${before.map(wsTypeLabel).join(' + ')} → ${types.map(wsTypeLabel).join(' + ')}`);
+    let added = 0;
+    if (types.includes('inspection') && !before.includes('inspection')) {
+      const have = new Set(entries.map((e) => e.tpl).filter(Boolean));
+      const extra = [{ text: '验车服务（PUSPAKOM）', tpl: 'inspection:SERVICE' }, ...checkEntriesFor(types)].filter((x) => !have.has(x.tpl));
+      await Promise.all(extra.map((x, i) => store.add(`worksheets/${ws.id}/entries`, { ...x, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: new Date(Date.parse(t) + i).toISOString() })));
+      added = extra.length;
+    }
+    toast(added ? `已改为${types.map(wsTypeLabel).join(' + ')}，并加入 ${added} 项验车维修事项` : `已改为${types.map(wsTypeLabel).join(' + ')}`);
+    onClose();
+  };
+  return (
+    <Modal title="工作表类型" sub={`${ws.no} · 可多选`} onClose={onClose}>
+      <div className="grid-auto" role="group" aria-label="工作表类型，可多选">
+        {WS_TYPES.map((t) => {
+          const on = types.includes(t.key);
+          return (
+            <button key={t.key} type="button" role="checkbox" aria-checked={on} className={`choice ${on ? 'on' : ''}`} onClick={() => toggle(t.key)} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: 14, minHeight: 72, textAlign: 'left' }}>
+              <span className={`check ${on ? 'on' : ''}`} style={{ marginTop: 2 }}>{on && <Icon name="check" size={13} stroke={3.5} />}</span>
+              <span className="col" style={{ gap: 4 }}><b>{t.label}</b><span className="small muted" style={{ fontWeight: 400 }}>{t.hint}</span></span>
+            </button>
+          );
+        })}
+      </div>
+      {types.length === 0 ? <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一种类型</span>
+        : types.includes('inspection') && !before.includes('inspection') && <span className="small muted">加上验车保养会同时加入「验车服务」和 CHECK LIGHTING 检查事项。</span>}
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={busy || !types.length || same} onClick={save}>保存</button></div>
+    </Modal>
   );
 }

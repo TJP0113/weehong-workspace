@@ -993,5 +993,9 @@
   "拖车地址": ["Towing address", "Alamat tunda"],
   "拖车": ["Tow", "Tunda"],
   "已保存{0}": ["{0} saved", "{0} disimpan"],
-  "修改{0}": ["Edit {0}", "Ubah {0}"]
+  "修改{0}": ["Edit {0}", "Ubah {0}"],
+  "{0} · 可多选": ["{0} · choose one or more", "{0} · pilih satu atau lebih"],
+  "按一下添加或修改工作表类型": ["Tap to add or change the job sheet type", "Tekan untuk tambah atau ubah jenis helaian"],
+  "已改为{0}，并加入 {1} 项验车维修事项": ["Changed to {0}; added {1} inspection work notes", "Ditukar ke {0}; {1} nota kerja pemeriksaan ditambah"],
+  "加上验车保养会同时加入「验车服务」和 CHECK LIGHTING 检查事项。": ["Adding inspection service also adds the inspection service note and the CHECK LIGHTING checks.", "Menambah servis pemeriksaan turut menambah nota servis pemeriksaan dan semakan CHECK LIGHTING."]
 }
