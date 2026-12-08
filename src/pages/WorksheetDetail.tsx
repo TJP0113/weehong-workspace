@@ -37,7 +37,7 @@ import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
 import { store, useCollection, useDoc } from '../lib/store';
 import { notifyReady, notifyShort } from '../lib/partsNotify';
-import { locationLabel, siteHref, roleLabel, wsTypesLabel, wsTypesOf, type Inspection, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
+import { locationLabel, needsSite, siteHref, siteLabel, type WsLocation, roleLabel, wsTypesLabel, wsTypesOf, type Inspection, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
 import { addMonths, daysSince, fmtDate, fmtMD, fmtTime, initial, now, statusOf, inShopDays, today } from '../lib/utils';
 
 type EntryPhoto = { url: string; path: string };
@@ -186,16 +186,18 @@ export default function WorksheetDetail() {
   };
   const saveSite = async () => {
     await store.update(`worksheets/${ws.id}`, { site: siteVal.trim(), updatedAt: new Date().toISOString() });
-    await logChange(ws.id, staff!, `出场地点：${siteVal.trim() || '—'}`);
+    await logChange(ws.id, staff!, `${siteLabel(ws.location)}：${siteVal.trim() || '—'}`);
     setEditSite(false);
-    toast('已保存出场地点');
+    toast(`已保存${siteLabel(ws.location)}`);
   };
   const switchLocation = async () => {
-    const to = ws.location === 'onsite' ? 'shop' : 'onsite';
+    // 按一下轮流切换：在厂维修 → 出场维修 → 拖车回厂
+    const order: WsLocation[] = ['shop', 'onsite', 'towing'];
+    const to = order[(order.indexOf(ws.location || 'shop') + 1) % order.length];
     await store.update(`worksheets/${ws.id}`, { location: to, updatedAt: new Date().toISOString() });
     await logChange(ws.id, staff!, `维修地点：${locationLabel(ws.location)} → ${locationLabel(to)}`);
     toast(`已改为${locationLabel(to)}`, async () => { await store.update(`worksheets/${ws.id}`, { location: ws.location || 'shop' }); });
-    if (to === 'onsite' && !ws.site) { setSiteVal(''); setEditSite(true); }
+    if (needsSite(to) && !ws.site) { setSiteVal(''); setEditSite(true); }
   };
   const saveInfo = async () => {
     const merged = { ...ws.fields, ...vals };
@@ -313,8 +315,8 @@ export default function WorksheetDetail() {
         {ws.urgent && <span className="gchip urgent" title={ws.urgentBy ? `${ws.urgentBy} ${fmtDate(ws.urgentAt)} 标为紧急` : undefined}><Icon name="warn" size={14} stroke={2.4} />紧急</span>}
         <span className="gchip dark"><i style={{ background: `var(--${s.tone})` }} />{s.label}</span>
         {canPick
-          ? <button type="button" className={`gchip loc ${ws.location === 'onsite' ? 'onsite' : ''}`} onClick={switchLocation} title="按一下改维修地点"><Icon name={ws.location === 'onsite' ? 'route' : 'wrench'} size={14} />{locationLabel(ws.location)}</button>
-          : <span className={`gchip loc ${ws.location === 'onsite' ? 'onsite' : ''}`}><Icon name={ws.location === 'onsite' ? 'route' : 'wrench'} size={14} />{locationLabel(ws.location)}</span>}
+          ? <button type="button" className={`gchip loc ${needsSite(ws.location) ? 'onsite' : ''}`} onClick={switchLocation} title="按一下改维修地点"><Icon name={needsSite(ws.location) ? 'route' : 'wrench'} size={14} />{locationLabel(ws.location)}</button>
+          : <span className={`gchip loc ${needsSite(ws.location) ? 'onsite' : ''}`}><Icon name={needsSite(ws.location) ? 'route' : 'wrench'} size={14} />{locationLabel(ws.location)}</span>}
         {ws.source && <Link className="gchip" to={ws.source.kind === 'inspection' ? `/inspections/${ws.source.id}` : `/rentals/${ws.machineCode || ''}`}><Icon name={ws.source.kind === 'inspection' ? 'insp' : 'rent'} size={14} />{ws.source.label} ›</Link>}
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
           <UrgentButton w={ws} className="gbtn" />
@@ -493,11 +495,11 @@ export default function WorksheetDetail() {
         </div>
 
         <aside className="col aside" style={{ gap: 16 }}>
-          {ws.location === 'onsite' && (
+          {needsSite(ws.location) && (
             <section className="card sitecard" aria-labelledby="site-h">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                <h2 id="site-h">出场地点</h2>
-                {canPick && !editSite && <button className="iconbtn sm" type="button" aria-label="修改出场地点" title="修改" onClick={() => { setSiteVal(ws.site || ''); setEditSite(true); }}><Icon name="edit" /></button>}
+                <h2 id="site-h">{siteLabel(ws.location)}</h2>
+                {canPick && !editSite && <button className="iconbtn sm" type="button" aria-label={`修改${siteLabel(ws.location)}`} title="修改" onClick={() => { setSiteVal(ws.site || ''); setEditSite(true); }}><Icon name="edit" /></button>}
               </div>
               {editSite ? (
                 <div className="col" style={{ gap: 8 }}>

@@ -1111,8 +1111,9 @@ h1, h2, h3 { overflow-wrap: break-word; }
 @media (max-width: 520px) { .loglist li { grid-template-columns: auto minmax(0, 1fr); } .loglist .what { grid-column: 1 / -1; } }
 
 /* 维修地点 */
-.seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(11, 26, 48, 0.08); }
-.seg2 button { min-height: 40px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
+.seg2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: rgba(11, 26, 48, 0.08); }
+/* 三个选项时窄栏也排得下：文字可以换两行，按钮等高 */
+.seg2 button { min-height: 44px; padding: 4px 8px; line-height: 1.2; font-size: 0.86rem; border: 0; border-radius: 12px; background: transparent; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
 .seg2 button.on { background: #0B1A30; color: #fff; }
 button.gchip { font: inherit; cursor: pointer; }
 .gchip.loc { display: inline-flex; align-items: center; gap: 6px; }

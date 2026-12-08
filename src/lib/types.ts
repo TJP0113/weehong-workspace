@@ -106,7 +106,7 @@ export interface Worksheet {
   /** picture shown at the top of the worksheet (key from lib/vehicles); empty = guessed */
   vehicleType?: string;
   /** 在厂维修 (in the workshop, default) or 出场维修 (mechanic goes out to the vehicle) */
-  location?: 'shop' | 'onsite';
+  location?: WsLocation;
   /** DO 号码（字段名沿用 remark）；remarkBy 是填写的人，打印 Job Sheet 时显示在文员签名栏 */
   remark?: string;
   remarkBy?: string;
@@ -172,8 +172,13 @@ export interface WsEntry {
   needAt?: string;
 }
 
-export const LOCATIONS = [{ k: 'shop', l: '在厂维修' }, { k: 'onsite', l: '出场维修' }] as const;
-export const locationLabel = (k?: string) => (k === 'onsite' ? '出场维修' : '在厂维修');
+/** 维修地点：在厂维修；出场维修和拖车回厂都要填地点（地址或地图链接），可以导航过去 */
+export type WsLocation = 'shop' | 'onsite' | 'towing';
+export const LOCATIONS = [{ k: 'shop', l: '在厂维修' }, { k: 'onsite', l: '出场维修' }, { k: 'towing', l: '拖车回厂' }] as const;
+export const locationLabel = (k?: string) => (k === 'onsite' ? '出场维修' : k === 'towing' ? '拖车回厂' : '在厂维修');
+export const needsSite = (k?: string) => k === 'onsite' || k === 'towing';
+/** 地点卡片和输入框的名称 */
+export const siteLabel = (k?: string) => (k === 'towing' ? '拖车地点' : '出场地点');
 /** A link that opens the place: the pasted link itself, or a Google Maps search for a typed address. */
 export const siteHref = (s?: string) => {
   const t = (s || '').trim();

@@ -807,7 +807,7 @@
   "车辆图片改为{0}": ["Vehicle picture set to {0}", "Gambar kenderaan ditukar ke {0}"],
   "自动": ["automatic", "automatik"],
   "照片": ["Photo", "Foto"],
-  "在厂维修": ["In-workshop repair", "Pembaikan di bengkel"],
+  "在厂维修": ["Workshop repair", "Pembaikan di bengkel"],
   "出场维修": ["On-site repair", "Pembaikan di lokasi"],
   "出场": ["On-site", "Di lokasi"],
   "维修地点": ["Repair location", "Lokasi pembaikan"],
@@ -986,5 +986,12 @@
   "要更换 · {0}": ["Replace · {0}", "Tukar · {0}"],
   "正常 · {0}": ["OK · {0}", "OK · {0}"],
   "未检查": ["Not checked", "Belum disemak"],
-  "{0} 检查结果": ["{0} check result", "Keputusan semakan {0}"]
+  "{0} 检查结果": ["{0} check result", "Keputusan semakan {0}"],
+  "拖车回厂": ["Towing to workshop", "Tunda ke bengkel"],
+  "拖车地点": ["Towing location", "Lokasi tunda"],
+  "拖车地址 / 地图链接 *": ["Towing address / map link *", "Alamat tunda / pautan peta *"],
+  "拖车地址": ["Towing address", "Alamat tunda"],
+  "拖车": ["Tow", "Tunda"],
+  "已保存{0}": ["{0} saved", "{0} disimpan"],
+  "修改{0}": ["Edit {0}", "Ubah {0}"]
 }

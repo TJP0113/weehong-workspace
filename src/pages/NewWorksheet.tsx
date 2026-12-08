@@ -11,7 +11,7 @@ import { HeroVehicle } from '../components/TruckArt';
 import { vehicleDef, vehicleFor, vehicleImg } from '../lib/vehicles';
 import { useApp } from '../lib/app';
 import { store, useCollection } from '../lib/store';
-import { LOCATIONS, locationLabel, siteHref, WS_TYPES, wsTypesLabel, type Inspection, type Machine, type Part, type RentalOrder, type Staff, type Worksheet, type WorksheetType } from '../lib/types';
+import { LOCATIONS, locationLabel, needsSite, siteLabel, type WsLocation, siteHref, WS_TYPES, wsTypesLabel, type Inspection, type Machine, type Part, type RentalOrder, type Staff, type Worksheet, type WorksheetType } from '../lib/types';
 import { fmtDate, today } from '../lib/utils';
 
 export default function NewWorksheet() {
@@ -30,7 +30,7 @@ export default function NewWorksheet() {
   const [types, setTypes] = useState<WorksheetType[]>(['repair']);
   const toggleType = (k: WorksheetType) => setTypes((x) => (x.includes(k) ? x.filter((y) => y !== k) : WS_TYPES.map((t) => t.key).filter((y) => y === k || x.includes(y))));
   const [desc, setDesc] = useState('');
-  const [location, setLocation] = useState<'shop' | 'onsite'>('shop');
+  const [location, setLocation] = useState<WsLocation>('shop');
   const [site, setSite] = useState('');
   const jobs = jobLines(desc);
   const [assignees, setAssignees] = useState<string[]>([]);
@@ -115,7 +115,7 @@ export default function NewWorksheet() {
   }, [searchedDone, key, found?.id, mFound?.id]);
 
   const missing = enabled.filter((f) => f.required && !values[f.id]);
-  const needSite = location === 'onsite' && !site.trim();
+  const needSite = needsSite(location) && !site.trim();
 
   const submit = async () => {
     setBusy(true);
@@ -212,8 +212,8 @@ export default function NewWorksheet() {
                 {LOCATIONS.map((o) => <button key={o.k} type="button" role="radio" aria-checked={location === o.k} className={location === o.k ? 'on' : ''} onClick={() => setLocation(o.k)}>{o.l}</button>)}
               </div>
             </div>
-            {location === 'onsite' && (
-              <div className="field"><label htmlFor="site">出场地址 / 地图链接 *</label>
+            {needsSite(location) && (
+              <div className="field"><label htmlFor="site">{location === 'towing' ? '拖车地址 / 地图链接 *' : '出场地址 / 地图链接 *'}</label>
                 <textarea id="site" className="input" rows={2} value={site} onChange={(e) => setSite(e.target.value)} placeholder="填地址，或贴上 Google Maps / Waze 链接" />
                 {site.trim() && <a className="small" href={siteHref(site)} target="_blank" rel="noreferrer">在地图打开，确认位置</a>}
               </div>
@@ -222,7 +222,7 @@ export default function NewWorksheet() {
               <textarea id="desc" className="input" rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={'例如：\n刹车有异声\n换机油\n检查冷气'} />
               <span className="small muted">{jobs.length ? `会建立 ${jobs.length} 项维修事项，每项可以打 ✓ 或 ✗` : '每一行会变成一项维修事项'}</span>
             </div>
-            {(missing.length > 0 || needSite) && <span className="small" style={{ color: 'var(--amber-ink)' }}>还没填：{[...missing.map((f) => f.label), ...(needSite ? ['出场地址'] : [])].join('、')}</span>}
+            {(missing.length > 0 || needSite) && <span className="small" style={{ color: 'var(--amber-ink)' }}>还没填：{[...missing.map((f) => f.label), ...(needSite ? [location === 'towing' ? '拖车地址' : '出场地址'] : [])].join('、')}</span>}
             <button className="btn big" style={{ whiteSpace: 'normal', height: 'auto', minHeight: 56, padding: '12px 20px', lineHeight: 1.25 }} type="button" disabled={busy || missing.length > 0 || needSite || types.length === 0} onClick={submit}>{busy ? '建立中…' : '建立工作表并通知维修员'}</button>
             <span className="small muted">建立后状态为“待维修”，出现在工作表看板。零件在工作表里按「加入零件」添加。</span>
           </section>

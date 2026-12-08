@@ -20,7 +20,7 @@ function fitPages(el: HTMLElement) {
 import { useParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { useCollection, useDoc } from '../lib/store';
-import { locationLabel, wsTypesLabel, type Part, type Worksheet, type WsEntry, type WsPart } from '../lib/types';
+import { locationLabel, needsSite, wsTypesLabel, type Part, type Worksheet, type WsEntry, type WsPart } from '../lib/types';
 import { fmtDate, today } from '../lib/utils';
 
 export default function PrintWorksheet() {
@@ -81,7 +81,7 @@ export default function PrintWorksheet() {
               {custField && <KV k={custField.label} v={val(custField.id)} />}
               <KV k="开单日期" v={fmtDate(ws.createdAt)} />
               <KV k="类型" v={wsTypesLabel(ws)} />
-              <KV k="维修地点" v={`${locationLabel(ws.location)}${ws.location === 'onsite' && ws.site ? ` · ${ws.site}` : ''}`} />
+              <KV k="维修地点" v={`${locationLabel(ws.location)}${needsSite(ws.location) && ws.site ? ` · ${ws.site}` : ''}`} />
             </div>
           </section>
           <section>
