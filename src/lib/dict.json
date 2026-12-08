@@ -973,5 +973,10 @@
   "已记录不通过：请重新到 GiCheck 预约复验；已通知货仓管理员开维修工作表": ["Failure recorded: book a retest on GiCheck; the storekeeper is told to open a repair job sheet", "Kegagalan direkod: tempah semula di GiCheck; penjaga stor dimaklumkan untuk buka helaian pembaikan"],
   "默认清单": ["Default list", "Senarai lalai"],
   "从默认清单加入": ["Add from the default list", "Tambah dari senarai lalai"],
-  "按类型列出": ["Listed for", "Disenaraikan untuk"]
+  "按类型列出": ["Listed for", "Disenaraikan untuk"],
+  "先把 {0} 项检查加入维修事项，维修员逐项检查（✓ 坏了要换 / ✗ 正常）": ["First add the {0} checks to work notes; the mechanic checks each one (✓ broken, replace / ✗ OK)", "Tambah {0} semakan ke nota kerja dahulu; mekanik semak satu persatu (✓ rosak, tukar / ✗ OK)"],
+  "加入检查事项": ["Add checks", "Tambah semakan"],
+  "检查事项已在维修事项里。维修员检查出坏了的，在下面加入要更换的零件": ["The checks are in the work notes. For anything the mechanic finds broken, add the replacement part below", "Semakan sudah dalam nota kerja. Untuk yang rosak, tambah alat ganti pengganti di bawah"],
+  "已加入 {0} 项到维修事项": ["Added {0} to work notes", "{0} ditambah ke nota kerja"],
+  "{0} 需要更换零件": ["{0} needs a replacement part", "{0} perlu alat ganti"]
 }

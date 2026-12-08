@@ -157,12 +157,13 @@ export default function WorksheetDetail() {
   const addFromTemplate = async (ls: NewLine[], svcs: TplService[]) => {
     if (svcs.length) {
       const t = new Date().toISOString();
-      await Promise.all(svcs.map((x) => store.add(`worksheets/${ws.id}/entries`, { text: x.text, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: t, tpl: x.tpl })));
+      // 时间各加 1 毫秒，维修事项照清单顺序排
+      await Promise.all(svcs.map((x, i) => store.add(`worksheets/${ws.id}/entries`, { text: x.text, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: new Date(Date.parse(t) + i).toISOString(), tpl: x.tpl })));
       await store.update(`worksheets/${ws.id}`, { updatedAt: t });
       await logChange(ws.id, staff!, `从默认清单加入维修事项 ${svcs.map((x) => x.text).join('、')}`);
     }
     if (ls.length) await addParts(ls);
-    if (svcs.length && !ls.length) toast(`已加入 ${svcs.length} 项服务到维修事项`);
+    if (svcs.length && !ls.length) toast(`已加入 ${svcs.length} 项到维修事项`);
   };
   // 零件或维修事项有变动后，自动切换 维修中 / 等待零件 / 等待顾客确认
   const autoHold = async (w: typeof ws, c: { partsWaiting: number; pendingConfirm: number }) => {
