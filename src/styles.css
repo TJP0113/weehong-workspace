@@ -1257,3 +1257,6 @@ span.needbtn { cursor: default; }
 .entryrow { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; }
 .entryrow > .entryline { flex: 1 1 260px; min-width: 0; }
 .needmeta { flex: none; white-space: nowrap; }
+
+/* 工作表类型：手机上两栏，七个类型不会拉得太长 */
+@media (max-width: 640px) { .typegrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; } .typegrid .choice { padding: 12px !important; } }

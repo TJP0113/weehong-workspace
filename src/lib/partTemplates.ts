@@ -77,6 +77,8 @@ export const TYPE_GROUPS: Record<WorksheetType, string[]> = {
   maintenance: [S],
   repair: [R],
   inspection: [I],
+  lighting: [L],
+  wheelbrake: [W],
 };
 
 export const tplGroupsFor = (types: WorksheetType[]) => {
@@ -90,9 +92,7 @@ export const tplName = (item: TplItem, specs: string[]) => [item.name, ...specs.
 /** 常用单位（UOM），输入时可直接点选 */
 export const UOMS = ['PCS', 'SET', 'PAIR', 'L', 'BTL', 'CAN', 'KG', 'M', 'ROLL', 'TUBE'];
 
-/** CHECK LIGHTING：验车保养工作表只加一条维修事项「CHECK LIGHTING」。维修员去检查所有灯，
- *  打 ✓ 表示有坏的要换（通知货仓），缺的零件由货仓处理；✗ 表示全部正常。 */
+/** CHECK LIGHTING 和 REPAIR WHEEL BRAKE 现在是工作表类型（不再自动加成维修事项）。
+ *  选了这两个类型，默认清单就列出对应的零件，坏的由货仓处理。 */
 export const LIGHTING_GROUP = L;
-export const LIGHTING_CHECK_TPL = 'inspection:CHECK LIGHTING';
-export const checkEntriesFor = (types: WorksheetType[]) =>
-  types.includes('inspection') ? [{ text: 'CHECK LIGHTING', tpl: LIGHTING_CHECK_TPL }] : [];
+export const checkEntriesFor = (_types: WorksheetType[]): { text: string; tpl: string }[] => [];

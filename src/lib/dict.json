@@ -997,5 +997,9 @@
   "{0} · 可多选": ["{0} · choose one or more", "{0} · pilih satu atau lebih"],
   "按一下添加或修改工作表类型": ["Tap to add or change the job sheet type", "Tekan untuk tambah atau ubah jenis helaian"],
   "已改为{0}，并加入 {1} 项验车维修事项": ["Changed to {0}; added {1} inspection work notes", "Ditukar ke {0}; {1} nota kerja pemeriksaan ditambah"],
-  "加上验车保养会同时加入「验车服务」和 CHECK LIGHTING 检查事项。": ["Adding inspection service also adds the inspection service note and the CHECK LIGHTING checks.", "Menambah servis pemeriksaan turut menambah nota servis pemeriksaan dan semakan CHECK LIGHTING."]
+  "加上验车保养会同时加入「验车服务」和 CHECK LIGHTING 检查事项。": ["Adding inspection service also adds the inspection service note and the CHECK LIGHTING checks.", "Menambah servis pemeriksaan turut menambah nota servis pemeriksaan dan semakan CHECK LIGHTING."],
+  "检查所有灯，坏的更换": ["Check all lights, replace broken ones", "Semak semua lampu, tukar yang rosak"],
+  "轮胎、刹车维修": ["Tyre and brake repair", "Pembaikan tayar dan brek"],
+  "加上验车保养会同时加入「验车服务」维修事项。": ["Adding inspection service also adds the inspection service work note.", "Menambah servis pemeriksaan turut menambah nota servis pemeriksaan."],
+  "已改为{0}，并加入「验车服务」维修事项": ["Changed to {0}; inspection service note added", "Ditukar ke {0}; nota servis pemeriksaan ditambah"]
 }

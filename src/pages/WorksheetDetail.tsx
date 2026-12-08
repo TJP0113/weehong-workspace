@@ -668,12 +668,12 @@ function TypesDialog({ ws, entries, onClose }: { ws: Worksheet; entries: WsEntry
       await Promise.all(extra.map((x, i) => store.add(`worksheets/${ws.id}/entries`, { ...x, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: new Date(Date.parse(t) + i).toISOString() })));
       added = extra.length;
     }
-    toast(added ? `已改为${types.map(wsTypeLabel).join(' + ')}，并加入 ${added} 项验车维修事项` : `已改为${types.map(wsTypeLabel).join(' + ')}`);
+    toast(added ? `已改为${types.map(wsTypeLabel).join(' + ')}，并加入「验车服务」维修事项` : `已改为${types.map(wsTypeLabel).join(' + ')}`);
     onClose();
   };
   return (
     <Modal title="工作表类型" sub={`${ws.no} · 可多选`} onClose={onClose}>
-      <div className="grid-auto" role="group" aria-label="工作表类型，可多选">
+      <div className="grid-auto typegrid" role="group" aria-label="工作表类型，可多选">
         {WS_TYPES.map((t) => {
           const on = types.includes(t.key);
           return (
@@ -685,7 +685,7 @@ function TypesDialog({ ws, entries, onClose }: { ws: Worksheet; entries: WsEntry
         })}
       </div>
       {types.length === 0 ? <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一种类型</span>
-        : types.includes('inspection') && !before.includes('inspection') && <span className="small muted">加上验车保养会同时加入「验车服务」和 CHECK LIGHTING 检查事项。</span>}
+        : types.includes('inspection') && !before.includes('inspection') && <span className="small muted">加上验车保养会同时加入「验车服务」维修事项。</span>}
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={busy || !types.length || same} onClick={save}>保存</button></div>
     </Modal>
   );

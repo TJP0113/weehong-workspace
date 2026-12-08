@@ -169,7 +169,7 @@ export default function NewWorksheet() {
 
           <section className="card">
             <h2><span className="muted" style={{ marginRight: 8 }}>2</span>工作表类型 <span className="small muted" style={{ fontWeight: 400 }}>可多选</span></h2>
-            <div className="grid-auto" role="group" aria-label="工作表类型，可多选">
+            <div className="grid-auto typegrid" role="group" aria-label="工作表类型，可多选">
               {WS_TYPES.map((t) => {
                 const on = types.includes(t.key);
                 return (
