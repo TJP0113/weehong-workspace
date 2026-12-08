@@ -19,7 +19,7 @@ import { CustomerLink } from '../components/CustomerLink';
 import { Link, useParams } from 'react-router-dom';
 import { AddPartDialog, type NewLine } from '../components/AddPartDialog';
 import type { TplService } from '../components/PartTemplatePanel';
-import { tplGroupsFor } from '../lib/partTemplates';
+import { TPL_GROUPS, tplGroupsFor } from '../lib/partTemplates';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
@@ -410,7 +410,7 @@ export default function WorksheetDetail() {
                 <button className="btn" type="submit" disabled={uploading > 0 || (!text.trim() && !draftPhotos.length)}>新增</button>
               </form>
             )}
-            {!entries ? <Loading n={2} /> : entries.length === 0 ? <p className="muted">还没有维修事项</p> : entries.map((e) => (
+            {!entries ? <Loading n={2} /> : entries.length === 0 ? <p className="muted">还没有维修事项</p> : entries.filter((e) => !e.tpl?.startsWith('check:')).map((e) => (
               <article key={e.id} className={`sub job ${e.need === 'no' ? 'notneeded' : e.need === 'yes' ? 'needed' : ''}`} style={{ display: 'flex', gap: 12 }}>
                 <div className="avatar notranslate sm">{initial(e.byName)}</div>
                 <div className="col" style={{ gap: 6, flex: 1, minWidth: 0 }}>
@@ -463,6 +463,7 @@ export default function WorksheetDetail() {
                 </div>
               </article>
             ))}
+            {entries && checkGroupsOf(entries).map((g) => <CheckGroup key={g.key} name={g.name} items={g.items} canJudge={canJudge} onJudge={(e, v) => setNeed(ws, e, v, staff!)} />)}
           </section>
 
           <section className="card" aria-labelledby="st-h">
@@ -594,5 +595,44 @@ function InspInvoiceDialog({ ws, i, onClose, onDone }: { ws: Worksheet; i: Inspe
       <span className="small muted">到期日会记进顾客名单，到期前 3 个礼拜提醒通知顾客。</span>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!ok} onClick={done}>开单，交管理员检查</button></div>
     </Modal>
+  );
+}
+
+/** 检查事项（tpl 以 check:组: 开头，例如 CHECK LIGHTING）按组收起来，只显示「已检查 x / n」。以后有类似的检查组也自动这样显示。 */
+function checkGroupsOf(entries: WsEntry[]) {
+  const map = new Map<string, WsEntry[]>();
+  entries.forEach((e) => { if (e.tpl?.startsWith('check:')) { const k = e.tpl.split(':')[1]; map.set(k, [...(map.get(k) || []), e]); } });
+  return [...map.entries()].map(([key, items]) => ({ key, items, name: TPL_GROUPS.find((g) => g.key === key)?.name || key.toUpperCase() }));
+}
+
+function CheckGroup({ name, items, canJudge, onJudge }: { name: string; items: WsEntry[]; canJudge: boolean; onJudge: (e: WsEntry, v: 'yes' | 'no') => void }) {
+  const [open, setOpen] = useState(false);
+  const done = items.filter((e) => e.need).length;
+  const broken = items.filter((e) => e.need === 'yes').length;
+  const label = (e: WsEntry) => e.text.replace(`${name} · `, '');
+  return (
+    <div className={`sub checkgrp ${done === items.length ? 'done' : ''}`}>
+      <button type="button" className="checkgrp-h" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <b>{name}</b>
+        <span className="small">已检查 {done} / {items.length}</span>
+        {broken > 0 && <span className="tag amber">{broken} 项要更换</span>}
+        <Icon name={open ? 'up' : 'down'} size={14} />
+      </button>
+      {open && (
+        <ul className="checklist">
+          {items.map((e) => (
+            <li key={e.id} className={e.need === 'yes' ? 'bad' : e.need === 'no' ? 'ok' : ''}>
+              <span className="checklist-text"><span className="checklist-name">{label(e)}</span>{e.need && <span className="small muted">{e.need === 'yes' ? '要更换' : '正常'} · {e.needBy}</span>}</span>
+              {canJudge ? (
+                <span className="jobacts" role="group" aria-label={`${label(e)} 检查结果`}>
+                  <button type="button" className={`needbtn icon yes ${e.need === 'yes' ? 'on' : ''}`} aria-pressed={e.need === 'yes'} aria-label="坏了，要更换" title="坏了，要更换" onClick={() => onJudge(e, 'yes')}><Icon name="check" size={16} stroke={3} /></button>
+                  <button type="button" className={`needbtn icon no ${e.need === 'no' ? 'on' : ''}`} aria-pressed={e.need === 'no'} aria-label="正常" title="正常" onClick={() => onJudge(e, 'no')}><Icon name="x" size={16} stroke={3} /></button>
+                </span>
+              ) : !e.need && <span className="small muted">未检查</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

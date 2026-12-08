@@ -1237,3 +1237,18 @@ span.needbtn { cursor: default; }
   .tplfields .wide { grid-column: 1 / -1; }
 }
 
+
+/* 维修事项里的检查组（例如 CHECK LIGHTING）：收起时一行「已检查 x / n」，展开是紧凑的清单 */
+.checkgrp { padding: 0; overflow: hidden; }
+.checkgrp-h { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.checkgrp-h b { flex: 1; letter-spacing: 0.02em; }
+.checkgrp-h:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: inherit; }
+.checkgrp.done .checkgrp-h > .small { color: var(--green-ink, #15803D); font-weight: 600; }
+.checklist { list-style: none; margin: 0; padding: 0 14px 8px; }
+.checklist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 52px; padding: 6px 0; border-top: 1px solid var(--line); }
+.checklist-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.checklist-name { font-size: 0.9rem; overflow-wrap: anywhere; }
+.checklist li.ok .checklist-name { color: var(--muted); }
+.checklist li .jobacts { margin: 0; flex-wrap: nowrap; }
+.checkgrp-h b { min-width: 0; overflow-wrap: anywhere; }
+.checkgrp-h > .small, .checkgrp-h > .tag { flex: none; }

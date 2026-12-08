@@ -978,5 +978,13 @@
   "加入检查事项": ["Add checks", "Tambah semakan"],
   "检查事项已在维修事项里。维修员检查出坏了的，在下面加入要更换的零件": ["The checks are in the work notes. For anything the mechanic finds broken, add the replacement part below", "Semakan sudah dalam nota kerja. Untuk yang rosak, tambah alat ganti pengganti di bawah"],
   "已加入 {0} 项到维修事项": ["Added {0} to work notes", "{0} ditambah ke nota kerja"],
-  "{0} 需要更换零件": ["{0} needs a replacement part", "{0} perlu alat ganti"]
+  "{0} 需要更换零件": ["{0} needs a replacement part", "{0} perlu alat ganti"],
+  "已检查 {0} / {1}": ["{0} / {1} checked", "{0} / {1} disemak"],
+  "{0} 项要更换": ["{0} to replace", "{0} perlu ditukar"],
+  "坏了，要更换": ["Broken, replace", "Rosak, tukar"],
+  "正常": ["OK", "OK"],
+  "要更换 · {0}": ["Replace · {0}", "Tukar · {0}"],
+  "正常 · {0}": ["OK · {0}", "OK · {0}"],
+  "未检查": ["Not checked", "Belum disemak"],
+  "{0} 检查结果": ["{0} check result", "Keputusan semakan {0}"]
 }
