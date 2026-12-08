@@ -18,7 +18,8 @@ import { customerCodeOf } from '../lib/customers';
 import { CustomerLink } from '../components/CustomerLink';
 import { Link, useParams } from 'react-router-dom';
 import { AddPartDialog, type NewLine } from '../components/AddPartDialog';
-import { PartTemplatePanel, type TplService } from '../components/PartTemplatePanel';
+import type { TplService } from '../components/PartTemplatePanel';
+import { tplGroupsFor } from '../lib/partTemplates';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
@@ -325,10 +326,10 @@ export default function WorksheetDetail() {
             {!parts ? <Loading /> : (
               <ExpandList rows={parts} cols="minmax(0,2.2fr) minmax(0,0.7fr) minmax(0,0.8fr)" head={['零件 · 位置', '数量', '状态']} sortKeys={['name', 'qty', 'state']} sort={partSort.sort} onSort={partSort.choose}
                 sheet={(p) => ({ label: `零件 ${p.name}`, badge: p.code, title: p.name, sub: `${p.position ? `${p.position} · ` : ''}${p.qty} ${p.unit || ''}`, chips: <span className={`dchip ${p.state === 'waiting' ? 'hold' : ''}`}>{p.state === 'waiting' ? '待料' : '已领料'}</span> })}
-                empty={<p className="muted" style={{ padding: '0 14px' }}>还没有零件</p>}
+                empty={<div className="pempty"><span className="muted">还没有零件</span>{can('ws.parts') && !closed && tplGroupsFor(wsTypesOf(ws)).length > 0 && <button className="btn sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />从{wsTypesLabel(ws)}清单加入</button>}</div>}
                 summary={(p) => <>
                   <span className="pname"><span className="pname-top"><span className="ell" style={{ fontWeight: 500 }}>{p.name}</span>{p.position && <span className="tag">{p.position}</span>}</span>{p.note && <span className="pname-note ell">{p.note}</span>}</span>
-                  <span>{p.qty} {p.unit || ''}</span>
+                  <span><span className="num">{p.qty}</span>{p.unit ? <> <span>{p.unit}</span></> : null}</span>
                   <span>{p.state === 'waiting' ? <Pill tone="amber">待料</Pill> : <Pill tone="green">已领料</Pill>}</span>
                 </>}
                 detail={(p) => <>
@@ -360,8 +361,6 @@ export default function WorksheetDetail() {
               />
             )}
           </section>
-
-          {can('ws.parts') && !closed && parts && <PartTemplatePanel types={wsTypesOf(ws)} parts={parts} entries={entries || []} onAdd={addFromTemplate} />}
 
           <section className="card" aria-labelledby="log-h">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><h2 id="log-h">维修事项</h2>{pendingConfirm > 0 && <span className="tag amber">{pendingConfirm} 项待顾客确认</span>}{undecided > 0 && <span className="tag">{undecided} 项还没判断要不要修</span>}</div>
@@ -519,7 +518,8 @@ export default function WorksheetDetail() {
       )}
       {assigning && <AssignDialog w={ws} onClose={() => setAssigning(false)} />}
       {picking && <VehicleDialog value={ws.vehicleType || vehicle?.k || ''} onClose={() => setPicking(false)} onSave={async (k) => { await store.update(`worksheets/${ws.id}`, { vehicleType: k }); await logChange(ws.id, staff!, `车辆图片改为${vehicleDef(k)?.label || '自动'}`); toast(k ? '已更换车辆图片' : '已改回自动图片'); }} />}
-      {adding && parts && <AddPartDialog title={`${ws.no} · ${ws.plate || ws.model || ''}`} onClose={() => setAdding(false)} onAdd={addParts} />}
+      {adding && parts && <AddPartDialog title={`${ws.no} · ${ws.plate || ws.model || ''}`} onClose={() => setAdding(false)} onAdd={addParts}
+        tpl={{ label: wsTypesLabel(ws), types: wsTypesOf(ws), parts, entries: entries || [], onAdd: addFromTemplate }} />}
     </>
   );
 }

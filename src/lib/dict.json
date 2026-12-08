@@ -912,5 +912,11 @@
   "DO 号码 DO NO.": ["DO NO.", "NO. DO"],
   "已保存 DO 号码": ["DO no. saved", "No. DO disimpan"],
   "{0} 填写": ["filled in by {0}", "diisi oleh {0}"],
-  "例如：DO 2612 0001": ["e.g. DO 2612 0001", "cth. DO 2612 0001"]
+  "例如：DO 2612 0001": ["e.g. DO 2612 0001", "cth. DO 2612 0001"],
+  "{0}清单": ["{0} list", "Senarai {0}"],
+  "从{0}清单加入": ["Add from the {0} list", "Tambah dari senarai {0}"],
+  "加入方式": ["How to add", "Cara tambah"],
+  "点一行勾选，可以一次选多项": ["Tap a row to tick it; you can pick several", "Tekan baris untuk tanda; boleh pilih beberapa"],
+  "已选 {0} · 已加入 {1} / {2}": ["{0} selected · {1} / {2} added", "{0} dipilih · {1} / {2} ditambah"],
+  "已选 {0} · {1} 项": ["{0} selected · {1} items", "{0} dipilih · {1} item"]
 }

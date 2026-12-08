@@ -6,7 +6,9 @@ import type { Part, WsPart } from '../lib/types';
 import { includesAny } from '../lib/utils';
 import { Icon } from './Icon';
 import { PartForm } from './PartForm';
-import { Modal } from './ui';
+import { Sheet } from './Sheet';
+import { TplList, useTplPick, type TplService } from './PartTemplatePanel';
+import type { WorksheetType, WsEntry } from '../lib/types';
 
 export type NewLine = Omit<WsPart, 'id'>;
 
@@ -84,8 +86,16 @@ export function PositionPicker({ part, sel, setSel }: { part: Part; sel: Record<
   );
 }
 
-export function AddPartDialog({ title, onClose, onAdd }: { title: string; onClose: () => void; onAdd: (lines: NewLine[]) => Promise<void> | void }) {
+/** 加入零件：从右边滑出（手机从下方滑上）。有默认清单的工作表类型，第一个分页是「xx 清单」，第二个是搜索零件库。 */
+export function AddPartDialog({ title, onClose, onAdd, tpl }: {
+  title: string; onClose: () => void; onAdd: (lines: NewLine[]) => Promise<void> | void;
+  tpl?: { label: string; types: WorksheetType[]; parts: WsPart[]; entries: WsEntry[]; onAdd: (lines: NewLine[], services: TplService[]) => Promise<void> };
+}) {
   const { positions, can } = useApp();
+  const t = useTplPick(tpl?.types || [], tpl?.parts || [], tpl?.entries || []);
+  const hasTpl = !!tpl && t.groups.length > 0;
+  const [tab, setTab] = useState<'tpl' | 'search'>(hasTpl ? 'tpl' : 'search');
+  const [busy, setBusy] = useState(false);
   const [state, setState] = useState<NewLine['state']>('issued');
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState('');
@@ -101,9 +111,38 @@ export function AddPartDialog({ title, onClose, onAdd }: { title: string; onClos
   const [note, setNote] = useState('');
   const results = useMemo(() => (parts || []).slice(0, 8), [parts]);
   const lines = pick ? linesFor(pick, positions, sel, qty, note, state) : null;
+  const close = onClose;
+  const addTpl = async () => {
+    const { lines: ls, services } = t.build();
+    setBusy(true);
+    try { await tpl!.onAdd(ls, services); t.clear(); close(); } finally { setBusy(false); }
+  };
+  const foot = tab === 'tpl' ? (
+    <>
+      <span className="small qfoot-note">{t.picked.length === 0 ? '点一行勾选，可以一次选多项' : t.missing.length ? `还要选规格、位置或填数量：${t.missing.map((m) => m.it.name).join('、')}` : `已选 ${t.summary}`}</span>
+      {t.picked.length > 0 && <button className="btn ghost" type="button" onClick={t.clear}>清除</button>}
+      <button className="btn" type="button" disabled={busy || t.picked.length === 0 || t.missing.length > 0} onClick={addTpl}><Icon name="plus" />加入</button>
+    </>
+  ) : (
+    <>
+      <button className="btn ghost" type="button" onClick={close}>取消</button>
+      <button className="btn" type="button" disabled={!lines} onClick={async () => { await onAdd(lines!); close(); }}>加入 {lines?.length || 0} 行</button>
+    </>
+  );
   return (
-    <Modal title="加入零件" sub={title} onClose={onClose} wide>
-      <label className="searchbox" style={{ maxWidth: 'none', height: 48 }}><Icon name="search" /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索零件名称" aria-label="搜索零件" /></label>
+    <Sheet label="加入零件" title="加入零件" sub={title} onClose={close} foot={foot} wide>
+      {hasTpl && (
+        <div className="seg qtabs" role="tablist" aria-label="加入方式">
+          <button type="button" role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>{tpl!.label}清单</button>
+          <button type="button" role="tab" aria-selected={tab === 'search'} className={tab === 'search' ? 'on' : ''} onClick={() => setTab('search')}>搜索零件</button>
+        </div>
+      )}
+      {tab === 'tpl' && hasTpl && <>
+        <p className="small muted" style={{ margin: 0 }}>零件加入后为待料并通知货仓；服务事项加入维修事项</p>
+        <TplList t={t} />
+      </>}
+      {tab === 'search' && <>
+      <label className="searchbox" style={{ maxWidth: 'none', height: 48 }}><Icon name="search" /><input autoFocus={!hasTpl} value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索零件名称" aria-label="搜索零件" /></label>
       <div className="col" style={{ gap: 6 }}>
         {results.map((p) => {
           const on = pick?.id === p.id;
@@ -145,11 +184,8 @@ export function AddPartDialog({ title, onClose, onAdd }: { title: string; onClos
           {lines ? <div className="col" style={{ gap: 4 }}>{lines.map((l, i) => <span key={i} className="small">· {l.name}{l.position ? `（${l.position}）` : ''} × {l.qty}{l.state === 'waiting' ? ' · 待料' : ''}</span>)}</div> : <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一个位置</span>}
         </div>
       )}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-        <button className="btn ghost" type="button" onClick={onClose}>取消</button>
-        <button className="btn" type="button" disabled={!lines} onClick={async () => { await onAdd(lines!); onClose(); }}>加入 {lines?.length || 0} 行</button>
-      </div>
+      </>}
       {adding && <PartForm initialName={q.trim()} onClose={() => setAdding(false)} onSaved={(p) => { setPick(p); setSel({}); setQ(p.name); }} />}
-    </Modal>
+    </Sheet>
   );
 }

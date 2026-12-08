@@ -18,12 +18,14 @@ export interface SheetProps {
   /** Actions pinned to the bottom of the panel. */
   foot?: ReactNode;
   onClose: () => void;
+  /** Wider panel on a computer (forms with several columns). */
+  wide?: boolean;
 }
 
 const LEAVE_MS = 200;
 const phone = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches;
 
-export function Sheet({ label, badge, title, sub, chips, children, foot, onClose }: SheetProps) {
+export function Sheet({ label, badge, title, sub, chips, children, foot, onClose, wide }: SheetProps) {
   const [leaving, setLeaving] = useState(false);
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
@@ -67,7 +69,7 @@ export function Sheet({ label, badge, title, sub, chips, children, foot, onClose
 
   return createPortal(
     <div className={`qov ${leaving ? 'out' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <aside className={`qsheet ${drag ? 'dragging' : ''}`} role="dialog" aria-modal="true" aria-label={label} style={drag ? { transform: `translateY(${drag}px)` } : undefined}>
+      <aside className={`qsheet ${wide ? 'wide' : ''} ${drag ? 'dragging' : ''}`} role="dialog" aria-modal="true" aria-label={label} style={drag ? { transform: `translateY(${drag}px)` } : undefined}>
         <div className="qtop" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <span className="qgrab" aria-hidden="true" />
           <div className="qhead">
