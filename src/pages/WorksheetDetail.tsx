@@ -32,15 +32,16 @@ import { Empty, ExpandList, Loading, Pill, useUi } from '../components/ui';
 import { addEntry, addPhoto, changeStatus, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
-import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
+import { HOLD_STATES, nextStepOf, skipsClerk } from '../lib/defaults';
 import { store, useCollection, useDoc } from '../lib/store';
-import { notifyArrived, notifyShort } from '../lib/partsNotify';
+import { notifyReady, notifyShort } from '../lib/partsNotify';
 import { locationLabel, siteHref, roleLabel, wsTypesLabel, wsTypesOf, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
 import { daysSince, fmtDate, fmtMD, fmtTime, initial, statusOf, inShopDays } from '../lib/utils';
 
 type EntryPhoto = { url: string; path: string };
 
 const FLOW = ['pending', 'repairing', 'clerk', 'review', 'closed'];
+const PART_STATE: Record<WsPart['state'], [string, 'amber' | 'blue' | 'green']> = { waiting: ['待料', 'amber'], ready: ['待领取', 'blue'], issued: ['已领料', 'green'] };
 const FLOW_LABEL = ['建表', '维修中', '文员处理', '管理员检查', '结案'];
 
 export default function WorksheetDetail() {
@@ -88,13 +89,19 @@ export default function WorksheetDetail() {
   const vehicle = vehicleFor(ws);
   // anyone who may edit the worksheet details may change its picture
   const canPick = !closed && can('ws.create');
-  const flowIdx = Math.max(0, FLOW.indexOf(HOLD_STATES.includes(ws.status) ? 'repairing' : ws.status === 'repaired' ? 'clerk' : ws.status));
+  // 验车保养工作表没有文员这一步（开单在验车服务）
+  const flow = skipsClerk(ws) ? FLOW.filter((k) => k !== 'clerk') : FLOW;
+  const flowIdx = Math.max(0, flow.indexOf(HOLD_STATES.includes(ws.status) ? 'repairing' : ws.status === 'repaired' ? 'clerk' : ws.status));
   const partsWaiting = (parts || []).filter((p) => p.state === 'waiting').length;
+  const waitingList = (parts || []).filter((p) => p.state === 'waiting');
+  const readyList = (parts || []).filter((p) => p.state === 'ready');
+  // 领取零件：维修员（这张单的或任何维修员）、管理员、仓库都可以登记
+  const canCollect = !closed && (role === 'mechanic' || can('ws.parts'));
   const pendingConfirm = (entries || []).filter((x) => x.confirm === 'pending').length;
   const undecided = (entries || []).filter((x) => x.text && !x.need).length;
   // 等待零件 / 等待顾客确认会自己恢复；只有等的东西已经没了（例如旧资料）才给手动继续的按钮
   const holdOpen = (ws.status === 'waiting_parts' && partsWaiting > 0) || (ws.status === 'waiting_customer' && pendingConfirm > 0);
-  const next = holdOpen ? undefined : NEXT_STEP[ws.status];
+  const next = holdOpen ? undefined : nextStepOf(ws);
   const nextOwner = next ? statusOf(statuses, next[0]).owner : null;
   const canNext = !!next && can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(ws.status) && role === 'mechanic'));
   const enabled = fields.filter((f) => f.enabled);
@@ -116,9 +123,29 @@ export default function WorksheetDetail() {
     await recountParts(ws.id, [...parts, ...ls.map((l, i) => ({ ...l, id: `n${i}` }))]);
     await logChange(ws.id, staff!, `加入零件 ${ls.map((l) => `${l.name}${l.position ? `（${l.position}）` : ''} ×${l.qty}`).join('、')}`);
     const short = ls.filter((l) => l.state === 'waiting');
+    const ready = ls.filter((l) => l.state === 'ready');
     await notifyShort(ws, short);
+    await notifyReady(ws, ready, partsWaiting + short.length);
     await syncHold(ws, { partsWaiting: partsWaiting + short.length, pendingConfirm }, staff!, statuses);
-    toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行缺货，已通知仓库订货` : ''}`);
+    toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行待料，已通知仓库` : ''}${ready.length ? `，${ready.length} 行已备好，已通知维修员领取` : ''}`);
+  };
+  // 零件流程：待料 →（仓库）已备好，通知维修员领取 →（维修员）已领取。一次可以改一项或多项
+  const setPartState = async (list: WsPart[], st: WsPart['state']) => {
+    if (!parts || !list.length) return;
+    const ids = new Set(list.map((x) => x.id));
+    const t = new Date().toISOString();
+    const extra = st === 'ready' ? { readyAt: t, readyBy: staff!.name } : st === 'issued' ? { issuedAt: t, issuedBy: staff!.name } : {};
+    await Promise.all(list.map((p) => store.update(`worksheets/${ws.id}/parts/${p.id}`, { state: st, ...extra })));
+    const after = parts.map((x) => (ids.has(x.id) ? { ...x, state: st } : x));
+    await recountParts(ws.id, after);
+    const label = st === 'waiting' ? '待料' : st === 'ready' ? '已备好' : '已领取';
+    await logChange(ws.id, staff!, `${list.map((p) => `${p.name}${p.position ? `（${p.position}）` : ''}`).join('、')} 标为${label}`);
+    const left = after.filter((x) => x.state === 'waiting').length;
+    await autoHold(ws, { partsWaiting: left, pendingConfirm });
+    const what = list.length === 1 ? list[0].name : `${list.length} 项零件`;
+    if (st === 'waiting') { await notifyShort(ws, list); toast(`${what} 标为待料，已通知仓库`); }
+    else if (st === 'ready') { const who = await notifyReady(ws, list, left); toast(`${what} 已备好，已通知${who}来领取`); }
+    else toast(`${what} 已领取`);
   };
   // 默认零件清单：零件走 addParts；服务事项直接加入维修事项（已勾选＝需要维修）
   const addFromTemplate = async (ls: NewLine[], svcs: TplService[]) => {
@@ -137,14 +164,15 @@ export default function WorksheetDetail() {
     if (to) toast(`工作表自动改为「${statusOf(statuses, to).label}」`);
     return to;
   };
-  const blockers = next?.[0] === 'repaired' ? handoverBlockers(parts || [], entries || []) : [];
+  const blockers = ws.status === 'repairing' && next ? handoverBlockers(parts || [], entries || []) : [];
+  const blockedTitle = skipsClerk(ws) ? '还不能交管理员检查：' : '还不能交给文员：';
   const blocked = blockers.length > 0;
-  const doReview = async (pass: boolean) => {
+  const doReview = async (pass: boolean, back: 'mechanic' | 'clerk' = 'mechanic') => {
     if (pass && !(await confirm({ title: `确认结案 ${ws.no}？`, body: '结案后工作表不能再修改，PDF 会存到 Google Drive。', ok: '确认结案' }))) return;
     if (!pass && !reviewNote.trim()) { toast('退回请写上原因'); return; }
-    await review(ws, staff!, pass, reviewNote.trim());
+    await review(ws, staff!, pass, reviewNote.trim(), back);
     setReviewNote('');
-    toast(pass ? '已结案' : '已退回给维修员');
+    toast(pass ? '已结案' : back === 'clerk' ? '已退回给文员' : '已退回给维修员');
   };
   const saveSite = async () => {
     await store.update(`worksheets/${ws.id}`, { site: siteVal.trim(), updatedAt: new Date().toISOString() });
@@ -247,7 +275,8 @@ export default function WorksheetDetail() {
           {/* stacked: the sidebar is narrow, and the labels are long in English / Malay */}
           <div className="col" style={{ gap: 8 }}>
             <button className="btn" type="button" onClick={() => doReview(true)}><Icon name="check" />检查通过，结案</button>
-            <button className="btn ghost" type="button" onClick={() => doReview(false)}>退回维修</button>
+            <button className="btn ghost" type="button" onClick={() => doReview(false, 'mechanic')}>退回维修员</button>
+            {!skipsClerk(ws) && <button className="btn ghost" type="button" onClick={() => doReview(false, 'clerk')}>退回文员</button>}
           </div>
         </>
       ) : closed ? (
@@ -255,7 +284,7 @@ export default function WorksheetDetail() {
       ) : canNext ? (
         <>
           <button className="btn big" type="button" disabled={busy || blocked} onClick={doNext}>{next![1]}</button>
-          {blocked ? <div className="blockers"><span>还不能交给文员：</span>{blockers.map((b) => <b key={b}>{b}</b>)}</div>
+          {blocked ? <div className="blockers"><span>{blockedTitle}</span>{blockers.map((b) => <b key={b}>{b}</b>)}</div>
             : nextOwner && <span className="small muted">会通知{roleLabel(nextOwner)}（手机和电脑弹窗）</span>}
         </>
       ) : (
@@ -302,12 +331,12 @@ export default function WorksheetDetail() {
       </section>
 
       <section className="card flow" aria-label="工作表流程">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b>流程</b><span className="k num">{Math.min(flowIdx + 1, FLOW.length)} / {FLOW.length}</span></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b>流程</b><span className="k num">{Math.min(flowIdx + 1, flow.length)} / {flow.length}</span></div>
         <ol>
-          {FLOW.map((k, i) => {
+          {flow.map((k, i) => {
             const cur = i === flowIdx && !closed;
             const done = i < flowIdx || closed;
-            return <li key={k} className={cur ? 'cur' : done ? 'done' : ''} aria-current={cur ? 'step' : undefined}><i /><span>{FLOW_LABEL[i]}</span></li>;
+            return <li key={k} className={cur ? 'cur' : done ? 'done' : ''} aria-current={cur ? 'step' : undefined}><i /><span>{FLOW_LABEL[FLOW.indexOf(k)]}</span></li>;
           })}
         </ol>
       </section>
@@ -320,33 +349,30 @@ export default function WorksheetDetail() {
               <h2 id="parts-h" style={{ flex: 'none', margin: 0 }}>零件清单</h2>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 {partSort.pill}
+                {can('ws.parts') && !closed && waitingList.length > 0 && <button className="btn ghost sm" type="button" onClick={() => setPartState(waitingList, 'ready')}><Icon name="check" />全部已备好（{waitingList.length}）</button>}
+                {canCollect && readyList.length > 0 && <button className="btn sm" type="button" onClick={() => setPartState(readyList, 'issued')}><Icon name="check" />全部已领取（{readyList.length}）</button>}
                 {can('ws.parts') && !closed && <button className="btn ghost sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />加入零件</button>}
               </div>
             </div>
             {!parts ? <Loading /> : (
               <ExpandList rows={parts} cols="minmax(0,2.2fr) minmax(0,0.7fr) minmax(0,0.8fr)" head={['零件 · 位置', '数量', '状态']} sortKeys={['name', 'qty', 'state']} sort={partSort.sort} onSort={partSort.choose}
-                sheet={(p) => ({ label: `零件 ${p.name}`, badge: p.code, title: p.name, sub: `${p.position ? `${p.position} · ` : ''}${p.qty} ${p.unit || ''}`, chips: <span className={`dchip ${p.state === 'waiting' ? 'hold' : ''}`}>{p.state === 'waiting' ? '待料' : '已领料'}</span> })}
+                sheet={(p) => ({ label: `零件 ${p.name}`, badge: p.code, title: p.name, sub: `${p.position ? `${p.position} · ` : ''}${p.qty} ${p.unit || ''}`, chips: <span className={`dchip ${p.state === 'waiting' ? 'hold' : ''}`}>{PART_STATE[p.state || 'issued'][0]}</span> })}
                 empty={<div className="pempty"><span className="muted">还没有零件</span>{can('ws.parts') && !closed && tplGroupsFor(wsTypesOf(ws)).length > 0 && <button className="btn sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />从{wsTypesLabel(ws)}清单加入</button>}</div>}
                 summary={(p) => <>
                   <span className="pname"><span className="pname-top"><span className="ell" style={{ fontWeight: 500 }}>{p.name}</span>{p.position && <span className="tag">{p.position}</span>}</span>{p.note && <span className="pname-note ell">{p.note}</span>}</span>
                   <span><span className="num">{p.qty}</span>{p.unit ? <> <span>{p.unit}</span></> : null}</span>
-                  <span>{p.state === 'waiting' ? <Pill tone="amber">待料</Pill> : <Pill tone="green">已领料</Pill>}</span>
+                  <span><Pill tone={PART_STATE[p.state || 'issued'][1]}>{PART_STATE[p.state || 'issued'][0]}</Pill></span>
                 </>}
                 detail={(p) => <>
-                  <dl className="dgrid"><div><dt>编号</dt><dd>{p.code || '—'}</dd></div>{p.note && <div><dt>型号 / 序号 · 备注</dt><dd>{p.note}</dd></div>}{p.state === 'waiting' && <div><dt>到货</dt><dd>已通知仓库管理员；到货后由仓库标为已领料，会通知维修员和管理员</dd></div>}</dl>
+                  <dl className="dgrid"><div><dt>编号</dt><dd>{p.code || '—'}</dd></div>{p.note && <div><dt>型号 / 序号 · 备注</dt><dd>{p.note}</dd></div>}
+                    <div><dt>进度</dt><dd>{p.state === 'waiting' ? '仓库准备中（缺货会去订货）；备好后会通知维修员来领取' : p.state === 'ready' ? `${p.readyBy ? `${p.readyBy} ` : ''}已备好，等维修员到仓库领取` : `已领取${p.issuedBy ? ` · ${p.issuedBy}` : ''}`}</dd></div></dl>
+                  {!closed && canCollect && !can('ws.parts') && p.state === 'ready' && <div className="chips"><button className="btn sm" type="button" onClick={() => setPartState([p], 'issued')}><Icon name="check" />我已领取</button></div>}
                   {can('ws.parts') && !closed && (
                     <div className="chips">
                       <button className="btn ghost sm" type="button" onClick={async () => { const q = prompt('数量', String(p.qty)); if (q && Number(q) > 0 && Number(q) !== p.qty) { await store.update(`worksheets/${ws.id}/parts/${p.id}`, { qty: Number(q) }); await logChange(ws.id, staff!, `${p.name} 数量 ${p.qty} → ${Number(q)}${p.unit || ''}`); } }}>修改数量</button>
-                      <button className="btn ghost sm" type="button" onClick={async () => {
-                        const st: WsPart['state'] = p.state === 'waiting' ? 'issued' : 'waiting';
-                        const after = parts.map((x) => (x.id === p.id ? { ...x, state: st } : x));
-                        await store.update(`worksheets/${ws.id}/parts/${p.id}`, { state: st });
-                        await recountParts(ws.id, after);
-                        await logChange(ws.id, staff!, `${p.name} 标为${st === 'waiting' ? '待料' : '已领料'}`);
-                        await autoHold(ws, { partsWaiting: after.filter((x) => x.state === 'waiting').length, pendingConfirm });
-                        if (st === 'waiting') { await notifyShort(ws, [p]); toast(`${p.name} 标为待料，已通知仓库订货`); }
-                        else { const who = await notifyArrived(ws, [p], after.filter((x) => x.state === 'waiting').length); toast(`${p.name} 已领料，已通知${who}`); }
-                      }}>{p.state === 'waiting' ? '标为已领料' : '标为待料'}</button>
+                      {p.state === 'waiting' && <button className="btn sm" type="button" onClick={() => setPartState([p], 'ready')}>已备好，通知领取</button>}
+                      {p.state === 'ready' && <button className="btn ghost sm" type="button" onClick={() => setPartState([p], 'issued')}>维修员已领取</button>}
+                      {p.state !== 'waiting' && <button className="btn ghost sm" type="button" onClick={() => setPartState([p], 'waiting')}>改回待料</button>}
                       <button className="btn ghost sm" type="button" onClick={async () => {
                         await store.remove(`worksheets/${ws.id}/parts/${p.id}`);
                         const left = parts.filter((x) => x.id !== p.id);
@@ -448,7 +474,7 @@ export default function WorksheetDetail() {
                 <Icon name={showAllLogs ? 'up' : 'down'} />{showAllLogs ? '收起' : `显示更早的 ${(logs || []).length - 5} 项`}
               </button>
             )}
-            {ws.review && <div className="sub small"><b>检查结果：</b>{ws.review.result === 'pass' ? '通过' : '退回'}{ws.review.note ? ` · ${ws.review.note}` : ''} · {ws.review.by}</div>}
+            {ws.review && <div className="sub small"><b>检查结果：</b>{ws.review.result === 'pass' ? '通过' : ws.review.to === 'clerk' ? '退回文员' : '退回维修员'}{ws.review.note ? ` · ${ws.review.note}` : ''} · {ws.review.by}</div>}
           </section>
         </div>
 
@@ -511,7 +537,7 @@ export default function WorksheetDetail() {
       </div>
       {canNext && !closed && (
         <div className="actionbar noprint" role="region" aria-label="下一步" ref={barSpace}>
-          {blocked ? <span className="hint blockers"><span>还不能交给文员：</span>{blockers.map((b) => <b key={b}>{b}</b>)}</span>
+          {blocked ? <span className="hint blockers"><span>{blockedTitle}</span>{blockers.map((b) => <b key={b}>{b}</b>)}</span>
             : <span className="hint">{nextOwner ? `按下去会通知${roleLabel(nextOwner)}（手机和电脑弹窗）` : '下一步'}</span>}
           <button className="btn" type="button" disabled={busy || blocked} onClick={doNext}>{next![1]}<Icon name="right" /></button>
         </div>

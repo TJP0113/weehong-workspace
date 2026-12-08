@@ -116,7 +116,7 @@ export default function PrintWorksheet() {
                     <div key={p.id} className="jsp-pr">
                       <span className="nm">{p.name}{p.position ? <span className="jsp-mute">　{p.position}</span> : null}</span>
                       <span className="c num">{p.qty}</span>
-                      <span className="rm">{[p.state === 'waiting' ? '待料' : '', p.note].filter(Boolean).join(' · ')}</span>
+                      <span className="rm">{[p.state === 'waiting' ? '待料' : p.state === 'ready' ? '待领取' : '', p.note].filter(Boolean).join(' · ')}</span>
                     </div>
                   ))}
                 </div>

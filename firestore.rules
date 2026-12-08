@@ -87,6 +87,9 @@ service cloud.firestore {
         allow read: if staff();
         allow create: if can('ws.parts', ['admin', 'warehouse']) || can('ws.create', ['admin', 'warehouse']);
         allow update, delete: if can('ws.parts', ['admin', 'warehouse']);
+        // 维修员到仓库领取已备好的零件：只能把「已备好」改成「已领料」
+        allow update: if staff() && resource.data.state == 'ready' && request.resource.data.state == 'issued'
+          && only(['state', 'issuedAt', 'issuedBy']);
       }
       // 变更记录：只能新增，不能改或删
       match /logs/{doc} {

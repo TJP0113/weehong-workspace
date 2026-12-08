@@ -29,7 +29,7 @@ const comboLabel = (gs: Group[], c: string[]) => ({ zh: c.join(''), en: c.map((o
 
 /** Builds the lines for one part. One group: every chosen option is a line. Two or more groups
     (e.g. 前/后 + 左/右): each chosen combination such as 前左 FRONT LH is a line. */
-export function linesFor(part: Part, groups: Group[], sel: Record<string, string[]>, qty: number, note = '', state: NewLine['state'] = 'issued'): NewLine[] | null {
+export function linesFor(part: Part, groups: Group[], sel: Record<string, string[]>, qty: number, note = '', state: NewLine['state'] = 'ready'): NewLine[] | null {
   const gs = groupsOf(part, groups);
   const line = (position: string): NewLine => ({ code: part.code, name: part.name, position, qty, unit: part.unit, note, state });
   if (gs.length >= 2) {
@@ -96,7 +96,7 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
   const hasTpl = !!tpl && t.groups.length > 0;
   const [tab, setTab] = useState<'tpl' | 'search'>(hasTpl ? 'tpl' : 'search');
   const [busy, setBusy] = useState(false);
-  const [state, setState] = useState<NewLine['state']>('issued');
+  const [state, setState] = useState<NewLine['state']>('ready');
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState('');
   // search the server by name or code as the person types (never load the whole parts list)
@@ -174,14 +174,14 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
             </div>
             <div className="field" style={{ flex: '1 1 220px' }}><label htmlFor="pnote">备注（选填）</label><input id="pnote" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：原厂件 / 顾客自备" /></div>
           </div>
-          <div className="field"><span className="lbl">仓库有没有货</span>
-            <div className="seg" role="radiogroup" aria-label="仓库有没有货" style={{ alignSelf: 'flex-start' }}>
-              <button type="button" role="radio" aria-checked={state === 'issued'} className={state === 'issued' ? 'on' : ''} onClick={() => setState('issued')}>有货 · 已领料</button>
-              <button type="button" role="radio" aria-checked={state === 'waiting'} className={state === 'waiting' ? 'on' : ''} onClick={() => setState('waiting')}>缺货 · 待料</button>
+          <div className="field"><span className="lbl">零件准备好了吗</span>
+            <div className="seg" role="radiogroup" aria-label="零件准备好了吗" style={{ alignSelf: 'flex-start' }}>
+              <button type="button" role="radio" aria-checked={state === 'ready'} className={state === 'ready' ? 'on' : ''} onClick={() => setState('ready')}>已备好 · 通知维修员领取</button>
+              <button type="button" role="radio" aria-checked={state === 'waiting'} className={state === 'waiting' ? 'on' : ''} onClick={() => setState('waiting')}>待料 · 准备中 / 订货</button>
             </div>
-            {state === 'waiting' && <span className="small" style={{ color: 'var(--amber-ink)' }}>加入后会通知仓库管理员订货；到货后在工作表标为已领料</span>}
+            {state === 'waiting' && <span className="small" style={{ color: 'var(--amber-ink)' }}>备好后在工作表标为已备好，会通知维修员来领取</span>}
           </div>
-          {lines ? <div className="col" style={{ gap: 4 }}>{lines.map((l, i) => <span key={i} className="small">· {l.name}{l.position ? `（${l.position}）` : ''} × {l.qty}{l.state === 'waiting' ? ' · 待料' : ''}</span>)}</div> : <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一个位置</span>}
+          {lines ? <div className="col" style={{ gap: 4 }}>{lines.map((l, i) => <span key={i} className="small">· {l.name}{l.position ? `（${l.position}）` : ''} × {l.qty}{l.state === 'waiting' ? ' · 待料' : ' · 已备好'}</span>)}</div> : <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一个位置</span>}
         </div>
       )}
       </>}

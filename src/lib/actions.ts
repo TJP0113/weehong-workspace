@@ -39,6 +39,8 @@ export async function createWorksheet(opts: {
   // the fault / request box: one line = one job (维修事项); times a millisecond apart keep the typed order
   const jobs = jobLines(opts.description || '');
   for (let i = 0; i < jobs.length; i++) await store.add(`worksheets/${id}/entries`, { text: jobs[i], by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + i).toISOString() });
+  // 验车保养工作表：自动加一条「验车服务」（已标需要），和保养事项、更换零件一起列在工作表上
+  if (opts.types.includes('inspection')) await store.add(`worksheets/${id}/entries`, { text: '验车服务（PUSPAKOM）', by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + jobs.length).toISOString(), need: 'yes', needBy: staff.name, needAt: t, tpl: 'inspection:SERVICE' });
   const who: (string | { role: Role })[] = opts.assignees?.length ? opts.assignees.map((a) => a.id) : [{ role: 'mechanic' }];
   await Promise.all(who.map((w) => notify(w, `新工作表 ${no}`, `${byRole(fields, values, 'customer')} · ${byRole(fields, values, 'plate') || byRole(fields, values, 'model')}`, `/worksheets/${id}`)));
   await notifyShort({ id, no, plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), machineCode: opts.machineCode }, opts.parts.filter((p) => p.state === 'waiting'));
@@ -48,10 +50,12 @@ export async function createWorksheet(opts: {
 /** 交给文员之前要做完的事：零件要齐、维修事项都要打勾或打叉、要问顾客的都已确认。返回还没做完的项目。 */
 export function handoverBlockers(parts: Pick<WsPart, 'state'>[], entries: Pick<WsEntry, 'text' | 'need' | 'confirm'>[]) {
   const partsWaiting = parts.filter((p) => p.state === 'waiting').length;
+  const partsReady = parts.filter((p) => p.state === 'ready').length;
   const undecided = entries.filter((x) => x.text && !x.need).length;
   const pending = entries.filter((x) => x.confirm === 'pending').length;
   return [
     partsWaiting > 0 && `${partsWaiting} 项零件还没到`,
+    partsReady > 0 && `${partsReady} 项零件还没领取`,
     undecided > 0 && `${undecided} 项维修事项还没打勾或打叉`,
     pending > 0 && `${pending} 项维修事项待顾客确认`,
   ].filter(Boolean) as string[];
@@ -103,17 +107,18 @@ async function undoStatus(ws: Worksheet, staff: Staff) {
   await store.add(`worksheets/${ws.id}/logs`, { to: ws.status, by: staff.id, byName: staff.name, at: now(), note: '撤销上一步' });
 }
 
-export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: string) {
+/** 管理员检查：通过就结案；退回时选退给维修员（回到维修中）或文员（回到文员处理中，例如单据有问题）。 */
+export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: string, back: 'mechanic' | 'clerk' = 'mechanic') {
   const t = now();
-  const to = pass ? 'closed' : 'repairing';
-  await store.update(`worksheets/${ws.id}`, { status: to, statusSince: t, updatedAt: t, review: { result: pass ? 'pass' : 'reject', note, by: staff.name, at: t }, ...(pass ? { archived: false } : {}) });
-  await store.add(`worksheets/${ws.id}/logs`, { from: ws.status, to, by: staff.id, byName: staff.name, at: t, note: pass ? '检查通过，结案' : `退回：${note}` });
+  const to = pass ? 'closed' : back === 'clerk' ? 'clerk' : 'repairing';
+  await store.update(`worksheets/${ws.id}`, { status: to, statusSince: t, updatedAt: t, review: { result: pass ? 'pass' : 'reject', note, by: staff.name, at: t, ...(pass ? {} : { to: back }) }, ...(pass ? { archived: false } : {}) });
+  await store.add(`worksheets/${ws.id}/logs`, { from: ws.status, to, by: staff.id, byName: staff.name, at: t, note: pass ? '检查通过，结案' : `退回${back === 'clerk' ? '文员' : '维修员'}：${note}` });
   if (pass && ws.type === 'maintenance' && ws.machineCode) {
     const d = new Date(); d.setMonth(d.getMonth() + 1);
     await store.update(`machines/${ws.machineCode}`, { nextMaintenance: d.toISOString().slice(0, 10) });
   }
   if (!pass) {
-    const who: (string | { role: Role })[] = assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
+    const who: (string | { role: Role })[] = back === 'clerk' ? [{ role: 'clerk' }] : assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
     await Promise.all(who.map((w) => notify(w, `${ws.no} 被退回`, note || '管理员检查不通过', `/worksheets/${ws.id}`, 'red')));
   }
 }

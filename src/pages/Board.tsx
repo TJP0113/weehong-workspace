@@ -9,7 +9,7 @@ import { Loading, useUi } from '../components/ui';
 import { useWsActions, WsSheet } from '../components/WsSheet';
 import { changeStatus, urgentFirst } from '../lib/actions';
 import { useApp } from '../lib/app';
-import { HOLD_STATES, NEXT_STEP } from '../lib/defaults';
+import { HOLD_STATES, nextStepOf } from '../lib/defaults';
 import { isAssignedTo, roleLabel, wsTypesLabel, type StatusDef, type Worksheet } from '../lib/types';
 import { daysSince, statusOf, TONES, inShopDays } from '../lib/utils';
 
@@ -32,7 +32,7 @@ export default function Board() {
   // Same rule as the worksheet page: only the next workflow step, and only by the role that owns it.
   const { canMove, move } = useWsActions();
   // a paused card already sits in 维修中, so only the column after it counts as "next"
-  const isNextOf = (w: Worksheet | null, key: string) => !!w && !HOLD_STATES.includes(w.status) && NEXT_STEP[w.status]?.[0] === key;
+  const isNextOf = (w: Worksheet | null, key: string) => !!w && !HOLD_STATES.includes(w.status) && nextStepOf(w)?.[0] === key;
 
   const dropOn = (key: string) => {
     const w = dragged;
@@ -40,7 +40,7 @@ export default function Board() {
     setOverKey(null);
     if (!w || colOf(w.status) === key) return;
     if (!isNextOf(w, key)) { toast('卡片只能推进到下一栏'); return; }
-    if (!canMove(w)) { toast(`这一步需要${roleLabel(statusOf(statuses, NEXT_STEP[w.status][0]).owner)}处理`); return; }
+    if (!canMove(w)) { toast(`这一步需要${roleLabel(statusOf(statuses, nextStepOf(w)![0]).owner)}处理`); return; }
     move(w, key);
   };
 

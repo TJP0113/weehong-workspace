@@ -127,7 +127,7 @@ export interface Worksheet {
   partsCount?: number;
   waitingParts?: number;
   photos?: { url: string; path: string; at: string; by: string }[];
-  review?: { result: 'pass' | 'reject'; note?: string; by: string; at: string };
+  review?: { result: 'pass' | 'reject'; note?: string; by: string; at: string; to?: 'mechanic' | 'clerk' };
   driveUrl?: string;
   archived?: boolean;
 }
@@ -140,7 +140,12 @@ export interface WsPart {
   qty: number;
   unit?: string;
   note?: string;
-  state: 'issued' | 'waiting';
+  /** 零件流程：waiting 待料（仓库准备中 / 缺货订货中）→ ready 已备好，通知维修员领取 → issued 维修员已领取 */
+  state: 'waiting' | 'ready' | 'issued';
+  readyAt?: string;
+  readyBy?: string;
+  issuedAt?: string;
+  issuedBy?: string;
   /** 从默认零件清单加入时：所属组（打印时分组用）和清单项目 */
   category?: string;
   tpl?: string;
