@@ -69,7 +69,7 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
         <SheetRow k="维修地点">{locationLabel(w.location)}{w.location === 'onsite' && w.site && <a className="linkbtn" href={siteHref(w.site)} target="_blank" rel="noreferrer">导航</a>}</SheetRow>
         <SheetRow k="维修员">{w.assigneeName || '未派工'}{can('ws.assign') && w.status !== 'closed' && <button type="button" className="linkbtn" onClick={() => setAssigning(true)}>更换</button>}</SheetRow>
         <SheetRow k="零件">{w.partsCount || 0} 项{(w.waitingParts || 0) > 0 ? ` · ${w.waitingParts} 项待料` : ''}</SheetRow>
-        <SheetRow k="备注"><RemarkField w={w} dark /></SheetRow>
+        <SheetRow k="DO 号码"><RemarkField w={w} dark /></SheetRow>
         <SheetRow k="说明">{w.description || '—'}</SheetRow>
         {w.source?.label && <SheetRow k="来自">{w.source.label}</SheetRow>}
         <SheetRow k="建立日期">{fmtDate(w.createdAt)} · {w.createdByName || '—'}</SheetRow>

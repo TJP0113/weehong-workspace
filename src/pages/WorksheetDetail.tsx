@@ -489,7 +489,7 @@ export default function WorksheetDetail() {
                 {enabled.map((f) => <div key={f.id} className={f.role === 'customer' ? 'full' : ''}><dt>{f.label}</dt><dd className="num">{ws.fields[f.id] ? `${ws.fields[f.id]}${f.unit ? ` ${f.unit}` : ''}` : '—'}</dd></div>)}
               </dl>
             )}
-            <dl className="kv"><div className="full"><dt>备注</dt><dd><RemarkField w={ws} /></dd></div></dl>
+            <dl className="kv"><div className="full"><dt>DO 号码</dt><dd><RemarkField w={ws} /></dd></div></dl>
             <div className="chips">
               {!editInfo && enabled.some((f) => canEditField(f.id)) && <button className="btn ghost sm" type="button" onClick={() => setEditInfo(true)}><Icon name="edit" />修改资料</button>}
               <a className="btn ghost sm" href={`/worksheets/${ws.id}/print`} target="_blank" rel="noreferrer"><Icon name="print" />打印 / PDF</a>

@@ -130,13 +130,13 @@ export default function PrintWorksheet() {
           <section>
             <div className="jsp-band">签名 SIGNATURES</div>
             <div className="jsp-pad jsp-signs">
-              {[['维修员 Mechanic', ws.assigneeName || ''], ['文员 Clerk', ''], ['检查 Checked by', '']].map(([k, v]) => (
+              {[['维修员 Mechanic', ws.assigneeName || ''], ['文员 Clerk', ws.remark ? ws.remarkBy || '' : ''], ['检查 Checked by', '']].map(([k, v]) => (
                 <div key={k}><span className="line">{v}</span><span>{k}</span></div>
               ))}
             </div>
           </section>
           <section>
-            <div className="jsp-band">备注 REMARK</div>
+            <div className="jsp-band">DO 号码 DO NO.</div>
             <div className="jsp-pad jsp-remark">{ws.remark || ''}</div>
           </section>
         </footer>

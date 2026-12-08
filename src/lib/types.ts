@@ -107,8 +107,11 @@ export interface Worksheet {
   vehicleType?: string;
   /** 在厂维修 (in the workshop, default) or 出场维修 (mechanic goes out to the vehicle) */
   location?: 'shop' | 'onsite';
-  /** 备注, e.g. the DO number */
+  /** DO 号码（字段名沿用 remark）；remarkBy 是填写的人，打印 Job Sheet 时显示在文员签名栏 */
   remark?: string;
+  remarkBy?: string;
+  remarkById?: string;
+  remarkAt?: string;
   /** 出场维修: where to go — an address or a map link (Google Maps / Waze) */
   site?: string;
   /** marked 紧急: shown first and in red on every list */

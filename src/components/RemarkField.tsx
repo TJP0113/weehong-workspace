@@ -1,4 +1,5 @@
-/* 备注 on a worksheet (e.g. the DO number): shown as text, edited in place. Every change goes to the 变更记录. */
+/* DO 号码 on a worksheet: shown as text, edited in place. Every change goes to the 变更记录.
+   The person who fills it in is saved too: their name goes on the Job Sheet's clerk signature line. */
 import { useState } from 'react';
 import { logChange } from '../lib/actions';
 import { useApp } from '../lib/app';
@@ -17,19 +18,20 @@ export function RemarkField({ w, dark }: { w: Worksheet; dark?: boolean }) {
     const t = v.trim();
     setEdit(false);
     if (t === (w.remark || '')) return;
-    await store.update(`worksheets/${w.id}`, { remark: t, updatedAt: now() });
-    await logChange(w.id, staff!, `备注：${w.remark || '—'} → ${t || '—'}`);
-    toast('已保存备注', () => store.update(`worksheets/${w.id}`, { remark: w.remark || '' }));
+    const by = t ? { remarkBy: staff!.name, remarkById: staff!.id, remarkAt: now() } : { remarkBy: '', remarkById: '', remarkAt: '' };
+    await store.update(`worksheets/${w.id}`, { remark: t, ...by, updatedAt: now() });
+    await logChange(w.id, staff!, `DO 号码：${w.remark || '—'} → ${t || '—'}`);
+    toast('已保存 DO 号码', () => store.update(`worksheets/${w.id}`, { remark: w.remark || '', remarkBy: w.remarkBy || '', remarkById: w.remarkById || '', remarkAt: w.remarkAt || '' }));
   };
   if (edit) return (
     <form className="remarkedit" onSubmit={(e) => { e.preventDefault(); save(); }}>
-      <input className={`input ${dark ? 'dark' : ''}`} autoFocus value={v} onChange={(e) => setV(e.target.value)} placeholder="例如：DO 号码" aria-label="备注" onKeyDown={(e) => e.key === 'Escape' && setEdit(false)} />
+      <input className={`input ${dark ? 'dark' : ''}`} autoFocus value={v} onChange={(e) => setV(e.target.value)} placeholder="例如：DO 2612 0001" aria-label="DO 号码" onKeyDown={(e) => e.key === 'Escape' && setEdit(false)} />
       <button className="btn sm" type="submit">保存</button>
     </form>
   );
   return (
     <span className="remarkview">
-      <span style={{ overflowWrap: 'anywhere' }}>{w.remark || '—'}</span>
+      <span style={{ overflowWrap: 'anywhere' }}>{w.remark || '—'}{w.remark && w.remarkBy ? <span className="muted small">　{w.remarkBy} 填写</span> : null}</span>
       {canEdit && <button type="button" className="linkbtn" onClick={() => { setV(w.remark || ''); setEdit(true); }}>{w.remark ? '修改' : '填写'}</button>}
     </span>
   );

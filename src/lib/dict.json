@@ -907,5 +907,10 @@
   "{0} 项服务": ["{0} services", "{0} servis"],
   "{0} 行零件、{1} 项服务": ["{0} part lines, {1} services", "{0} baris alat ganti, {1} servis"],
   "已加入 {0} 项服务到维修事项": ["Added {0} services to work notes", "{0} servis ditambah ke nota kerja"],
-  "型号 / 序号 · 备注": ["Model / serial no. · remark", "Model / no. siri · catatan"]
+  "型号 / 序号 · 备注": ["Model / serial no. · remark", "Model / no. siri · catatan"],
+  "DO 号码": ["DO no.", "No. DO"],
+  "DO 号码 DO NO.": ["DO NO.", "NO. DO"],
+  "已保存 DO 号码": ["DO no. saved", "No. DO disimpan"],
+  "{0} 填写": ["filled in by {0}", "diisi oleh {0}"],
+  "例如：DO 2612 0001": ["e.g. DO 2612 0001", "cth. DO 2612 0001"]
 }
