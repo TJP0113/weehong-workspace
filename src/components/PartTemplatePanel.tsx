@@ -18,7 +18,8 @@ const ready = (it: TplItem, p: Pick) => isService(it) || ((it.specs || []).every
 export function useTplPick(types: WorksheetType[], parts: WsPart[], entries: WsEntry[]) {
   const groups = useMemo(() => tplGroupsFor(types), [types.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sel, setSel] = useState<Record<string, Pick>>({});
-  const [open, setOpen] = useState<string | null>(null);
+  // 只有一组时直接展开；多组时默认收起，同时只展开一组
+  const [open, setOpen] = useState<string | null>(groups.length === 1 ? groups[0].key : null);
   const added = useMemo(() => new Set([...parts.map((p) => p.tpl), ...entries.map((e) => e.tpl)].filter(Boolean) as string[]), [parts, entries]);
   const picked = groups.flatMap((g) => g.items.filter((it) => sel[it.key]).map((it) => ({ g, it, p: sel[it.key] })));
   const missing = picked.filter(({ it, p }) => !ready(it, p));

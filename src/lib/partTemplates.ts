@@ -76,7 +76,7 @@ export const TYPE_GROUPS: Record<WorksheetType, string[]> = {
   prerental: [S],
   maintenance: [S],
   repair: [R],
-  inspection: [S, I, W, L],
+  inspection: [I],
 };
 
 export const tplGroupsFor = (types: WorksheetType[]) => {
