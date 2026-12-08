@@ -1252,3 +1252,8 @@ span.needbtn { cursor: default; }
 .checklist li .jobacts { margin: 0; flex-wrap: nowrap; }
 .checkgrp-h b { min-width: 0; overflow-wrap: anywhere; }
 .checkgrp-h > .small, .checkgrp-h > .tag { flex: none; }
+
+/* 维修事项：内容和判断记录同一行（右边），窄屏才上下排 */
+.entryrow { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; }
+.entryrow > .entryline { flex: 1 1 260px; min-width: 0; }
+.needmeta { flex: none; white-space: nowrap; }

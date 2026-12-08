@@ -444,12 +444,15 @@ export default function WorksheetDetail() {
                       </div>
                     </div>
                   ) : (
-                    <div className="entryline">
-                      {e.text && <p>{e.text}</p>}
-                      {thumbs(e.photos || [])}
+                    // 判断记录（✓ 谁 · 时间）放在内容右边，省一行高度；窄屏才放到下面
+                    <div className="entryrow">
+                      <div className="entryline">
+                        {e.text && <p>{e.text}</p>}
+                        {thumbs(e.photos || [])}
+                      </div>
+                      {e.need && <span className="small muted needmeta">{e.need === 'yes' ? '✓' : '✗'} {e.needBy} · {fmtTime(e.needAt)}</span>}
                     </div>
                   )}
-                  {e.need && editId !== e.id && <span className="small muted">{e.need === 'yes' ? '✓' : '✗'} {e.needBy} · {fmtTime(e.needAt)}</span>}
                   {e.confirm && editId !== e.id && (
                     <div className="confirmrow">
                       <span className={`tag ${e.confirm === 'pending' ? 'amber' : e.confirm === 'yes' ? 'green' : 'red'}`}>{e.confirm === 'pending' ? '待顾客确认' : e.confirm === 'yes' ? '顾客已同意' : '顾客不同意'}</span>
