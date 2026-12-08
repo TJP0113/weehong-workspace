@@ -39,8 +39,8 @@ export async function createWorksheet(opts: {
   // the fault / request box: one line = one job (维修事项); times a millisecond apart keep the typed order
   const jobs = jobLines(opts.description || '');
   for (let i = 0; i < jobs.length; i++) await store.add(`worksheets/${id}/entries`, { text: jobs[i], by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + i).toISOString() });
-  // 验车保养工作表：自动加一条「验车服务」（已标需要），和保养事项、更换零件一起列在工作表上
-  if (opts.types.includes('inspection')) await store.add(`worksheets/${id}/entries`, { text: '验车服务（PUSPAKOM）', by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + jobs.length).toISOString(), need: 'yes', needBy: staff.name, needAt: t, tpl: 'inspection:SERVICE' });
+  // 验车保养工作表：自动加一条「验车服务」（还没判断），和保养事项、更换零件一起列在工作表上
+  if (opts.types.includes('inspection')) await store.add(`worksheets/${id}/entries`, { text: '验车服务（PUSPAKOM）', by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + jobs.length).toISOString(), tpl: 'inspection:SERVICE' });
   const who: (string | { role: Role })[] = opts.assignees?.length ? opts.assignees.map((a) => a.id) : [{ role: 'mechanic' }];
   await Promise.all(who.map((w) => notify(w, `新工作表 ${no}`, `${byRole(fields, values, 'customer')} · ${byRole(fields, values, 'plate') || byRole(fields, values, 'model')}`, `/worksheets/${id}`)));
   await notifyShort({ id, no, plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), machineCode: opts.machineCode }, opts.parts.filter((p) => p.state === 'waiting'));

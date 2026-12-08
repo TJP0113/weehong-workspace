@@ -87,7 +87,7 @@ export function useInspectionActions() {
       await up(i, { history, attempt: (i.attempt || 1) + 1, date: '', place: '', bookingNo: '', wantDate: '', wantNote: '', result: 'unbooked', stage: 'book', sentAt: '', worksheetId: reopen ? i.worksheetId : '', note: o.note ? `不通过：${o.note}` : '不通过' });
       if (reopen && ws) {
         const t = now();
-        await store.add(`worksheets/${ws.id}/entries`, { text: `验车不通过${o.note ? `：${o.note}` : ''}（复验前修好）`, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: t, need: 'yes', needBy: staff!.name, needAt: t });
+        await store.add(`worksheets/${ws.id}/entries`, { text: `验车不通过${o.note ? `：${o.note}` : ''}（复验前修好）`, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: t });
         await logChange(ws.id, staff!, `验车不通过${o.note ? `：${o.note}` : ''}，退回维修，复验费用合并在这张单`);
         if (ws.status !== 'repairing' && !HOLD_STATES.includes(ws.status)) await changeStatus(ws, 'repairing', staff!, statuses, '验车不通过，继续维修');
         await notify({ role: 'warehouse' }, `${i.plate} 验车不通过，退回 ${ws.no} 继续维修`, `${o.note || ''} · 需要零件请在这张工作表准备`.replace(/^ · /, ''), `/worksheets/${ws.id}`, 'red');

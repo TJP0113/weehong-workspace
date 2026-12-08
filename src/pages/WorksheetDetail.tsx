@@ -153,11 +153,11 @@ export default function WorksheetDetail() {
     else if (st === 'ready') { const who = await notifyReady(ws, list, left); toast(`${what} 已备好，已通知${who}来领取`); }
     else toast(`${what} 已领取`);
   };
-  // 默认零件清单：零件走 addParts；服务事项直接加入维修事项（已勾选＝需要维修）
+  // 默认零件清单：零件走 addParts；服务事项加入维修事项（还没判断，由维修员打 ✓ / ✗）
   const addFromTemplate = async (ls: NewLine[], svcs: TplService[]) => {
     if (svcs.length) {
       const t = new Date().toISOString();
-      await Promise.all(svcs.map((x) => store.add(`worksheets/${ws.id}/entries`, { text: x.text, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: t, need: 'yes', needBy: staff!.name, needAt: t, tpl: x.tpl })));
+      await Promise.all(svcs.map((x) => store.add(`worksheets/${ws.id}/entries`, { text: x.text, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: t, tpl: x.tpl })));
       await store.update(`worksheets/${ws.id}`, { updatedAt: t });
       await logChange(ws.id, staff!, `从默认清单加入维修事项 ${svcs.map((x) => x.text).join('、')}`);
     }
