@@ -1354,12 +1354,8 @@ html.maint, html.maint body { background: #132B4E !important; }
 .copybtn.done { opacity: 1; color: var(--green, #1F9D55); }
 @media (hover: none) { .copybtn { opacity: 0.6; } }
 .cphead { display: inline-flex; align-items: center; gap: 2px; }
-/* 资料格里的复制按钮放在每一格的右上角，不跟在文字后面（长的系列号不会把它挤到下一行） */
-dl.kv > div { position: relative; }
-dl.kv > div:has(.copybtn) dt { padding-right: 30px; }
-dl.kv > div .copybtn { position: absolute; top: -5px; right: -2px; margin: 0; }
-.infochip { position: relative; }
-.infochip:has(.copybtn) { padding-right: 38px; }
-.infochip .copybtn { position: absolute; top: 6px; right: 6px; margin: 0; }
+/* 资料格里的复制按钮紧跟在资料后面；资料太长换行时，按钮还是贴在资料旁边，不会掉到下一行 */
+dl.kv dd:has(> .copybtn), .infochip b:has(> .copybtn) { display: flex; align-items: center; gap: 2px; }
+dl.kv dd > .copybtn, .infochip b > .copybtn { margin: -4px 0 -4px 2px; }
 /* 大标题（顾客名称）：复制按钮放在名字的右上角 */
 .cphero .copybtn { vertical-align: top; margin: 0.05em 0 0 6px; }
