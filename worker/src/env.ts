@@ -1,5 +1,7 @@
 export interface Env {
   KV: KVNamespace;
+  /** Workers AI（讲话变维修事项） */
+  AI?: Ai;
   FIREBASE_PROJECT_ID: string;
   FIREBASE_SERVICE_ACCOUNT: string;
   APP_URL: string;

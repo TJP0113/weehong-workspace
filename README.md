@@ -63,6 +63,7 @@
 4. Worker → 设置 → 变量和机密 → 新增**机密**：
    - `FIREBASE_SERVICE_ACCOUNT` = 服务账号 JSON 文件的**全部内容**
 5. 记下后端网址（例如 `https://weehong-api.<你的账号>.workers.dev`），填到网页项目的构建变量 `VITE_API_URL`，重新部署网页。
+6. **讲话变维修事项**用 Cloudflare Workers AI（`wrangler.toml` 的 `[ai]` 已设定，不用另外开）。免费额度每天 10,000 Neurons（马来西亚早上 8 点重置），用完当天会提示改用打字，不会自动收费。
 
 Worker 的定时任务：每分钟发送通知；每 15 分钟同步 AutoCount（只写入有变动的资料）、Drive 存档；每小时同步 Google 日历；每天早上 8 点（马来西亚时间）发提醒。
 
