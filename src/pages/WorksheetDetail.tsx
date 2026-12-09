@@ -22,6 +22,7 @@ import type { TplService } from '../components/PartTemplatePanel';
 import { checkEntriesFor, TPL_GROUPS, tplGroupsFor } from '../lib/partTemplates';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
+import { DateInput } from '../components/DateInput';
 import { BackButton } from '../components/BackButton';
 import { HeroVehicle } from '../components/TruckArt';
 import { RemarkField } from '../components/RemarkField';
@@ -610,7 +611,7 @@ function InspInvoiceDialog({ ws, i, onClose, onDone }: { ws: Worksheet; i: Inspe
       <span className="small muted">在 AutoCount 开好单后填 DO 号码，确认下一次验车到期日。工作表会交给管理员检查，验车服务同时完成。</span>
       <div className="grid2">
         <div className="field"><label htmlFor="ii-no">DO 号码</label><input id="ii-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：DO 2612 0001" onKeyDown={(e) => e.key === 'Enter' && done()} /></div>
-        <div className="field"><label htmlFor="ii-next">下一次验车到期日</label><input id="ii-next" type="date" className="input" value={next} onChange={(e) => setNext(e.target.value)} /></div>
+        <div className="field"><label htmlFor="ii-next">下一次验车到期日</label><DateInput id="ii-next" value={next} onChange={(v) => setNext(v)} /></div>
       </div>
       <span className="small muted">到期日会记进顾客名单，到期前 3 个礼拜提醒通知顾客。</span>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!ok} onClick={done}>开单，交管理员检查</button></div>

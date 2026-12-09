@@ -1,5 +1,6 @@
 import type { FieldDef } from '../lib/types';
 import { CustomerInput } from './CustomerInput';
+import { DateInput } from './DateInput';
 
 export function FieldInput({ f, value, onChange, disabled }: { f: FieldDef; value: string; onChange: (v: string) => void; disabled?: boolean }) {
   const id = `f-${f.id}`;
@@ -14,10 +15,12 @@ export function FieldInput({ f, value, onChange, disabled }: { f: FieldDef; valu
       ) : f.type === 'customer' ? (
         // customer names are searched in the AutoCount index as you type (the list is never loaded whole)
         <CustomerInput id={id} value={value} disabled={disabled} onChange={onChange} />
+      ) : f.type === 'date' ? (
+        <DateInput id={id} value={value} disabled={disabled} onChange={onChange} />
       ) : (
         <>
           <input id={id} className="input" disabled={disabled}
-            type={f.type === 'date' ? 'date' : f.type === 'number' ? 'text' : 'text'} inputMode={f.type === 'number' ? 'numeric' : undefined}
+            type="text" inputMode={f.type === 'number' ? 'numeric' : undefined}
             value={value} onChange={(e) => onChange(e.target.value)} />
         </>
       )}

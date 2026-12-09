@@ -15,7 +15,8 @@ export const fmtDate = (iso?: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
 };
-export const fmtMD = (iso?: string) => (iso ? `${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日` : '—');
+/** 以前显示「12月9日」，现在全系统统一 DD/MM/YYYY */
+export const fmtMD = (iso?: string) => fmtDate(iso);
 export const fmtWeekday = (iso: string) => `星期${WD[new Date(iso.slice(0, 10) + 'T00:00:00').getDay()]}`;
 export const fmtTime = (iso?: string) => {
   if (!iso) return '';
@@ -24,7 +25,7 @@ export const fmtTime = (iso?: string) => {
   const diff = daysBetween(localDate(d), today());
   if (diff === 0) return `今天 ${hm}`;
   if (diff === 1) return `昨天 ${hm}`;
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
+  return `${fmtDate(localDate(d))} ${hm}`;
 };
 export const relDay = (iso?: string) => {
   if (!iso) return '';

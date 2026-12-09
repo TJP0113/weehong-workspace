@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { DateInput } from '../components/DateInput';
 import { DarkZone, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glass';
 import { Dot, Rows } from '../components/Rows';
 import { useSort } from '../lib/useSort';
@@ -171,7 +172,7 @@ function TripDialog({ first, onClose, onCreated }: { first: TripStop | null; onC
     <Modal title="新增行程" sub="之后可以再加更多地点" onClose={onClose} wide>
       <div className="grid2">
         <div className="field" style={{ gridColumn: '1 / -1' }}><label htmlFor="t-t">行程名称</label><input id="t-t" className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="例如：取零件 + 士乃现场保养" /></div>
-        <div className="field"><label htmlFor="t-d">日期</label><input id="t-d" type="date" className="input" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
+        <div className="field"><label htmlFor="t-d">日期</label><DateInput id="t-d" value={f.date} onChange={(v) => setF({ ...f, date: v })} /></div>
         <div className="field"><label htmlFor="t-h">出发时间</label><input id="t-h" type="time" className="input" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></div>
         <div className="field"><label htmlFor="t-dr">负责员工</label><select id="t-dr" className="input" value={f.driver} onChange={(e) => setF({ ...f, driver: e.target.value })}><option value="">稍后指派</option>{(users || []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
         <div className="field"><label htmlFor="t-v">车辆</label>{general.vehicles.length ? <select id="t-v" className="input" value={f.vehicle} onChange={(e) => setF({ ...f, vehicle: e.target.value })}>{general.vehicles.map((v) => <option key={v}>{v}</option>)}</select> : <input id="t-v" className="input" value={f.vehicle} onChange={(e) => setF({ ...f, vehicle: e.target.value })} placeholder="可在“设置 · 公司与车辆”加入车辆" />}</div>

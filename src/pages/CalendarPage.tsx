@@ -5,7 +5,7 @@ import { GlassStat, PageHero } from '../components/glass';
 import { Loading } from '../components/ui';
 import { useCollection, useDoc } from '../lib/store';
 import type { Inspection, Machine, RentalOrder, Trip } from '../lib/types';
-import { fmtWeekday, localDate, today } from '../lib/utils';
+import { fmtDate, fmtWeekday, localDate, today } from '../lib/utils';
 
 type Kind = '保养' | '验车' | '租期结束' | '出租交机' | '运输';
 const COLORS: Record<Kind, [string, string]> = {
@@ -88,7 +88,7 @@ export default function CalendarPage() {
           </div>
         </section>
         <section className="card aside" aria-label="当日安排">
-          <div className="col" style={{ gap: 4 }}><h2>{Number(sel.slice(5, 7))}月{Number(sel.slice(8))}日 {fmtWeekday(sel)}{sel === t0 ? ' · 今天' : ''}</h2><span className="k">{agenda.length} 项安排</span></div>
+          <div className="col" style={{ gap: 4 }}><h2>{fmtDate(sel)} {fmtWeekday(sel)}{sel === t0 ? ' · 今天' : ''}</h2><span className="k">{agenda.length} 项安排</span></div>
           {agenda.length === 0 ? <p className="empty" style={{ margin: 0 }}>这一天没有安排</p> : agenda.map((e, i) => (
             <article key={i} className="sub col" style={{ gap: 8 }}>
               <span className="tag" style={{ alignSelf: 'flex-start', background: COLORS[e.kind][0], color: COLORS[e.kind][1], fontWeight: 600 }}>{e.kind}</span>

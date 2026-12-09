@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useOpenWorksheets } from '../components/Layout';
 import { qFleetDue, qInspActive, qInspDone } from '../lib/queries';
 import { Icon } from '../components/Icon';
+import { DateInput } from '../components/DateInput';
 import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
 import { Dot, Rows } from '../components/Rows';
 import { Sheet, SheetRow, Steps } from '../components/Sheet';
@@ -307,7 +308,7 @@ function AddInspection({ onClose }: { onClose: () => void }) {
         <div className="field"><label htmlFor="i-c">顾客公司</label><CustomerInput id="i-c" value={f.customer} onChange={(v) => set('customer', v)} onPick={(c) => { setCust(c); setF((x) => ({ ...x, customer: c.name, phone: phoneAfterPick(c, x.phone, lastAuto.current) })); }} /></div>
         <div className="field"><label htmlFor="i-m">车型</label><input id="i-m" className="input" value={f.model} onChange={(e) => set('model', e.target.value)} /></div>
         <div className="field"><label htmlFor="i-ph">顾客 WhatsApp 电话</label><input id="i-ph" className="input" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="例如：012-345 6789" /></div>
-        <div className="field"><label htmlFor="i-x">验车到期日</label><input id="i-x" type="date" className="input" value={f.expiry} onChange={(e) => set('expiry', e.target.value)} /></div>
+        <div className="field"><label htmlFor="i-x">验车到期日</label><DateInput id="i-x" value={f.expiry} onChange={(v) => set('expiry', v)} /></div>
         <label className="checkrow" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={told} onChange={(e) => setTold(e.target.checked)} />已经通知过顾客（跳过第 1 步）</label>
       </div>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate || !f.customer} onClick={save}>登记</button></div>
@@ -358,7 +359,7 @@ export function WantDialog({ i, onClose }: { i: Inspection; onClose: () => void 
   return (
     <Modal title={`顾客要的${retest ? '复验' : '验车'}日期 · ${i.plate}`} sub={`${i.customer}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
       <div className="grid2">
-        <div className="field"><label htmlFor="w-d">顾客想要的日期</label><input id="w-d" type="date" min={today()} className="input" autoFocus value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        <div className="field"><label htmlFor="w-d">顾客想要的日期</label><DateInput id="w-d" min={today()} autoFocus value={date} onChange={(v) => setDate(v)} /></div>
         <div className="field"><label htmlFor="w-n">备注（选填）</label><input id="w-n" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：早上比较方便" /></div>
       </div>
       {i.expiry && date && date > i.expiry && <span className="small" style={{ color: 'var(--amber-ink)' }}>这个日期已经超过验车到期日 {fmtDate(i.expiry)}</span>}
@@ -377,7 +378,7 @@ export function BookDialog({ i, onClose, edit }: { i: Inspection; onClose: () =>
   return (
     <Modal title={edit ? `改验车日期 · ${i.plate}` : `PUSPAKOM 预约好了 · ${i.plate}`} sub={`${i.customer}${i.wantDate ? ` · 顾客要 ${fmtDate(i.wantDate)}` : ''}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
       <div className="grid2">
-        <div className="field"><label htmlFor="b-d">预约到的{retest ? '复验' : '验车'}日期</label><input id="b-d" type="date" min={today()} className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        <div className="field"><label htmlFor="b-d">预约到的{retest ? '复验' : '验车'}日期</label><DateInput id="b-d" min={today()} value={date} onChange={(v) => setDate(v)} /></div>
         <div className="field"><label htmlFor="b-p">验车地点（选填）</label><input id="b-p" className="input" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="例如：PUSPAKOM 新山" /></div>
       </div>
       {!edit && i.wantDate && date && date !== i.wantDate && <span className="small" style={{ color: 'var(--amber-ink)' }}>和顾客要的 {fmtDate(i.wantDate)} 不一样，记得通知顾客</span>}
@@ -458,7 +459,7 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
       <span className="small muted">在 AutoCount 开好单后，把开单号码填在这里，再确认下一次验车到期日，这次验车就完成了。</span>
       <div className="grid2">
         <div className="field"><label htmlFor="iv-no">开单号码</label><input id="iv-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：INV-2026-0123" onKeyDown={(e) => { if (e.key === 'Enter') done(); }} /></div>
-        <div className="field"><label htmlFor="iv-next">下一次验车到期日</label><input id="iv-next" type="date" className="input" value={next} onChange={(e) => setNext(e.target.value)} /></div>
+        <div className="field"><label htmlFor="iv-next">下一次验车到期日</label><DateInput id="iv-next" value={next} onChange={(v) => setNext(v)} /></div>
       </div>
       <span className="small muted">会记进顾客名单，到期前 3 个礼拜提醒通知顾客。</span>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!ok} onClick={done}>完成开单</button></div>

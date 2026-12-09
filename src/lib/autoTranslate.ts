@@ -69,7 +69,11 @@ function origOf(n: Text) {
   written.delete(n);
   return n.data;
 }
+/* 日期一律 DD/MM/YYYY：存进资料的文字（例如「预约 2026-11-23 验车」、通知内容）里的 YYYY-MM-DD 在显示时换掉 */
+const ISO_DATE = /(?<![\d/-])(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![\dT:-])/g;
+export const dmyIn = (s: string) => (s && s.length >= 10 && /\d{4}-\d{2}-\d{2}/.test(s) ? s.replace(ISO_DATE, (_, y, m, d) => `${d}/${m}/${y}`) : s);
 function write(n: Text, v: string) {
+  v = dmyIn(v);
   if (n.data !== v) n.data = v;
   written.set(n, v);
 }
@@ -123,7 +127,7 @@ function attrs(el: Element) {
     const rec = attrOrig.get(el) || {};
     const cur = el.getAttribute(a)!;
     if (!rec[a] || rec[a][1] !== cur) rec[a] = [cur, cur];
-    const v = lang === 'zh' ? rec[a][0] : tr(rec[a][0], lang);
+    const v = dmyIn(lang === 'zh' ? rec[a][0] : tr(rec[a][0], lang));
     rec[a][1] = v;
     attrOrig.set(el, rec);
     if (cur !== v) el.setAttribute(a, v);

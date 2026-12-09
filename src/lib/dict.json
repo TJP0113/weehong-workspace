@@ -1124,5 +1124,10 @@
   "复制{0}": ["Copy {0}", "Salin {0}"],
   "复制失败，请长按文字自己复制": ["Couldn't copy. Press and hold the text to copy it yourself.", "Gagal menyalin. Tekan lama teks untuk menyalin sendiri."],
   "顾客名称": ["customer name", "nama pelanggan"],
-  "顾客编号": ["customer code", "kod pelanggan"]
+  "顾客编号": ["customer code", "kod pelanggan"],
+  "没有这个日期": ["That date doesn't exist", "Tarikh itu tidak wujud"],
+  "不能早于 {0}": ["Can't be before {0}", "Tidak boleh sebelum {0}"],
+  "不能晚于 {0}": ["Can't be after {0}", "Tidak boleh selepas {0}"],
+  "打开日历": ["Open calendar", "Buka kalendar"],
+  "预计恢复时刻": ["Expected back at (time)", "Masa dijangka pulih"]
 }

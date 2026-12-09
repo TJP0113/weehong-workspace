@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CustomerLink } from '../components/CustomerLink';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { DateInput } from '../components/DateInput';
 import { CopyBtn } from '../components/CopyBtn';
 import { BackButton } from '../components/BackButton';
 import { Empty, Loading, Modal, Pill, useUi } from '../components/ui';
@@ -194,10 +195,10 @@ function RenewDialog({ m, onClose }: { m: Machine; onClose: () => void }) {
         <div><dt>最初租用日期</dt><dd className="num">{m.rentStart ? fmtDate(m.rentStart) : '—'}</dd></div><div><dt>目前到期日</dt><dd className="num">{fmtDate(m.rentEnd)}</dd></div>
         <div><dt>已续租</dt><dd className="num">{renewCount} 次</dd></div><div><dt>目前性质</dt><dd>{m.rate ? RATE_LABEL[m.rate] : '—'}</dd></div>
       </dl>
-      {!m.rentStart && <div className="field"><label htmlFor="r-first">最初租用日期（旧资料没有，请补上）</label><input id="r-first" type="date" className="input" value={first} max={m.rentEnd || undefined} onChange={(e) => setFirst(e.target.value)} /></div>}
+      {!m.rentStart && <div className="field"><label htmlFor="r-first">最初租用日期（旧资料没有，请补上）</label><DateInput id="r-first" value={first} max={m.rentEnd || undefined} onChange={(v) => setFirst(v)} /></div>}
       <div className="grid2">
         <div className="field"><span className="lbl">续租开始</span><span className="input" style={{ display: 'flex', alignItems: 'center', color: 'var(--muted)' }}>{fmtDate(from)}（接原到期日）</span></div>
-        <div className="field"><label htmlFor="r-end">新的结束日期</label><input id="r-end" type="date" min={from} className="input" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+        <div className="field"><label htmlFor="r-end">新的结束日期</label><DateInput id="r-end" min={from} value={end} onChange={(v) => setEnd(v)} /></div>
       </div>
       <div className="field"><span className="lbl">续租性质</span><div role="radiogroup" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>{(['day', 'week', 'month'] as RentRate[]).map((r) => <button key={r} type="button" role="radio" aria-checked={rate === r} className={`choice ${rate === r ? 'on' : ''}`} onClick={() => setRate(r)}>{RATE_LABEL[r]}</button>)}</div></div>
       <div className="field"><label htmlFor="r-note">备注（选填）</label><input id="r-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：客户来电续租" /></div>
@@ -282,7 +283,7 @@ function SwapDialog({ m, onClose }: { m: Machine; onClose: () => void }) {
         )}
       </div>
       <div className="grid2">
-        <div className="field"><label htmlFor="sw-date">换机日期</label><input id="sw-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        <div className="field"><label htmlFor="sw-date">换机日期</label><DateInput id="sw-date" value={date} onChange={(v) => setDate(v)} /></div>
         <div className="field"><span className="lbl">换下的 {m.code} 改为</span><div className="chips">{(['repair', 'idle'] as const).map((k) => <button key={k} type="button" aria-pressed={oldTo === k} className={`choice ${oldTo === k ? 'on' : ''}`} onClick={() => setOldTo(k)}>{k === 'repair' ? '在维修' : '在闲置'}</button>)}</div></div>
       </div>
       <div className="field"><label htmlFor="sw-why">换机原因</label><input id="sw-why" className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例如：液压漏油，现场修不好" /></div>
@@ -312,7 +313,7 @@ function EndRentalDialog({ m, onClose }: { m: Machine; onClose: () => void }) {
       <p className="muted" style={{ margin: 0 }}>机械会改为「在闲置」，地点改为公司场地。</p>
       <div className="grid2">
         <div className="field"><label htmlFor="er-do">DO 号码 *</label><input id="er-do" className="input" autoFocus value={doNo} onChange={(e) => setDoNo(e.target.value)} placeholder="例如：DO 2612 0001" onKeyDown={(e) => { if (e.key === 'Enter' && doNo.trim() && !busy) save(); }} /></div>
-        <div className="field"><label htmlFor="er-on">收回日期</label><input id="er-on" type="date" className="input" value={on} max={today()} onChange={(e) => setOn(e.target.value)} /></div>
+        <div className="field"><label htmlFor="er-on">收回日期</label><DateInput id="er-on" value={on} max={today()} onChange={(v) => setOn(v)} /></div>
       </div>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>

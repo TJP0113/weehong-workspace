@@ -4,6 +4,7 @@ import { CustomerInput } from '../components/CustomerInput';
 import { customerCodeOf, phoneAfterPick, rememberPhone } from '../lib/customers';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { DateInput } from '../components/DateInput';
 import { BackButton } from '../components/BackButton';
 import { HeroVehicle } from '../components/TruckArt';
 import { vehicleFor } from '../lib/vehicles';
@@ -160,7 +161,7 @@ function EditInfo({ i, onClose }: { i: Inspection; onClose: () => void }) {
         <div className="field"><label htmlFor="e-c">顾客公司</label><CustomerInput id="e-c" value={f.customer} onChange={(v) => set('customer', v)} onPick={(c) => setF((x) => ({ ...x, customer: c.name, phone: phoneAfterPick(c, x.phone, lastAuto.current) }))} /></div>
         <div className="field"><label htmlFor="e-m">车型</label><input id="e-m" className="input" value={f.model} onChange={(e) => set('model', e.target.value)} /></div>
         <div className="field"><label htmlFor="e-ph">顾客 WhatsApp 电话</label><input id="e-ph" className="input" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></div>
-        <div className="field"><label htmlFor="e-x">验车到期日</label><input id="e-x" type="date" className="input" value={f.expiry} onChange={(e) => set('expiry', e.target.value)} /></div>
+        <div className="field"><label htmlFor="e-x">验车到期日</label><DateInput id="e-x" value={f.expiry} onChange={(v) => set('expiry', v)} /></div>
         <div className="field"><label htmlFor="e-pl">验车地点</label><input id="e-pl" className="input" value={f.place} onChange={(e) => set('place', e.target.value)} /></div>
       </div>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate.trim() || !f.customer.trim()} onClick={async () => { await store.update(`inspections/${i.id}`, { ...f, plate: f.plate.trim().toUpperCase(), customerCode: f.customer === i.customer && i.customerCode ? i.customerCode : await customerCodeOf(f.customer) }); rememberPhone(f.customer, f.phone, staff?.name || ''); toast('已保存'); onClose(); }}>保存</button></div>

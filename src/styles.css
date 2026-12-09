@@ -1360,3 +1360,12 @@ dl.kv dd:has(> .copybtn), .infochip b:has(> .copybtn) { display: flex; align-ite
 dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; margin: -4px 2px -4px -6px; }
 /* 大标题（顾客名称）：复制按钮放在名字的右上角 */
 .cphero .copybtn { vertical-align: middle; margin: 0 6px 0 -6px; }
+
+/* 日期输入（DD/MM/YYYY） */
+.dateinp { position: relative; display: block; }
+.dateinp > .input { width: 100%; padding-left: 12px; padding-right: 36px; min-width: 0; font-variant-numeric: tabular-nums; }
+.dateinp-btn { position: absolute; right: 2px; top: 4px; width: 32px; height: calc(100% - 8px); max-height: 40px; border: 0; border-radius: 10px; background: transparent; color: inherit; opacity: 0.7; cursor: pointer; display: grid; place-items: center; }
+.dateinp-btn:hover, .dateinp-btn:focus-visible { opacity: 1; background: rgba(127, 140, 160, 0.18); }
+.dateinp-native { position: absolute; right: 0; bottom: 0; width: 40px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.dateinp.bad > .input { border-color: var(--red, #D93636); }
+.dateinp-err { display: block; margin-top: 4px; font-size: 0.8rem; color: var(--red-ink, #B4232A); }

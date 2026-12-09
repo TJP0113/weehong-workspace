@@ -1,6 +1,7 @@
 /* 设置 · 网站维护：只有管理员能开关 */
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
+import { DateInput } from '../../components/DateInput';
 import { useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
 import { setMaintenance, whenLabel } from '../../lib/maintenance';
@@ -15,6 +16,8 @@ export default function MaintenanceSettings() {
   const [until, setUntil] = useState(toLocal(m.until));
   const [busy, setBusy] = useState(false);
   if (role !== 'admin') return <section className="card"><h2>网站维护</h2><p className="muted" style={{ margin: 0 }}>只有管理员可以开启或结束维护模式。</p></section>;
+  const [uDate, uTime] = [until.slice(0, 10), until.slice(11, 16)];
+  const setU = (d: string, t: string) => setUntil(d ? `${d}T${t || '17:00'}` : '');
   const untilIso = until ? new Date(until).toISOString() : '';
   const run = async (on: boolean) => {
     setBusy(true);
@@ -44,8 +47,11 @@ export default function MaintenanceSettings() {
       </div>
       <div className="field"><label htmlFor="mt-msg">给员工看的说明（可不填）</label>
         <textarea id="mt-msg" className="input" rows={3} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="例如：系统更新中，约 30 分钟后恢复。急事请打电话给办公室。" /></div>
-      <div className="field" style={{ maxWidth: 320 }}><label htmlFor="mt-until">预计恢复时间（可不填）</label>
-        <input id="mt-until" className="input" type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} /></div>
+      <div className="field" style={{ maxWidth: 360 }}><label htmlFor="mt-until">预计恢复时间（可不填）</label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 120px', gap: 8 }}>
+          <DateInput id="mt-until" value={uDate} onChange={(d) => setU(d, uTime)} />
+          <input className="input" type="time" aria-label="预计恢复时刻" value={uTime} disabled={!uDate} onChange={(e) => setU(uDate, e.target.value)} />
+        </div></div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {m.on ? <>
           <button className="btn" type="button" disabled={busy} onClick={stop}><Icon name="check" />结束维护</button>

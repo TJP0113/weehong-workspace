@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { DateInput } from '../components/DateInput';
 import { DarkZone, DSearch, DSeg, usePaged } from '../components/glass';
 import { Rows } from '../components/Rows';
 import { useSort } from '../lib/useSort';
@@ -244,7 +245,7 @@ function EditCar({ car, onClose }: { car: FleetCar | null; onClose: () => void }
     <Modal title={car ? `修改 ${car.plate}` : '加一辆到名单'} onClose={onClose}>
       <div className="grid2">
         <div className="field"><label htmlFor="fc-p">车牌</label><input id="fc-p" className="input" value={f.plate} onChange={(e) => set('plate', e.target.value)} /></div>
-        <div className="field"><label htmlFor="fc-x">验车到期日</label><input id="fc-x" type="date" className="input" value={f.expiry} onChange={(e) => set('expiry', e.target.value)} /></div>
+        <div className="field"><label htmlFor="fc-x">验车到期日</label><DateInput id="fc-x" value={f.expiry} onChange={(v) => set('expiry', v)} /></div>
         <div className="field"><label htmlFor="fc-c">顾客公司</label><CustomerInput id="fc-c" value={f.customer} onChange={(v) => set('customer', v)} onPick={(c) => setF((x) => ({ ...x, customer: c.name, phone: phoneAfterPick(c, x.phone, lastAuto.current) }))} /></div>
         <div className="field"><label htmlFor="fc-ph">WhatsApp 电话</label><input id="fc-ph" className="input" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></div>
         <div className="field"><label htmlFor="fc-m">车型</label><input id="fc-m" className="input" value={f.model} onChange={(e) => set('model', e.target.value)} /></div>
