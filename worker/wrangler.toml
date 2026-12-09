@@ -14,7 +14,7 @@ id = "REPLACE_WITH_YOUR_KV_ID"
 [vars]
 FIREBASE_PROJECT_ID = "REPLACE_WITH_FIREBASE_PROJECT_ID"
 # 系统网页网址（Cloudflare Pages 给的网址）
-APP_URL = "https://weehong-workspace.pages.dev"
+APP_URL = "https://weehong-workspace.jptang0113.workers.dev"
 # AutoCount AOTG：拿到 AOTG 文档后填写（留空 = 不同步）
 AUTOCOUNT_BASE_URL = ""
 AUTOCOUNT_AUTH_PATH = "/api/public/v1/Authenticate"

@@ -2,7 +2,7 @@
 
 器械维修公司的网页管理系统：工作表（维修流程）、零件库（本系统管理）、机械租赁、验车服务、交通运输、日历、通知。
 
-- 网页：React + TypeScript（Vite），部署在 **Cloudflare Pages**
+- 网页：React + TypeScript（Vite），部署在 **Cloudflare Workers**（静态网站，`wrangler.jsonc`）
 - 登录、数据库、照片：**Firebase**（Google 登录、Firestore、Storage、Cloud Messaging）
 - 后端：**Cloudflare Worker**（`worker/`）——AutoCount 同步、推送通知、每日提醒、Google Drive 存档、Google 日历同步
 
@@ -24,20 +24,12 @@
 6. **安全规则**：
    - Firestore → 规则：把本仓库 `firestore.rules` 的全部内容贴上 → 发布。
    - Storage → 规则：贴上 `storage.rules` → 发布（问到是否允许读取 Firestore 时选允许）。
-7. **索引**：Firestore → 索引 → 复合 → 新增以下 10 个（集合 · 字段）。也可以装 Firebase CLI 后在仓库根目录执行 `firebase deploy --only firestore:indexes` 一次建好：
-
-   | 集合 | 字段 1 | 字段 2 |
-   | --- | --- | --- |
-   | notifications | to 递增 | createdAt 递减 |
-   | worksheets | status 递增 | updatedAt 递减 |
-   | worksheets | plate 递增 | createdAt 递减 |
-   | trips | status 递增 | date 递减 |
-   | users | role 递增 | active 递增 |
-   | worksheets | status 递增 | statusSince 递增 |
-   | worksheets | status 递增 | updatedAt 递增 |
-   | inspections | stage 递增 | invoicedAt 递增 |
-   | purchaseOrders | status 递增 | receivedAt 递增 |
-   | parts | hasPos 递增 | nameLower 递增 |
+7. **规则和索引用一个指令部署**（索引共 18 个，不要手动建）：电脑装 Node.js（https://nodejs.org 下载 LTS），在 GitHub 按 Code → Download ZIP 下载本仓库并解压，在解压后的文件夹打开命令提示字元，执行：
+   ```
+   npx firebase-tools login
+   npx firebase-tools deploy --only firestore,storage --project <你的 Firebase 项目 ID>
+   ```
+   这会同时发布 `firestore.rules`、`firestore.indexes.json` 和 `storage.rules`。以后规则有更新，重新下载 ZIP 再执行第二行即可。上面第 6 步手动贴规则的做法也可以，但索引还是要用这个指令。
 
 8. 项目设置 → 你的应用 → 网页 `</>` → 注册，记下 `firebaseConfig` 的 6 项。
 9. 项目设置 → 云消息传递 → 网络推送证书 → 生成密钥对，记下密钥（VAPID）。
@@ -74,7 +66,10 @@ Worker 的定时任务：每分钟发送通知；每 15 分钟同步 AutoCount�
 4. 把客户端 ID 和密钥加到 Worker 机密：`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`。
 5. 用管理员登录系统 → 设置 → 连接与整合 → **连接 Google 账号**，用公司的 Google 账号授权。之后会自动建立“维修工作表系统”文件夹和“机械保养与租期”日历。
 
-### 5. AutoCount（等确认版本后）
+### 5. AutoCount（选用）
+
+没有订阅 AOTG 也可以：在租赁页面和顾客页面按「从 Excel 导入」，上传 AutoCount 导出的 Stock Item Listing 和 Debtor Listing 即可。以下只在有订阅 AOTG 时才需要。
+
 
 AutoCount Accounting 需要订阅 **AutoCount On The Go (AOTG)**，并在装 AutoCount 的电脑运行 AOTG Client（要保持开机联网）。
 
