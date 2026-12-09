@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { useReadErrors } from '../lib/store';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
+import { friendlyError } from '../lib/friendlyError';
 import { Sheet } from './Sheet';
 import type { SortState } from '../lib/useSort';
 import type { StatusDef, Tone } from '../lib/types';
@@ -134,9 +135,9 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
 
 /* ---------- dialogs + toasts ---------- */
 interface ConfirmOpts { title: string; body?: ReactNode; ok?: string; danger?: boolean }
-interface Toast { id: number; text: string; undo?: () => void }
+interface Toast { id: number; text: string; undo?: () => void; tone: 'ok' | 'error' | 'info' }
 interface UiCtx {
-  toast: (text: string, undo?: () => void) => void;
+  toast: (text: string, undo?: () => void, tone?: 'ok' | 'error' | 'info') => void;
   confirm: (o: ConfirmOpts) => Promise<boolean>;
 }
 const Ctx = createContext<UiCtx>(null as any);
@@ -146,11 +147,23 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [dlg, setDlg] = useState<(ConfirmOpts & { resolve: (v: boolean) => void }) | null>(null);
   const seq = useRef(0);
-  const toast = useCallback((text: string, undo?: () => void) => {
+  const toast = useCallback((text: string, undo?: () => void, tone?: 'ok' | 'error' | 'info') => {
     const id = ++seq.current;
-    setToasts((t) => [...t, { id, text, undo }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), undo ? 6000 : 3500);
+    // 旧的呼叫没有写 tone：文字讲到失败、没有网络等就当作提醒
+    const t0 = tone || (/失败|没有完成|没有网络|不能|不可以|读不到|出错/.test(text) ? 'error' : 'ok');
+    setToasts((t) => [...t.filter((x) => x.text !== text), { id, text, undo, tone: t0 }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), undo ? 6000 : t0 === 'error' ? 7000 : 3500);
   }, []);
+  // 任何操作出错（例如没有权限、断网时保存）都要说出来，不能按了没反应
+  useEffect(() => {
+    const onErr = (ev: PromiseRejectionEvent) => {
+      const e: any = ev.reason;
+      if (/dynamically imported module|Importing a module script failed/i.test(String(e?.message || ''))) return; // 换版本时由页面自己处理
+      toast(friendlyError(e), undefined, 'error');
+    };
+    window.addEventListener('unhandledrejection', onErr);
+    return () => window.removeEventListener('unhandledrejection', onErr);
+  }, [toast]);
   const confirm = useCallback((o: ConfirmOpts) => new Promise<boolean>((resolve) => setDlg({ ...o, resolve })), []);
   const close = (v: boolean) => { dlg?.resolve(v); setDlg(null); };
   return (
@@ -158,8 +171,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => (
-          <div className="toast" key={t.id} role="status">
-            <Icon name="check" size={18} stroke={2.5} style={{ color: 'var(--green)' }} />
+          <div className={`toast ${t.tone}`} key={t.id} role={t.tone === 'error' ? 'alert' : 'status'}>
+            {t.tone === 'error' ? <Icon name="warn" size={18} stroke={2.2} style={{ color: '#FFB020', flex: 'none' }} /> : <Icon name="check" size={18} stroke={2.5} style={{ color: 'var(--green)', flex: 'none' }} />}
             <span>{t.text}</span>
             {t.undo && <button type="button" onClick={() => { t.undo!(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>撤销</button>}
           </div>

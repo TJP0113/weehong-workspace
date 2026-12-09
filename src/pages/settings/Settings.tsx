@@ -36,6 +36,7 @@ export default function Settings() {
             <Route path="general" element={<General />} />
             <Route path="display" element={<Display />} />
             <Route path="integrations" element={<Integrations />} />
+            <Route path="*" element={<Navigate to={admin ? 'fields' : 'display'} replace />} />
           </Routes>
         </div>
       </div>

@@ -24,6 +24,7 @@ const Settings = lazyPage(() => import('./pages/settings/Settings'));
 const Transport = lazyPage(() => import('./pages/Transport'));
 const WorksheetDetail = lazyPage(() => import('./pages/WorksheetDetail'));
 const Worksheets = lazyPage(() => import('./pages/Worksheets'));
+const NotFound = lazyPage(() => import('./pages/NotFound'));
 
 export default function App() {
   const { ready, authUser, staff, can } = useApp();
@@ -56,7 +57,7 @@ export default function App() {
         <Route path="/customers" element={<Customers />} />
         <Route path="/customer" element={<CustomerDetail />} />
         <Route path="/settings/*" element={<Settings />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>
       </PageError>
