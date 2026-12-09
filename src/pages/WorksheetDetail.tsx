@@ -62,7 +62,9 @@ export default function WorksheetDetail() {
   const parts = partsRaw && partSort.apply(partsRaw);
   // jobs in the order they were written (the first is the first thing the customer asked for)
   const entries = useCollection<WsEntry>(`worksheets/${id}/entries`, { orderBy: ['at', 'asc'] });
-  const logs = useCollection<WsLog>(`worksheets/${id}/logs`, { orderBy: ['at', 'desc'] });
+  // 变更记录：先显示最新 5 项，每按一次「显示更早的」多显示 15 项（只向服务器要要显示的那几项）
+  const [logShown, setLogShown] = useState(5);
+  const logs = useCollection<WsLog>(`worksheets/${id}/logs`, { orderBy: ['at', 'desc'], limit: logShown + 15 });
   const { staff, role, can, statuses, fields } = useApp();
   const { toast, confirm } = useUi();
   const [text, setText] = useState('');
@@ -70,7 +72,6 @@ export default function WorksheetDetail() {
   const [editInfo, setEditInfo] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [showAllLogs, setShowAllLogs] = useState(false);
   const [editSite, setEditSite] = useState(false);
   const [siteVal, setSiteVal] = useState('');
   const siteCancel = useRef(false);
@@ -481,9 +482,9 @@ export default function WorksheetDetail() {
 
           <section className="card" aria-labelledby="st-h">
             <h2 id="st-h">变更记录</h2>
-            {/* newest five; the rest fold away */}
+            {/* 最新 5 项；更早的每次展开 15 项 */}
             <ul className="loglist">
-              {(logs || []).slice(0, showAllLogs ? undefined : 5).map((l) => (
+              {(logs || []).slice(0, logShown).map((l) => (
                 <li key={l.id} className={l.kind === 'change' ? '' : 'st'}>
                   <span className="muted num">{fmtTime(l.at)}</span>
                   <span className="who">{l.byName}</span>
@@ -493,10 +494,15 @@ export default function WorksheetDetail() {
                 </li>
               ))}
             </ul>
-            {(logs || []).length > 5 && (
-              <button type="button" className="btn ghost sm" style={{ alignSelf: 'flex-start' }} aria-expanded={showAllLogs} onClick={() => setShowAllLogs(!showAllLogs)}>
-                <Icon name={showAllLogs ? 'up' : 'down'} />{showAllLogs ? '收起' : `显示更早的 ${(logs || []).length - 5} 项`}
-              </button>
+            {((logs || []).length > logShown || logShown > 5) && (
+              <div className="chips">
+                {(logs || []).length > logShown && (
+                  <button type="button" className="btn ghost sm" onClick={() => setLogShown(logShown + 15)}>
+                    <Icon name="down" />显示更早的 {Math.min(15, (logs || []).length - logShown)} 项
+                  </button>
+                )}
+                {logShown > 5 && <button type="button" className="btn ghost sm" onClick={() => setLogShown(5)}><Icon name="up" />收起</button>}
+              </div>
             )}
             {ws.review && <div className="sub small"><b>检查结果：</b>{ws.review.result === 'pass' ? '通过' : ws.review.to === 'clerk' ? '退回文员' : '退回维修员'}{ws.review.note ? ` · ${ws.review.note}` : ''} · {ws.review.by}</div>}
           </section>
