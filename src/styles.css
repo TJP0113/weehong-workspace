@@ -1361,3 +1361,5 @@ dl.kv > div .copybtn { position: absolute; top: -5px; right: -2px; margin: 0; }
 .infochip { position: relative; }
 .infochip:has(.copybtn) { padding-right: 38px; }
 .infochip .copybtn { position: absolute; top: 6px; right: 6px; margin: 0; }
+/* 大标题（顾客名称）：复制按钮放在名字的右上角 */
+.cphero .copybtn { vertical-align: top; margin: 0.05em 0 0 6px; }
