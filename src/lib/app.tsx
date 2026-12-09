@@ -2,6 +2,7 @@ import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut as fbS
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_FIELDS, DEFAULT_GENERAL, DEFAULT_PERMISSIONS, DEFAULT_POSITIONS, DEFAULT_STATUSES } from './defaults';
 import { DEMO, auth } from './firebase';
+import { DEFAULT_UOMS } from './partTemplates';
 import { retryReads, store, useDoc, useReadErrors } from './store';
 import type { FieldDef, GeneralSettings, Maintenance, Perm, Permissions, PositionGroup, Role, Staff, StatusDef } from './types';
 import { now } from './utils';
@@ -17,6 +18,8 @@ interface AppCtx {
   positions: PositionGroup[];
   permissions: Permissions;
   general: GeneralSettings;
+  /** 常用单位（UOM），仓库可自己增减 */
+  uoms: string[];
   /** 维护模式；没开就是 { on: false } */
   maintenance: Maintenance;
   signIn: (demoEmail?: string) => Promise<void>;
@@ -62,6 +65,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const sPerms = useDoc<Permissions>(authUser ? 'settings/permissions' : null);
   const sGeneral = useDoc<GeneralSettings>(authUser ? 'settings/general' : null);
   const sMaint = useDoc<Maintenance>(authUser ? 'settings/maintenance' : null);
+  const sUoms = useDoc<{ list: string[] }>(authUser ? 'settings/uoms' : null);
   // 维护开关读不到（例如规则还没部署）就当作没开，不能让系统卡在载入
   const maintFailed = useReadErrors().some((e) => e.path === 'settings/maintenance');
   const maintOn = !!sMaint?.on;
@@ -103,6 +107,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       permissions,
       general: { ...DEFAULT_GENERAL, ...(sGeneral || {}) },
       maintenance: { on: false, ...(sMaint || {}) },
+      uoms: sUoms?.list?.length ? sUoms.list : DEFAULT_UOMS,
       async signIn(demoEmail) {
         if (DEMO) {
           sessionStorage.setItem(DEMO_KEY, demoEmail!);
@@ -118,7 +123,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await fbSignOut(auth!);
       },
     };
-  }, [authReady, authUser, staff, staffDoc, sFields, sStatuses, sPositions, sPerms, sGeneral, sMaint, maintFailed]);
+  }, [authReady, authUser, staff, staffDoc, sFields, sStatuses, sPositions, sPerms, sGeneral, sMaint, sUoms, maintFailed]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

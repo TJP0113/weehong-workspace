@@ -5,6 +5,8 @@ import { store } from '../lib/store';
 import type { Part } from '../lib/types';
 import { now } from '../lib/utils';
 import { Icon } from './Icon';
+import { UomInput } from './UomInput';
+import { catKey, TPL_CATEGORIES } from '../lib/partTemplates';
 import { Modal, useUi } from './ui';
 
 const safeId = (s: string) => s.trim().replace(/[\/\s]+/g, '-');
@@ -33,7 +35,10 @@ export function PartForm({ part, initialName = '', onClose, onSaved }: { part?: 
   const [err, setErr] = useState('');
   const set = (k: keyof Part, v: unknown) => setF({ ...f, [k]: v });
   const groups = f.groups || [];
-  const cats = [...new Set([...general.partCategories, ...(f.category ? [f.category] : [])])];
+  // 分类就是默认清单的组：选了分类，这个零件会出现在对应工作表类型的「默认清单」里
+  const extra = [...general.partCategories, ...(f.category ? [f.category] : [])].filter((c) => !TPL_CATEGORIES.includes(catKey(c)));
+  const cats = [...TPL_CATEGORIES, ...new Set(extra)];
+  const isCat = (c: string) => catKey(f.category) === catKey(c);
   const save = async () => {
     setBusy(true); setErr('');
     try {
@@ -49,14 +54,15 @@ export function PartForm({ part, initialName = '', onClose, onSaved }: { part?: 
       <div className="field"><label htmlFor="pf-name">零件名称 *</label><input id="pf-name" className="input" autoFocus value={f.name || ''} onChange={(e) => set('name', e.target.value)} placeholder="例如：Brake Shoes / Disc Pad" /></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
         <div className="field"><label htmlFor="pf-code">零件编号（选填）</label><input id="pf-code" className="input" value={f.code || ''} disabled={!!part} onChange={(e) => set('code', e.target.value)} placeholder="不填会自动编号" /></div>
-        <div className="field"><label htmlFor="pf-unit">单位</label><input id="pf-unit" className="input" value={f.unit || ''} onChange={(e) => set('unit', e.target.value)} placeholder="个 / 套 / 支 / 公升" /></div>
+        <div className="field"><label htmlFor="pf-unit">单位</label><UomInput id="pf-unit" value={f.unit || ''} onChange={(v) => set('unit', v)} label="单位" /></div>
       </div>
       <div className="field"><label htmlFor="pf-spec">规格（选填）</label><input id="pf-spec" className="input" value={f.spec || ''} onChange={(e) => set('spec', e.target.value)} /></div>
       <div className="field"><span className="lbl">分类</span>
         <div className="chips" role="radiogroup" aria-label="分类">
           <button type="button" role="radio" aria-checked={!f.category} className={`choice ${!f.category ? 'on' : ''}`} onClick={() => set('category', '')}>不分类</button>
-          {cats.map((c) => <button key={c} type="button" role="radio" aria-checked={f.category === c} className={`choice ${f.category === c ? 'on' : ''}`} onClick={() => set('category', c)}>{c}</button>)}
+          {cats.map((c) => <button key={c} type="button" role="radio" aria-checked={isCat(c)} className={`choice ${isCat(c) ? 'on' : ''}`} onClick={() => set('category', c)}>{c}</button>)}
         </div>
+        <span className="small muted">选了分类，这个零件会出现在对应工作表的「默认清单」里，例如 REPAIR 会出现在维修工作表。</span>
       </div>
       <div className="field"><span className="lbl">位置区分（加入工作表时要选哪个位置）</span>
         <div className="chips" role="group" aria-label="位置区分，可多选">

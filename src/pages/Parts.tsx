@@ -1,6 +1,7 @@
 /* 仓库：零件资料。零件在本系统自己管理（不从 AutoCount 同步、不记库存）。 */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { UomManager } from '../components/UomManager';
 import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glass';
 import { PartForm } from '../components/PartForm';
 import { Rows } from '../components/Rows';
@@ -21,6 +22,7 @@ export default function Parts() {
   const { positions, can, staff } = useApp();
   const { toast, confirm } = useUi();
   const edit = can('parts.edit');
+  const [uomOpen, setUomOpen] = useState(false);
   const [tab, setTab] = useBackState<Tab>('parts.tab', 'all');
   const [q, setQ] = useState('');
   const [more, setMore] = useState(1);
@@ -65,7 +67,10 @@ export default function Parts() {
         kicker={<span className="datechip">零件资料在本系统管理</span>}
         title={<>仓库</>}
         sub="零件在工作表里按「加入零件」添加；前后、左右等位置在加入时选择"
-        actions={can('settings.edit') && <Link className="btn ghost" to="/settings/positions">设定位置区分</Link>}
+        actions={<>
+          {edit && <button className="btn ghost" type="button" onClick={() => setUomOpen(true)}>常用单位</button>}
+          {can('settings.edit') && <Link className="btn ghost" to="/settings/positions">设定位置区分</Link>}
+        </>}
         side={<GlassStat title="零件概况" items={[
           { n: nAll ?? '—', unit: '项', label: '零件', onClick: () => { setTab('all'); setMore(1); }, on: tab === 'all' },
           { n: nPos ?? '—', unit: '项', label: '有位置区分', onClick: () => { setTab('pos'); setMore(1); }, on: tab === 'pos' },
@@ -115,6 +120,7 @@ export default function Parts() {
         </Sheet>
       )}
       {form && <PartForm part={form === 'new' ? undefined : form} initialName={form === 'new' ? q.trim() : ''} onClose={() => setForm(null)} onSaved={(p) => setSel(p.id)} />}
+      {uomOpen && <UomManager onClose={() => setUomOpen(false)} />}
     </>
   );
 }

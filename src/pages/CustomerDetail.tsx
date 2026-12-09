@@ -184,7 +184,7 @@ export default function CustomerDetail() {
             cols={[
               { h: '订单', w: '120px', m: 'main', cls: 'b', c: (o) => <span className="num">{o.no}</span> },
               { h: '机械', w: 'minmax(150px, 1.5fr)', m: 'main', sk: 'machine', c: (o) => `${o.machineCode} · ${o.machineName}` },
-              { h: '租期', w: 'minmax(170px, 1.4fr)', cls: 'k', sk: 'start', c: (o) => <span className="num">{o.start} → {o.end}</span> },
+              { h: '租期', w: 'minmax(170px, 1.4fr)', cls: 'k', sk: 'start', c: (o) => <span className="num">{fmtDate(o.start)} → {fmtDate(o.end)}</span> },
               { h: '进度', w: 'minmax(110px, 1fr)', m: 'side', c: (o) => <Dot tone={(o.step > 3 ? 'green' : 'blue') as Tone}>{o.step > 3 ? '已完成' : ORDER_STEPS[o.step - 1] || '—'}</Dot> },
             ]} />
         ))}

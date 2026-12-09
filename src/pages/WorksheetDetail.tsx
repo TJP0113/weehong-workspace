@@ -534,7 +534,7 @@ export default function WorksheetDetail() {
               </div>
             ) : (
               <dl className="kv">
-                {enabled.map((f) => <div key={f.id} className={f.role === 'customer' ? 'full' : ''}><dt>{f.label}</dt><dd className="num">{ws.fields[f.id] ? `${ws.fields[f.id]}${f.unit ? ` ${f.unit}` : ''}` : '—'}</dd></div>)}
+                {enabled.map((f) => <div key={f.id} className={f.role === 'customer' ? 'full' : ''}><dt>{f.label}</dt><dd className="num">{ws.fields[f.id] ? `${f.type === 'date' ? fmtDate(ws.fields[f.id]) : ws.fields[f.id]}${f.unit ? ` ${f.unit}` : ''}` : '—'}</dd></div>)}
               </dl>
             )}
             <dl className="kv"><div className="full"><dt>DO 号码</dt><dd><RemarkField w={ws} /></dd></div></dl>

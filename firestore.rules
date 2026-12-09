@@ -33,7 +33,9 @@ service cloud.firestore {
       // 维护模式的开关每个员工都要读得到，才知道要显示维护页面
       allow read: if staff() || (id == 'maintenance' && active());
       // 角色权限表属于「人员与角色」；维护模式只有管理员能开关；其他设置属于「设置」
-      allow write: if id == 'permissions' ? can('users.edit', ['admin']) : id == 'maintenance' ? isAdmin() : can('settings.edit', ['admin']);
+      allow write: if id == 'permissions' ? can('users.edit', ['admin']) : id == 'maintenance' ? isAdmin()
+        // 常用单位（UOM）由仓库自己管理
+        : id == 'uoms' ? can('parts.edit', ['admin', 'warehouse']) : can('settings.edit', ['admin']);
     }
     match /counters/{id} {
       allow read, write: if staff();
@@ -56,7 +58,15 @@ service cloud.firestore {
       allow read: if staff();
       // 机械本身来自 AutoCount；系统内只改状态、地点、租期、保养
       allow update: if staff() && only(['status', 'location', 'client', 'rentStart', 'rentEnd', 'rate', 'nextMaintenance']);
-      allow create, delete: if false;
+      // AutoCount 没有的机械，可以在系统里手动新增（manual = true）；之后同步不会删掉它
+      allow create: if can('rent.order', ['admin']) && request.resource.data.manual == true;
+      allow delete: if isAdmin() && resource.data.get('manual', false) == true;
+      // 结束租赁（收回）记录：文员填 DO 号码
+      match /returns/{r} {
+        allow read: if staff();
+        allow create: if can('rent.ship', ['admin', 'clerk']);
+        allow update, delete: if isAdmin();
+      }
       match /renewals/{r} {
         allow read: if staff();
         allow create, delete: if staff();

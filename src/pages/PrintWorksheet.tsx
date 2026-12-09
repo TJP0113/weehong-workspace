@@ -42,10 +42,11 @@ export default function PrintWorksheet() {
     window.addEventListener('beforeprint', fit);
     return () => window.removeEventListener('beforeprint', fit);
   }, []);
+  // 打开时先预览，不直接跳出打印机；员工看过再按「打印 / 存成 PDF」
   useEffect(() => {
     if (!ready) return;
     let gone = false;
-    const t = setTimeout(() => { Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]).then(() => { if (gone) return; if (root.current) fitPages(root.current); window.print(); }); }, 400);
+    const t = setTimeout(() => { Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]).then(() => { if (!gone && root.current) fitPages(root.current); }); }, 300);
     return () => { gone = true; clearTimeout(t); };
   }, [ready]);
   if (!ready) return <p style={{ padding: 40 }}>载入中…</p>;
@@ -55,16 +56,16 @@ export default function PrintWorksheet() {
   const dateField = enabled.find((f) => f.role === 'date');
   const custField = enabled.find((f) => f.role === 'customer');
   const info = enabled.filter((f) => f !== dateField && f !== custField);
-  const val = (fid: string, unit?: string) => { const v = ws.fields[fid] || ''; return v && unit ? `${v} ${unit}` : v || '—'; };
+  const val = (fid: string, unit?: string) => { const f = fields.find((x) => x.id === fid); const raw = ws.fields[fid] || ''; const v = f?.type === 'date' && raw ? fmtDate(raw) : raw; return v && unit ? `${v} ${unit}` : v || '—'; };
   const mark = (e: WsEntry) => (e.need === 'yes' ? '✓' : e.need === 'no' ? '✗' : '');
 
   const plist = [...groups.entries()];
-  const PartsHead = () => <div className="jsp-ph"><span>零件 PARTS</span><span className="c">QTY</span><span>REMARKS</span></div>;
+  const PartsHead = () => <div className="jsp-ph"><span>零件 PARTS</span><span className="c">QTY</span><span>UOM</span><span>REMARKS</span></div>;
   const KV = ({ k, v }: { k: string; v: string }) => <div className="jsp-kv"><span>{k}</span><b>{v}</b></div>;
 
   return (
     <div className="print-page jsp" ref={root}>
-      <div className="noprint jsp-bar"><button className="btn" type="button" onClick={() => window.print()}>打印 / 存成 PDF</button></div>
+      <div className="noprint jsp-bar"><span className="jsp-prev">打印预览 · 确认内容没问题再打印</span><button className="btn" type="button" onClick={() => { if (root.current) fitPages(root.current); window.print(); }}>打印 / 存成 PDF</button></div>
 
       <div className="jsp-box-all">
         <header className="jsp-top">
@@ -99,7 +100,7 @@ export default function PrintWorksheet() {
               <div key={e.id} className={`jsp-wr ${e.need === 'no' ? 'no' : ''}`}>
                 <span className="jsp-chk">{mark(e)}</span>
                 <span className="t">{e.text}</span>
-                <span className="n">{e.need === 'yes' ? '需要' : e.need === 'no' ? '不需要' : ''}</span>
+                <span className="n notranslate">{e.need === 'yes' ? 'YES' : e.need === 'no' ? 'NO' : ''}</span>
               </div>
             )) : <div className="jsp-wr"><span className="jsp-chk" /><span className="t">&nbsp;</span><span /></div>}
           </div>
@@ -116,6 +117,7 @@ export default function PrintWorksheet() {
                     <div key={p.id} className="jsp-pr">
                       <span className="nm">{p.name}{p.position ? <span className="jsp-mute">　{p.position}</span> : null}</span>
                       <span className="c num">{p.qty}</span>
+                      <span className="u notranslate">{(p.unit || '').toUpperCase()}</span>
                       <span className="rm">{[p.state === 'waiting' ? '待料' : p.state === 'ready' ? '待领取' : '', p.note].filter(Boolean).join(' · ')}</span>
                     </div>
                   ))}
@@ -141,7 +143,7 @@ export default function PrintWorksheet() {
           </section>
         </footer>
       </div>
-      <div className="jsp-end"><span>由维修工作表系统产生　{today()}</span><span>{ws.no}</span></div>
+      <div className="jsp-end"><span>由维修工作表系统产生　{fmtDate(today())}</span><span>{ws.no}</span></div>
     </div>
   );
 }

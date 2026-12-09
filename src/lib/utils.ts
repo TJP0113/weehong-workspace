@@ -9,7 +9,12 @@ export const daysBetween = (a: string, b: string) => Math.round((new Date(b.slic
 export const daysSince = (iso?: string) => (iso ? Math.max(0, daysBetween(iso.slice(0, 10), today())) : 0);
 
 const WD = ['日', '一', '二', '三', '四', '五', '六'];
-export const fmtDate = (iso?: string) => (iso ? iso.slice(0, 10) : '—');
+/** 日期一律显示 DD/MM/YYYY（马来西亚习惯）。接受 ISO 时间或 yyyy-mm-dd */
+export const fmtDate = (iso?: string) => {
+  if (!iso) return '—';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+};
 export const fmtMD = (iso?: string) => (iso ? `${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日` : '—');
 export const fmtWeekday = (iso: string) => `星期${WD[new Date(iso.slice(0, 10) + 'T00:00:00').getDay()]}`;
 export const fmtTime = (iso?: string) => {

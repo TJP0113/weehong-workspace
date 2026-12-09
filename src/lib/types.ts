@@ -222,6 +222,20 @@ export interface Machine {
   rate?: RentRate;
   nextMaintenance?: string;
   syncedAt?: string;
+  /** 在系统里手动新增（AutoCount 没有） */
+  manual?: boolean;
+}
+
+/** 结束租赁（收回）记录 */
+export interface MachineReturn {
+  id: string;
+  client: string;
+  start?: string;
+  end?: string;
+  returnedOn: string;
+  doNo: string;
+  by: string;
+  at: string;
 }
 
 export interface Renewal {

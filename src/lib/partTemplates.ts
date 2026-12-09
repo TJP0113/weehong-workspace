@@ -1,9 +1,9 @@
 // 默认零件清单（来自 ITEM.docx）。每种工作表类型对应几组；在工作表里勾选后加入零件清单（状态：待料）。
 // specs：每一组只能选一个（例如机油 4L / 5L / 18L）；pos：位置，可多选，每个位置各加一行。
-import type { WorksheetType } from './types';
+import type { Part, WorksheetType } from './types';
 
 /** kind 'service'：服务 / 工作项目（例如洗车、喷漆、检查线路），勾选后加入维修事项，不进零件清单 */
-export interface TplItem { key: string; name: string; kind?: 'service'; specs?: string[][]; pos?: string[]; hint?: string }
+export interface TplItem { key: string; name: string; kind?: 'service'; specs?: string[][]; pos?: string[]; hint?: string; /** 仓库自己新增的零件 */ code?: string; unit?: string }
 export interface TplGroup { key: string; name: string; items: TplItem[] }
 
 const LR = ['LH', 'RH'];
@@ -89,8 +89,24 @@ export const tplGroupsFor = (types: WorksheetType[]) => {
 /** 规格选好后的零件名称，例如 ENGINE OIL 5L、HEAD LAMP BULB H4 24V */
 export const tplName = (item: TplItem, specs: string[]) => [item.name, ...specs.filter(Boolean)].join(' ');
 
-/** 常用单位（UOM），输入时可直接点选 */
-export const UOMS = ['PCS', 'SET', 'PAIR', 'L', 'BTL', 'CAN', 'KG', 'M', 'ROLL', 'TUBE'];
+/** 常用单位（UOM）的默认值；仓库可以在「仓库 · 常用单位」自己增减（settings/uoms） */
+export const DEFAULT_UOMS = ['PC', 'SET', 'TIN', 'LTR', 'CAN', 'LENGTH'];
+
+/** 零件分类 = 默认清单的组名（大写比较），选了分类的零件会出现在那一组 */
+export const catKey = (s?: string) => (s || '').trim().toUpperCase();
+export const TPL_CATEGORIES = TPL_GROUPS.map((g) => g.name);
+
+/** 把仓库新增、有分类的零件放进对应的组（名字和清单里已有的重复就不再加） */
+export function withCustomParts(groups: TplGroup[], parts: Part[]): TplGroup[] {
+  return groups.map((g) => {
+    const have = new Set(g.items.map((it) => catKey(it.name)));
+    const extra = parts
+      .filter((p) => catKey(p.category) === g.name && !have.has(catKey(p.name)))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((p): TplItem => ({ key: `${g.key}:part:${p.id}`, name: p.name.toUpperCase(), code: p.code, unit: p.unit, hint: p.spec || undefined }));
+    return extra.length ? { ...g, items: [...g.items, ...extra] } : g;
+  });
+}
 
 /** CHECK LIGHTING 和 REPAIR WHEEL BRAKE 现在是工作表类型（不再自动加成维修事项）。
  *  选了这两个类型，默认清单就列出对应的零件，坏的由货仓处理。 */

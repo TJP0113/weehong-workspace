@@ -7,10 +7,12 @@ import { registerSW } from './lib/notify';
 import { applyPrefs } from './lib/prefs';
 import { UiProvider } from './components/ui';
 import { PageError } from './components/PageError';
+import { installCaps } from './lib/caps';
 import './styles.css';
 import { startAutoTranslate } from './lib/autoTranslate';
 
 applyPrefs();
+installCaps();
 window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyPrefs());
 startAutoTranslate();
 if (import.meta.env.PROD) registerSW().catch(() => {});

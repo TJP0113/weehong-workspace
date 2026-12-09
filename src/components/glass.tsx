@@ -4,7 +4,7 @@ import { cloneElement, Fragment, isValidElement, useState, type ReactElement, ty
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { wsTypesLabel, type Worksheet } from '../lib/types';
-import { daysSince, statusOf, inShopDays } from '../lib/utils';
+import { daysSince, fmtDate, statusOf, inShopDays } from '../lib/utils';
 import { Icon } from './Icon';
 import { useSlider } from './motion';
 
@@ -103,9 +103,10 @@ export function DSearch({ value, onChange, placeholder }: { value: string; onCha
   );
 }
 
-export function LimeAdd({ to, onClick, label }: { to?: string; onClick?: () => void; label: string }) {
-  const icon = <Icon name="plus" size={18} stroke={2.4} />;
-  return to ? <Link className="limebtn" to={to} aria-label={label} title={label}>{icon}</Link> : <button className="limebtn" type="button" onClick={onClick} aria-label={label} title={label}>{icon}</button>;
+export function LimeAdd({ to, onClick, label, text, alt }: { to?: string; onClick?: () => void; label: string; /** 显示文字（同一排有两个新增按钮时用，免得分不清） */ text?: boolean; alt?: boolean }) {
+  const icon = <><Icon name="plus" size={18} stroke={2.4} />{text && <span>{label}</span>}</>;
+  const cls = `limebtn ${text ? 'txt' : ''} ${alt ? 'alt' : ''}`;
+  return to ? <Link className={cls} to={to} aria-label={label} title={label}>{icon}</Link> : <button className={cls} type="button" onClick={onClick} aria-label={label} title={label}>{icon}</button>;
 }
 
 export function usePaged<T>(list: T[], per = 8) {
@@ -173,7 +174,7 @@ export function WsCard({ w, late }: { w: Worksheet; late?: boolean }) {
   return (
     <DarkCard to={`/worksheets/${w.id}`}
       plate={w.plate || w.machineCode || '—'} title={w.model || w.no}
-      sub={`${w.customer || ''} · ${closed ? `已结案 ${w.statusSince?.slice(0, 10) || ''}` : `${st.label} · 进厂第 ${inShopDays(w, fields)} 天`}`}
+      sub={`${w.customer || ''} · ${closed ? `已结案 ${w.statusSince ? fmtDate(w.statusSince) : ''}` : `${st.label} · 进厂第 ${inShopDays(w, fields)} 天`}`}
       chips={[wsTypesLabel(w), w.waitingParts && !closed ? `${w.waitingParts} 项待料` : '', w.source?.kind === 'inspection' ? w.source.label.replace(/^验车服务 · /, '') : '']}
       dot={late ? 'var(--red)' : `var(--${st.tone})`} meta={`${st.label} · ${w.assigneeName || '未派工'}`}
       ring={<Ring pct={pct} big={`${pct}%`} small="进度" />} alert={late}

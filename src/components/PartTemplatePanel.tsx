@@ -2,9 +2,12 @@
    一行一项：点一行勾选，在那行下面展开规格 / 位置 / 数量 / 单位 / 型号；各组默认收起，同时只展开一组。
    零件加入零件清单（待料）；服务事项（洗车、喷漆、检查线路等）加入维修事项。 */
 import { useMemo, useState } from 'react';
+import { useApp } from '../lib/app';
+import { useCollection } from '../lib/store';
+import { UomInput } from './UomInput';
 import { Icon } from './Icon';
-import { tplGroupsFor, tplName, UOMS, type TplGroup, type TplItem } from '../lib/partTemplates';
-import type { WorksheetType, WsEntry, WsPart } from '../lib/types';
+import { TPL_CATEGORIES, tplGroupsFor, tplName, withCustomParts, type TplGroup, type TplItem } from '../lib/partTemplates';
+import type { Part, WorksheetType, WsEntry, WsPart } from '../lib/types';
 import type { NewLine } from './AddPartDialog';
 
 type Pick = { specs: string[]; pos: string[]; qty: string; unit: string; note: string };
@@ -16,7 +19,11 @@ const ready = (it: TplItem, p: Pick) => isService(it) || ((it.specs || []).every
 
 /** 勾选状态和加入前的检查；面板底部的按钮用它算出要加入的零件和服务事项。 */
 export function useTplPick(types: WorksheetType[], parts: WsPart[], entries: WsEntry[]) {
-  const groups = useMemo(() => tplGroupsFor(types), [types.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { uoms, general } = useApp();
+  // 仓库新增、选了分类的零件也列进对应的组（旧资料的分类可能是 Repair、Repair Wheel Brake 这种大小写）
+  const catVals = useMemo(() => [...new Set([...TPL_CATEGORIES, ...general.partCategories.filter((c) => TPL_CATEGORIES.includes(c.trim().toUpperCase()))])], [general.partCategories]);
+  const custom = useCollection<Part>('parts', { where: [['category', 'in', catVals]] });
+  const groups = useMemo(() => withCustomParts(tplGroupsFor(types), custom || []), [types.join('|'), custom]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sel, setSel] = useState<Record<string, Pick>>({});
   // 只有一组时直接展开；多组时默认收起，同时只展开一组
   const [open, setOpen] = useState<string | null>(groups.length === 1 ? groups[0].key : null);
@@ -29,7 +36,7 @@ export function useTplPick(types: WorksheetType[], parts: WsPart[], entries: WsE
   const toggle = (it: TplItem) => setSel((s) => {
     const n = { ...s };
     if (n[it.key]) delete n[it.key];
-    else n[it.key] = { specs: (it.specs || []).map((o) => (o.length === 1 ? o[0] : '')), pos: [], qty: '1', unit: 'PCS', note: '' };
+    else n[it.key] = { specs: (it.specs || []).map((o) => (o.length === 1 ? o[0] : '')), pos: [], qty: '1', unit: it.unit?.toUpperCase() || uoms[0] || 'PC', note: '' };
     return n;
   });
   const setSpec = (it: TplItem, i: number, v: string) => setSel((s) => { const p = s[it.key]; const specs = [...p.specs]; specs[i] = v; return { ...s, [it.key]: { ...p, specs } }; });
@@ -38,7 +45,7 @@ export function useTplPick(types: WorksheetType[], parts: WsPart[], entries: WsE
 
   const build = () => {
     const lines: NewLine[] = picked.filter(({ it }) => !isService(it)).flatMap(({ g, it, p }) => {
-      const base = { code: '', name: tplName(it, p.specs), qty: Number(p.qty), unit: p.unit.trim().toUpperCase(), note: [p.note.trim(), it.hint].filter(Boolean).join(' · '), state: 'waiting' as const, category: g.name, tpl: it.key };
+      const base = { code: it.code || '', name: tplName(it, p.specs), qty: Number(p.qty), unit: p.unit.trim().toUpperCase(), note: [p.note.trim(), it.hint].filter(Boolean).join(' · '), state: 'waiting' as const, category: g.name, tpl: it.key };
       return it.pos ? it.pos.filter((x) => p.pos.includes(x)).map((position) => ({ ...base, position })) : [{ ...base, position: '' }];
     });
     const services: TplService[] = picked.filter(({ it }) => isService(it)).map(({ it, p }) => ({ text: [it.name, p.note.trim()].filter(Boolean).join(' · '), tpl: it.key }));
@@ -82,7 +89,7 @@ export function TplList({ t }: { t: TplPick }) {
             ) : (
               <div className="tplfields">
                 <label><span>数量</span><input className="input" type="number" inputMode="decimal" min="0" step="any" value={p.qty} aria-invalid={!qtyOk(p)} onChange={(e) => t.setField(it, 'qty', e.target.value)} /></label>
-                <label><span>单位 UOM</span><input className="input" list="tpl-uom" value={p.unit} onChange={(e) => t.setField(it, 'unit', e.target.value)} /></label>
+                <div className="lbl2"><span>单位 UOM</span><UomInput value={p.unit} onChange={(v) => t.setField(it, 'unit', v)} label={`${it.name} 单位`} /></div>
                 <label className="wide"><span>型号 / 序号</span><input className="input" value={p.note} placeholder="零件型号或 Serial No.（选填）" onChange={(e) => t.setField(it, 'note', e.target.value)} /></label>
               </div>
             )}
@@ -95,7 +102,6 @@ export function TplList({ t }: { t: TplPick }) {
   const isOpen = (g: TplGroup) => t.open === g.key;
   return (
     <div className="tlist">
-      <datalist id="tpl-uom">{UOMS.map((u) => <option key={u} value={u} />)}</datalist>
       {t.groups.map((g) => {
         const done = g.items.filter((it) => t.added.has(it.key)).length;
         const chosen = g.items.filter((it) => t.sel[it.key]).length;

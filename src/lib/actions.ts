@@ -7,9 +7,15 @@ import { assigneesOf, needsSite, type WsLocation, type FieldDef, type Role, type
 import { now, pad, statusOf } from './utils';
 
 export async function nextNo(prefix: 'JS' | 'RO' | 'T' | 'PO') {
-  const y = new Date().getFullYear();
-  // 工作表号由 WS 改为 JS（Job Sheet），计数器沿用 WS-年份，号码接着跑不会重来
-  const n = await store.nextNumber(`${prefix === 'JS' ? 'WS' : prefix}-${y}`);
+  const d = new Date();
+  const y = d.getFullYear();
+  if (prefix === 'JS') {
+    // 工作表号：JS + 年(两位) + 月 + 当月流水号，例如 JS2612-01（每个月从 01 开始）
+    const ym = `${String(y).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const n = await store.nextNumber(`JS-${ym}`);
+    return `JS${ym}-${String(n).padStart(2, '0')}`;
+  }
+  const n = await store.nextNumber(`${prefix}-${y}`);
   return prefix === 'T' ? `T-${y}-${pad(n)}` : `${prefix}-${y}-${pad(n)}`;
 }
 

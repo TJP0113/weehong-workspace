@@ -32,6 +32,7 @@ export default function Rentals() {
   const [src, setSrc] = useState('');
   const [q, setQ] = useState('');
   const [newOrder, setNewOrder] = useState(false);
+  const [newMachine, setNewMachine] = useState(false);
   const all = machines || [];
   const n = (st: string) => all.filter((m) => m.status === st).length;
   const t0 = today();
@@ -44,7 +45,7 @@ export default function Rentals() {
     { k: 'kind', l: '种类', v: (m) => m.kind },
     { k: 'status', l: '状态', v: (m) => m.status },
     { k: 'client', l: '租给 / 地点', v: (m) => m.client || m.location },
-    { k: 'end', l: '租期到期', v: (m) => (m.status === 'rented' ? m.rentEnd : '') },
+    { k: 'end', l: '到期日', v: (m) => (m.status === 'rented' ? m.rentEnd : '') },
     { k: 'service', l: '下次保养', v: (m) => m.nextMaintenance },
   ]);
   const oSort = useSort<RentalOrder>('rent-orders', [
@@ -60,6 +61,7 @@ export default function Rentals() {
       <PageHero label="机械租赁"
         kicker={<span className="datechip">共 {all.length} 台机械 · 资料来自 AutoCount</span>}
         title={<>租出<br /><b>{n('rented')}</b> 台</>}
+        actions={can('rent.order') && <button className="btn ghost" type="button" onClick={() => setNewMachine(true)}><Icon name="plus" />新增机械</button>}
         left={<>
           <AutoCountBanner />
         </>}
@@ -92,7 +94,7 @@ export default function Rentals() {
           {mSort.pill}
         </>}
         {view === 'orders' && oSort.pill}
-        {can('rent.order') && <LimeAdd onClick={() => setNewOrder(true)} label="新租赁订单" />}
+        {can('rent.order') && <LimeAdd text onClick={() => setNewOrder(true)} label="新租赁订单" />}
         {view === 'machines' && pager}
       </>}>
         {!machines || !orders ? <Loading /> : view === 'machines' ? (
@@ -107,6 +109,7 @@ export default function Rentals() {
         )}
       </DarkZone>
       {newOrder && machines && <NewOrderDialog machines={machines} onClose={() => setNewOrder(false)} />}
+      {newMachine && machines && <NewMachineDialog machines={machines} onClose={() => setNewMachine(false)} />}
     </>
   );
 }
@@ -135,8 +138,8 @@ function NewOrderDialog({ machines, onClose }: { machines: Machine[]; onClose: (
     const names = picked.map((x) => x.name).join('、');
     const no = await nextNo('RO');
     await store.add('rentalOrders', { no, client: f.client, customerCode: await customerCodeOf(f.client), machineCode: m.code, machineName: m.name, start: f.start, end: f.end, rate: f.rate, location: f.location, step: 1, mechanic: picked[0]?.id || null, mechanics: picked.map((x) => x.id), mechanicName: names || null, note: '', createdAt: now(), log: [{ step: 0, at: now(), byName: staff!.name, note: names ? `委派${names}检查 ${m.code}` : '' }] });
-    if (picked.length) await Promise.all(picked.map((x) => notify(x.id, `${no} 出租前检查 ${m.code}`, `${f.client} · ${f.start} 起`, `/rentals/${m.code}`)));
-    else await notify({ role: 'mechanic' }, `${no} 出租前检查 ${m.code}`, `${f.client} · ${f.start} 起`, `/rentals/${m.code}`);
+    if (picked.length) await Promise.all(picked.map((x) => notify(x.id, `${no} 出租前检查 ${m.code}`, `${f.client} · ${fmtDate(f.start)} 起`, `/rentals/${m.code}`)));
+    else await notify({ role: 'mechanic' }, `${no} 出租前检查 ${m.code}`, `${f.client} · ${fmtDate(f.start)} 起`, `/rentals/${m.code}`);
     await notify({ role: 'warehouse' }, `${no} 需要开出租前检查工作表`, `${m.code} ${m.name}`, `/rentals/${m.code}`);
     toast('已建立订单，已通知维修员和货仓管理员');
     onClose();
@@ -187,7 +190,7 @@ function MachineRows({ rows, sort, onSort }: { rows: Machine[]; sort?: SortState
           { h: '种类', w: 'minmax(80px, 0.8fr)', m: 'none', cls: 'k', sk: 'kind', c: (m) => m.kind || '—' },
           { h: '状态', w: 'minmax(96px, 0.8fr)', sk: 'status', c: (m) => { const f = rentInfo(m); return <Dot tone={f.st[1]}>{f.st[0]}</Dot>; } },
           { h: '租给 / 地点', w: 'minmax(140px, 1.3fr)', cls: 'k', sk: 'client', c: (m) => m.client || m.location || '公司场地' },
-          { h: '租期', w: 'minmax(110px, 0.9fr)', m: 'side', sk: 'end', c: (m) => { const f = rentInfo(m); return f.rented ? <b className={`num ${f.soon ? 'amber-t' : ''}`}>{f.left < 0 ? `过期 ${-f.left} 天` : `剩 ${f.left} 天`}</b> : <span className="kd">—</span>; } },
+          { h: '到期日', w: 'minmax(110px, 0.9fr)', m: 'side', sk: 'end', c: (m) => { const f = rentInfo(m); return f.rented ? <b className={`num ${f.soon ? 'amber-t' : ''}`} title={f.left < 0 ? `过期 ${-f.left} 天` : `剩 ${f.left} 天`}>{fmtDate(m.rentEnd)}{f.left < 0 && <span className="dlate">过期</span>}</b> : <span className="kd">—</span>; } },
           { h: '来源', w: 'minmax(80px, 0.7fr)', m: 'none', cls: 'k', c: (m) => (m.provider === 'own' ? '本公司' : '供应商') },
         ]} />
       {cur && (() => {
@@ -246,5 +249,52 @@ function OrderRows({ rows, sort, onSort }: { rows: RentalOrder[]; sort?: SortSta
         </Sheet>
       )}
     </>
+  );
+}
+
+/** AutoCount 里没有的机械（例如刚买、借来的），在系统里手动新增。之后 AutoCount 同步不会删掉它。 */
+function NewMachineDialog({ machines, onClose }: { machines: Machine[]; onClose: () => void }) {
+  const { general } = useApp();
+  const { toast } = useUi();
+  const nav = useNavigate();
+  const [f, setF] = useState({ code: '', name: '', kind: general.machineKinds[0] || '', serial: '', provider: 'own' as Machine['provider'], supplierName: '', location: '公司场地' });
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f, v: string) => setF({ ...f, [k]: v });
+  const code = f.code.trim().toUpperCase().replace(/[\/\s]+/g, '-');
+  const dup = !!code && machines.some((m) => m.code.toUpperCase() === code);
+  const ok = !!code && !dup && !!f.name.trim() && (f.provider === 'own' || !!f.supplierName.trim());
+  const save = async () => {
+    setBusy(true);
+    try {
+      await store.set(`machines/${code}`, {
+        code, name: f.name.trim(), kind: f.kind.trim(), serial: f.serial.trim(), provider: f.provider, supplierName: f.provider === 'supplier' ? f.supplierName.trim() : '',
+        status: 'idle', location: f.location.trim() || '公司场地', client: '', rentStart: '', rentEnd: '', rate: '', nextMaintenance: '', manual: true,
+      });
+      toast(`已新增机械 ${code}`);
+      onClose();
+      nav(`/rentals/${code}`);
+    } finally { setBusy(false); }
+  };
+  return (
+    <Modal title="新增机械" sub="AutoCount 里没有的机械可以在这里加入；新增后是「在闲置」" onClose={onClose}>
+      <div className="grid2">
+        <div className="field"><label htmlFor="nm-c">机械代号 *</label><input id="nm-c" className="input" autoFocus value={f.code} onChange={(e) => set('code', e.target.value)} placeholder="例如：EX-12" aria-invalid={dup} />
+          {dup && <span className="small" style={{ color: 'var(--red-ink)' }}>代号 {code} 已经有机械在用</span>}</div>
+        <div className="field"><label htmlFor="nm-k">种类</label><select id="nm-k" className="input" value={f.kind} onChange={(e) => set('kind', e.target.value)}>{general.machineKinds.map((k) => <option key={k} value={k}>{k}</option>)}</select></div>
+      </div>
+      <div className="field"><label htmlFor="nm-n">机械名称 *</label><input id="nm-n" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="例如：KOBELCO SK200" /></div>
+      <div className="field"><label htmlFor="nm-s">系列号码（选填）</label><input id="nm-s" className="input" value={f.serial} onChange={(e) => set('serial', e.target.value)} /></div>
+      <div className="field"><span className="lbl">来源</span>
+        <div className="chips" role="radiogroup" aria-label="来源">
+          {([['own', '本公司'], ['supplier', '供应商']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={f.provider === k} className={`choice ${f.provider === k ? 'on' : ''}`} onClick={() => set('provider', k)}>{l}</button>)}
+        </div>
+      </div>
+      {f.provider === 'supplier' && <div className="field"><label htmlFor="nm-sp">供应商名称 *</label><input id="nm-sp" className="input" value={f.supplierName} onChange={(e) => set('supplierName', e.target.value)} /></div>}
+      <div className="field"><label htmlFor="nm-l">目前地点</label><input id="nm-l" className="input" value={f.location} onChange={(e) => set('location', e.target.value)} /></div>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+        <button className="btn ghost" type="button" onClick={onClose}>取消</button>
+        <button className="btn" type="button" disabled={!ok || busy} onClick={save}>新增机械</button>
+      </div>
+    </Modal>
   );
 }
