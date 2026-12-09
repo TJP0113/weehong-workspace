@@ -13,7 +13,7 @@ export const qCustomersByCode = (text: string, n = 8): Q => ({ where: upperPrefi
 export const customerPhone = (c?: Customer | null) => (c?.phoneOwn || c?.phone || '').trim();
 const digits = (s: string) => (s || '').replace(/\D/g, '').replace(/^6?0/, '');
 
-/** One customer by exact name (a single read; nothing is loaded in bulk). */
+/** One customer by name, ignoring upper / lower case (输入全部大写后，打的名字和 AutoCount 的大小写可能不同). */
 export function findCustomer(name: string): Promise<Customer | null> {
   const n = (name || '').trim();
   if (!n) return Promise.resolve(null);
@@ -22,7 +22,7 @@ export function findCustomer(name: string): Promise<Customer | null> {
     let off: (() => void) | undefined;
     const finish = (c: Customer | null) => { if (done) return; done = true; resolve(c); setTimeout(() => off?.(), 0); };
     try {
-      off = store.watch<Customer>('customers', { where: [['name', '==', n]], limit: 1 }, (rows) => finish(rows[0] || null), () => finish(null));
+      off = store.watch<Customer>('customers', { where: [['nameLower', '==', n.toLowerCase()]], limit: 1 }, (rows) => finish(rows[0] || null), () => finish(null));
     } catch { finish(null); }
     setTimeout(() => finish(null), 5000);
   });

@@ -96,6 +96,15 @@ export function AcImportDialog({ kind, machines, onClose }: { kind: ImportKind; 
           return store.set(`customers/${x.id}`, { ...x.data, importedAt: t }, true);
         }));
       }
+      // 新顾客：之前开单时手打名字的工作表、验车、租赁，补上 AutoCount 编号，顾客页面就能把它们连起来。
+      // 第一次整批导入（很多新顾客）时系统里还没有单，不用找。
+      const fresh = kind === 'customers' ? todo.filter((x) => x.isNew) : [];
+      if (fresh.length && fresh.length <= 200) {
+        for (const [n, x] of fresh.entries()) {
+          setBusy(`连接旧单… ${n + 1} / ${fresh.length}`);
+          await linkOld(x.p.name, x.p.code);
+        }
+      }
       await store.set('settings/imports', { [kind]: { at: t, by: staff!.name, file, total: chosen.length, added: nNew, updated: nUpd } }, true);
       toast(`已导入：新增 ${nNew}，更新 ${nUpd}`);
       onClose();
@@ -168,4 +177,29 @@ export function AcImportDialog({ kind, machines, onClose }: { kind: ImportKind; 
       </div>
     </Modal>
   );
+}
+
+/** 一次性查询（读完就停止监听） */
+function queryOnce<T>(path: string, where: [string, any, any][]): Promise<(T & { id: string })[]> {
+  return new Promise((resolve) => {
+    let off: (() => void) | undefined;
+    let done = false;
+    const finish = (rows: (T & { id: string })[]) => { if (done) return; done = true; resolve(rows); setTimeout(() => off?.(), 0); };
+    off = store.watch<T>(path, { where, limit: 200 }, finish, () => finish([]));
+  });
+}
+
+/** 把这个名字（不分大小写）还没有顾客编号的单，补上 AutoCount 编号 */
+async function linkOld(name: string, code: string) {
+  const names = [...new Set([name, name.toUpperCase()])];
+  const [ws, insp, fleet, rent] = await Promise.all([
+    queryOnce<{ customerCode?: string }>('worksheets', [['customerLower', '==', name.toLowerCase()]]),
+    queryOnce<{ customerCode?: string }>('inspections', [['customer', 'in', names]]),
+    queryOnce<{ customerCode?: string }>('inspFleet', [['customer', 'in', names]]),
+    queryOnce<{ customerCode?: string }>('rentalOrders', [['client', 'in', names]]),
+  ]);
+  const jobs: Promise<void>[] = [];
+  ([['worksheets', ws], ['inspections', insp], ['inspFleet', fleet], ['rentalOrders', rent]] as const).forEach(([col, rows]) =>
+    rows.filter((r) => !r.customerCode).forEach((r) => jobs.push(store.update(`${col}/${r.id}`, { customerCode: code }))));
+  await Promise.all(jobs);
 }

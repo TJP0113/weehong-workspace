@@ -38,7 +38,7 @@ export function demoSeed(): Record<string, any> {
 
   // 顾客精简索引（正式版由 AutoCount 同步）：编号、名字、电话
   ([['宏利建筑工程', '016-772 1390'], ['恒发物流有限公司', '012-718 2045'], ['顺通货运', ''], ['联合运输', '019-701 2268'], ['新柔建筑', '017-765 3321'], ['南方机械租赁', '013-772 8890']] as const).forEach(([n, ph], i) => {
-    D[`customers/300-C${100 + i}`] = { code: `300-C${100 + i}`, name: n, phone: ph, active: true };
+    D[`customers/300-C${100 + i}`] = { code: `300-C${100 + i}`, name: n, nameLower: n.toLowerCase(), phone: ph, active: true };
   });
 
   SEED_PARTS.forEach((p) => { D[`parts/${p[0]}`] = { ...seedPart(p), updatedAt: at(-30, 9, 0), updatedBy: '陈文杰' }; });
