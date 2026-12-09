@@ -4,7 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0E3059" />
-    <link rel="icon" href="/favicon.png" type="image/png" />
+    <!-- 分页图标跟随电脑/手机的深浅色：浅色用彩色标志，深色用白色标志 -->
+    <link rel="icon" id="favicon" href="/favicon.png" type="image/png" />
+    <script>
+      (function () {
+        var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+        if (!mq) return;
+        var set = function () { document.getElementById('favicon').href = mq.matches ? '/favicon-dark.png' : '/favicon.png'; };
+        set();
+        mq.addEventListener ? mq.addEventListener('change', set) : mq.addListener(set);
+      })();
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
