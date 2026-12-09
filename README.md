@@ -50,7 +50,7 @@
 ### 3. Cloudflare Worker（后端）
 
 1. Workers 和 Pages → **KV** → 建立命名空间 `weehong-kv`，记下 ID。
-2. 打开 `worker/wrangler.toml`，填入：KV 的 `id`、`FIREBASE_PROJECT_ID`、`APP_URL`（第 2 步网页网址）。提交到 GitHub。
+2. 打开 `worker/wrangler.jsonc`，填入：KV 的 `id`、`FIREBASE_PROJECT_ID`、`APP_URL`（第 2 步网页网址）。提交到 GitHub。
 3. Workers 和 Pages → 建立 → 导入存储库 → 再选这个仓库一次，项目名称 `weehong-api`，**根目录（Root directory）填 `worker`**，构建命令留空，部署命令 `npx wrangler deploy`。
 4. Worker → 设置 → 变量和机密 → 新增**机密**：
    - `FIREBASE_SERVICE_ACCOUNT` = 服务账号 JSON 文件的**全部内容**
@@ -73,7 +73,7 @@ Worker 的定时任务：每分钟发送通知；每 15 分钟同步 AutoCount�
 
 AutoCount Accounting 需要订阅 **AutoCount On The Go (AOTG)**，并在装 AutoCount 的电脑运行 AOTG Client（要保持开机联网）。
 
-1. 在 `worker/wrangler.toml` 填 `AUTOCOUNT_BASE_URL` 和三个接口路径（按 AOTG 文档），`AUTOCOUNT_MACHINE_GROUPS` 填 AutoCount 里机械所属的物料组。
+1. 在 `worker/wrangler.jsonc` 填 `AUTOCOUNT_BASE_URL` 和三个接口路径（按 AOTG 文档），`AUTOCOUNT_MACHINE_GROUPS` 填 AutoCount 里机械所属的物料组。
 2. Worker 机密：`AUTOCOUNT_API_KEY`、`AUTOCOUNT_USERNAME`、`AUTOCOUNT_PASSWORD`。
 3. 如果 AOTG 的字段名和 `worker/src/autocount.ts` 里猜测的不同，改那里的 `pick(...)`。
 

@@ -1,0 +1,31 @@
+{
+  // 后端（Cloudflare Worker）设定。
+  // 注意：一定要用 .jsonc，不能用 .toml —— 仓库根目录有网页的 wrangler.jsonc，
+  // wrangler 找设定档时会先找 .jsonc，用 .toml 会误用到网页的设定而部署失败。
+  "name": "weehong-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2024-12-01",
+
+  // 定时任务（时间是 UTC；马来西亚时间 = UTC+8）
+  "triggers": { "crons": ["* * * * *", "*/15 * * * *", "0 0 * * *"] },
+
+  "kv_namespaces": [{ "binding": "KV", "id": "2c511ac62cce4c2584c319eef1269e6b" }],
+
+  "vars": {
+    "FIREBASE_PROJECT_ID": "weehong-workspace",
+    // 系统网页网址
+    "APP_URL": "https://weehong-workspace.jptang0113.workers.dev",
+    // AutoCount AOTG：有订阅才填写（留空 = 不同步；没有 AOTG 时用网页上的「从 Excel 导入」）
+    "AUTOCOUNT_BASE_URL": "",
+    "AUTOCOUNT_AUTH_PATH": "/api/public/v1/Authenticate",
+    "AUTOCOUNT_ITEMS_PATH": "/api/public/v1/StockItem/GetStockItem",
+    "AUTOCOUNT_DEBTORS_PATH": "/api/public/v1/Debtor/GetDebtor",
+    // AutoCount 里属于“机械”的物料组（Item Group），用逗号分开
+    "AUTOCOUNT_MACHINE_GROUPS": "MACHINE"
+  }
+
+  // 机密变量（用 Cloudflare 网页或 `wrangler secret put` 设定，不写在这里）：
+  // FIREBASE_SERVICE_ACCOUNT  ← Firebase 服务账号 JSON 的全部内容
+  // GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET  ← Google Drive / 日历用的 OAuth 客户端
+  // AUTOCOUNT_API_KEY / AUTOCOUNT_USERNAME / AUTOCOUNT_PASSWORD
+}
