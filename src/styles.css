@@ -1349,13 +1349,14 @@ html.maint, html.maint body { background: #132B4E !important; }
 .impmap .input { height: 40px; }
 
 /* 复制按钮：跟在资料后面，平时淡淡的，复制后变成绿色勾 */
-.copybtn { display: inline-grid; place-items: center; width: 28px; height: 28px; margin: -6px -4px -6px 4px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: 0.45; cursor: pointer; vertical-align: middle; flex: none; }
+.copybtn { display: inline-grid; place-items: center; width: 28px; height: 28px; margin: -6px 2px -6px -4px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: 0.45; cursor: pointer; vertical-align: middle; flex: none; }
 .copybtn:hover, .copybtn:focus-visible { opacity: 1; background: rgba(127, 140, 160, 0.18); }
 .copybtn.done { opacity: 1; color: var(--green, #1F9D55); }
 @media (hover: none) { .copybtn { opacity: 0.6; } }
 .cphead { display: inline-flex; align-items: center; gap: 2px; }
 /* 资料格里的复制按钮紧跟在资料后面；资料太长换行时，按钮还是贴在资料旁边，不会掉到下一行 */
 dl.kv dd:has(> .copybtn), .infochip b:has(> .copybtn) { display: flex; align-items: center; gap: 2px; }
-dl.kv dd > .copybtn, .infochip b > .copybtn { margin: -4px 0 -4px 2px; }
+/* 复制按钮放在资料的前面 */
+dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; margin: -4px 2px -4px -6px; }
 /* 大标题（顾客名称）：复制按钮放在名字的右上角 */
-.cphero .copybtn { vertical-align: top; margin: 0.05em 0 0 6px; }
+.cphero .copybtn { vertical-align: middle; margin: 0 6px 0 -6px; }

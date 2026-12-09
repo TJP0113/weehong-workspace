@@ -38,7 +38,7 @@ export function RemarkField({ w, dark }: { w: Worksheet; dark?: boolean }) {
   );
   return (
     <span className="remarkview">
-      <span style={{ overflowWrap: 'anywhere' }}>{w.remark || '—'}<CopyBtn text={w.remark} what="DO 号码" />{w.remark && w.remarkBy ? <span className="muted small">　{w.remarkBy} 填写</span> : null}</span>
+      <span style={{ overflowWrap: 'anywhere' }}><CopyBtn text={w.remark} what="DO 号码" />{w.remark || '—'}{w.remark && w.remarkBy ? <span className="muted small">　{w.remarkBy} 填写</span> : null}</span>
       {canEdit && <button type="button" className="linkbtn" onClick={() => { setV(w.remark || ''); setEdit(true); }}>{w.remark ? '修改' : '填写'}</button>}
     </span>
   );

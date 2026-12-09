@@ -118,7 +118,7 @@ export default function CustomerDetail() {
       </div>
       <section className="hero home-hero nophoto" aria-label="顾客概要">
         <div className="hero-col">
-          <h1 className="cphero" style={{ fontSize: 'clamp(2rem, 6vw, 3.4rem)', lineHeight: 1.05, wordBreak: 'break-word' }}>{name}<CopyBtn text={name} what="顾客名称" /></h1>
+          <h1 className="cphero" style={{ fontSize: 'clamp(2rem, 6vw, 3.4rem)', lineHeight: 1.05, wordBreak: 'break-word' }}><CopyBtn text={name} what="顾客名称" />{name}</h1>
           <div className="chips">
             <div className="infochip"><span>AutoCount 电话</span><b className="num">{cust?.phone || '—'}<CopyBtn text={cust?.phone} what="电话" /></b></div>
             {cust?.phoneOwn && <div className="infochip"><span>WhatsApp（本系统）</span><b className="num">{cust.phoneOwn}<CopyBtn text={cust.phoneOwn} what="电话" /></b></div>}
