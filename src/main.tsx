@@ -6,6 +6,7 @@ import { AppProvider } from './lib/app';
 import { registerSW } from './lib/notify';
 import { applyPrefs } from './lib/prefs';
 import { UiProvider } from './components/ui';
+import { PageError } from './components/PageError';
 import './styles.css';
 import { startAutoTranslate } from './lib/autoTranslate';
 
@@ -16,6 +17,7 @@ if (import.meta.env.PROD) registerSW().catch(() => {});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <PageError root>
     <BrowserRouter>
       <AppProvider>
         <UiProvider>
@@ -23,5 +25,6 @@ createRoot(document.getElementById('root')!).render(
         </UiProvider>
       </AppProvider>
     </BrowserRouter>
+    </PageError>
   </StrictMode>,
 );

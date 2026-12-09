@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { PageError } from './components/PageError';
 import { Loading } from './components/ui';
 import { useApp } from './lib/app';
 import { lazyPage } from './lib/lazyPage';
@@ -36,6 +37,7 @@ export default function App() {
   return (
     <Layout>
       {/* each page is its own file, loaded the first time it is opened */}
+      <PageError key={loc.pathname}>
       <Suspense fallback={<Loading page />}>
       <Routes>
         <Route path="/" element={<Home />} />
@@ -57,6 +59,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
+      </PageError>
     </Layout>
   );
 }
