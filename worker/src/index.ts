@@ -29,8 +29,29 @@ async function googleStep(env: Env, name: string, fn: () => Promise<any>) {
   }
 }
 
+/** 允许的网页网址：APP_URL（正式网址）加上 EXTRA_ORIGINS（用逗号分开，例如换网域期间的旧网址） */
+function allowedOrigin(env: Env, origin: string | null) {
+  const list = [env.APP_URL, ...(env.EXTRA_ORIGINS || '').split(',')].map((x) => x.trim().replace(/\/$/, '')).filter(Boolean);
+  return origin && list.includes(origin) ? origin : env.APP_URL;
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
+    const res = await handle(req, env);
+    // 用登录凭证（Bearer）验证身份，不用 cookie；这里只决定哪些网址的网页可以呼叫后端
+    const h = new Headers(res.headers);
+    h.set('access-control-allow-origin', allowedOrigin(env, req.headers.get('origin')));
+    h.set('vary', 'Origin');
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+  },
+
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    return scheduledJobs(event, env, ctx);
+  },
+};
+
+async function handle(req: Request, env: Env): Promise<Response> {
+  {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(env) });
     const bearer = req.headers.get('authorization')?.replace(/^Bearer /, '') || null;
@@ -76,9 +97,11 @@ export default {
     } catch (e: any) {
       return json(env, { error: e.message || String(e) }, e.status || 500);
     }
-  },
+  }
+}
 
-  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+async function scheduledJobs(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+  {
     if (event.cron === '* * * * *') {
       ctx.waitUntil(sendPending(env).catch((e) => console.error('push', e)));
     } else if (event.cron === '*/15 * * * *') {
@@ -91,5 +114,5 @@ export default {
     } else if (event.cron === '0 0 * * *') {
       ctx.waitUntil(dailyReminders(env).then(() => sendPending(env)).catch((e) => console.error('daily', e)));
     }
-  },
-};
+  }
+}

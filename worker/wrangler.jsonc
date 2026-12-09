@@ -13,8 +13,10 @@
 
   "vars": {
     "FIREBASE_PROJECT_ID": "weehong-workspace",
-    // 系统网页网址
-    "APP_URL": "https://weehong-workspace.jptang0113.workers.dev",
+    // 系统网页的正式网址（通知、日历里的链接都用它）
+    "APP_URL": "https://workspace.weehong.co",
+    // 其他也可以用的网页网址（逗号分开）：公司网域设好前，先用 Cloudflare 给的网址
+    "EXTRA_ORIGINS": "https://weehong-workspace.dark-mouse-aba8.workers.dev",
     // AutoCount AOTG：有订阅才填写（留空 = 不同步；没有 AOTG 时用网页上的「从 Excel 导入」）
     "AUTOCOUNT_BASE_URL": "",
     "AUTOCOUNT_AUTH_PATH": "/api/public/v1/Authenticate",

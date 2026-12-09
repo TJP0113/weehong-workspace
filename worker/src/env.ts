@@ -3,6 +3,8 @@ export interface Env {
   FIREBASE_PROJECT_ID: string;
   FIREBASE_SERVICE_ACCOUNT: string;
   APP_URL: string;
+  /** 其他也可以呼叫后端的网页网址（逗号分开），例如换网域期间的 workers.dev 网址 */
+  EXTRA_ORIGINS?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   AUTOCOUNT_BASE_URL?: string;
