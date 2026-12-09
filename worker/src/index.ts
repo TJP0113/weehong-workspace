@@ -1,4 +1,3 @@
-import { voiceJobs } from './ai';
 import { syncAutoCount } from './autocount';
 import { syncCalendar } from './calendar';
 import { archiveClosed } from './drive';
@@ -43,10 +42,6 @@ export default {
         const events = await syncCalendar(env);
         const archived = await archiveClosed(env);
         return json(env, { events, archived });
-      }
-      if (url.pathname === '/api/ai/voice-jobs' && req.method === 'POST') {
-        await staffOf(env, bearer);
-        return json(env, await voiceJobs(env, await req.json()));
       }
       if (url.pathname === '/api/push/test' && req.method === 'POST') {
         const u = await staffOf(env, bearer);

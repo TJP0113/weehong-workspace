@@ -22,7 +22,6 @@ import type { TplService } from '../components/PartTemplatePanel';
 import { checkEntriesFor, TPL_GROUPS, tplGroupsFor } from '../lib/partTemplates';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
-import { useVoiceNotes, VoiceBar, VoiceButton, VoiceDraft } from '../components/VoiceNotes';
 import { BackButton } from '../components/BackButton';
 import { HeroVehicle } from '../components/TruckArt';
 import { RemarkField } from '../components/RemarkField';
@@ -83,7 +82,6 @@ export default function WorksheetDetail() {
   const photoTarget = useRef<'draft' | 'edit' | 'gallery'>('gallery');
   const [draftPhotos, setDraftPhotos] = useState<EntryPhoto[]>([]);
   const [needConfirm, setNeedConfirm] = useState(false);
-  const voice = useVoiceNotes((m) => toast(m));
   const [uploading, setUploading] = useState(0);
   const [editId, setEditId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
@@ -223,15 +221,6 @@ export default function WorksheetDetail() {
         toast(`已加入，工作表改为「${statusOf(statuses, 'waiting_customer').label}」，已通知${roleLabel(statusOf(statuses, 'waiting_customer').owner)}`, undo);
       } else toast('已加入，等顾客确认');
     }
-  };
-  // 讲话变维修事项：一条一条加入，不预先打勾；需顾客确认的开关同样适用
-  const addVoiceLines = async (lines: string[]) => {
-    for (const l of lines) await addEntry(ws.id, staff!, l, [], needConfirm);
-    if (needConfirm) {
-      setNeedConfirm(false);
-      if (ws.status === 'repairing') await changeStatus(ws, 'waiting_customer', staff!, statuses, '有维修事项要等顾客确认');
-    }
-    toast(`已加入 ${lines.length} 条维修事项`);
   };
   const canAnswer = !closed && (role === 'admin' || role === 'clerk' || role === 'mechanic');
   const answer = async (e: WsEntry, ok: boolean) => {
@@ -418,20 +407,14 @@ export default function WorksheetDetail() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><h2 id="log-h">维修事项</h2>{pendingConfirm > 0 && <span className="tag amber">{pendingConfirm} 项待顾客确认</span>}{undecided > 0 && <span className="tag">{undecided} 项还没判断要不要修</span>}</div>
             {can('ws.entry') && !closed && (
               <form className="entryform" onSubmit={(e) => { e.preventDefault(); send(); }}>
-                {voice.phase === 'rec' || voice.phase === 'busy' ? <VoiceBar v={voice} /> : <>
-                <input value={text} onChange={(e) => setText(e.target.value)} placeholder="输入或按麦克风讲出维修事项…" aria-label="新增维修事项" />
+                <input value={text} onChange={(e) => setText(e.target.value)} placeholder="输入维修事项…" aria-label="新增维修事项" />
                 {thumbs(draftPhotos, (p) => setDraftPhotos((x) => x.filter((y) => y.path !== p.path)))}
                 {uploading > 0 && photoTarget.current === 'draft' && <span className="small muted">上传中…</span>}
-                </>}
-                <VoiceButton v={voice} />
-                {voice.phase !== 'rec' && voice.phase !== 'busy' && <>
                 <button className="iconbtn" type="button" aria-label="拍照或上传照片，放在这条维修事项" onClick={() => pickPhoto('draft')}><Icon name="camera" /></button>
                 <button className={`btn sm confirmtoggle ${needConfirm ? 'on' : ''}`} type="button" aria-pressed={needConfirm} title="这条维修事项要先问过顾客" onClick={() => setNeedConfirm(!needConfirm)}>{needConfirm && <Icon name="check" size={13} stroke={3} />}需顾客确认</button>
                 <button className="btn" type="submit" disabled={uploading > 0 || (!text.trim() && !draftPhotos.length)}>新增</button>
-                </>}
               </form>
             )}
-            {can('ws.entry') && !closed && <VoiceDraft v={voice} onAdd={addVoiceLines} />}
             {!entries ? <Loading n={2} /> : entries.length === 0 ? <p className="muted">还没有维修事项</p> : entries.filter((e) => !e.tpl?.startsWith('check:')).map((e) => (
               <article key={e.id} className={`sub job ${e.need === 'no' ? 'notneeded' : e.need === 'yes' ? 'needed' : ''}`} style={{ display: 'flex', gap: 12 }}>
                 <div className="avatar notranslate sm">{initial(e.byName)}</div>

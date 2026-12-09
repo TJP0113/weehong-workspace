@@ -11,10 +11,6 @@ crons = ["* * * * *", "*/15 * * * *", "0 0 * * *"]
 binding = "KV"
 id = "REPLACE_WITH_YOUR_KV_ID"
 
-# Workers AI：讲话变维修事项（免费额度每天 10,000 Neurons，用完当天会报错，不会自动收费）
-[ai]
-binding = "AI"
-
 [vars]
 FIREBASE_PROJECT_ID = "REPLACE_WITH_FIREBASE_PROJECT_ID"
 # 系统网页网址（Cloudflare Pages 给的网址）
