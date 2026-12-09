@@ -12,7 +12,8 @@ export function useAutoCountStatus() {
 export function AutoCountBanner() {
   const ac = useAutoCountStatus();
   if (!ac || DEMO) return null;
-  if (!ac.configured) return <Banner tone="blue" title="AutoCount 还没连接">机械和顾客资料要从 AutoCount 同步。请按部署说明设定 AutoCount 连接。</Banner>;
+  // 没有订阅 AOTG：用「从 Excel 导入」更新机械和顾客，不用提示
+  if (!ac.configured) return null;
   if (ac.lastError && (!ac.lastSuccess || ac.lastRun! > ac.lastSuccess)) return <Banner tone="amber" title="AutoCount 同步失败">最后成功同步是 {ac.lastSuccess ? fmtTime(ac.lastSuccess) : '从未'}，机械资料可能不是最新。装有 AutoCount 的电脑可能关机了。（{ac.lastError}）</Banner>;
   return null;
 }

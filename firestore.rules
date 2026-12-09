@@ -44,6 +44,9 @@ service cloud.firestore {
       // 顾客精简索引由 AutoCount 同步（Worker 用服务帐号写入，不经过这里），网页只读。
       // 唯一例外：任何员工都可以补上 / 修改本系统自己的 WhatsApp 电话。
       allow read: if staff();
+      // 没订阅 AOTG：管理员从 AutoCount 导出的 Excel 导入（不能动本系统自己的 WhatsApp 电话）
+      allow create: if isAdmin();
+      allow update: if isAdmin() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['phoneOwn', 'phoneOwnBy', 'phoneOwnAt']);
       allow update: if staff() && only(['phoneOwn', 'phoneOwnBy', 'phoneOwnAt'])
         && request.resource.data.phoneOwn is string && request.resource.data.phoneOwn.size() <= 40
         && request.resource.data.phoneOwnBy is string && request.resource.data.phoneOwnAt is string;
@@ -60,6 +63,9 @@ service cloud.firestore {
       allow update: if staff() && only(['status', 'location', 'client', 'rentStart', 'rentEnd', 'rate', 'nextMaintenance']);
       // AutoCount 没有的机械，可以在系统里手动新增（manual = true）；之后同步不会删掉它
       allow create: if can('rent.order', ['admin']) && request.resource.data.manual == true;
+      // 从 AutoCount 导出的 Excel 导入：新增，或只更新机械本身的资料（不动出租状态）
+      allow create: if isAdmin() && request.resource.data.source == 'excel';
+      allow update: if isAdmin() && only(['name', 'kind', 'serial', 'provider', 'supplierName', 'importedAt']);
       allow delete: if isAdmin() && resource.data.get('manual', false) == true;
       // 结束租赁（收回）记录：文员填 DO 号码
       match /returns/{r} {

@@ -17,6 +17,7 @@ import { customerCodeOf } from '../lib/customers';
 import { RATE_LABEL, type Machine, type RentRate, type RentalOrder, type Staff, type Tone } from '../lib/types';
 import { daysBetween, fmtDate, fmtMD, includesAny, now, today } from '../lib/utils';
 import { AutoCountBanner } from '../components/AutoCountBanner';
+import { AcImportDialog } from '../components/AcImportDialog';
 
 export const M_STATUS: Record<string, [string, Tone]> = { rented: ['在出租', 'blue'], idle: ['在闲置', 'grey'], repair: ['在维修', 'amber'] };
 
@@ -24,7 +25,8 @@ export const M_STATUS: Record<string, [string, Tone]> = { rented: ['在出租', 
 const kindNames = (k?: string) => (k ? [k, tr(k, 'en'), tr(k, 'ms')] : []);
 
 export default function Rentals() {
-  const { can } = useApp();
+  const { can, role } = useApp();
+  const [importing, setImporting] = useState(false);
   const machines = useCollection<Machine>('machines', { orderBy: ['code', 'asc'] });
   const orders = useCollection<RentalOrder>('rentalOrders', { where: [['step', '<=', 3]] });
   const [view, setView] = useBackState<'machines' | 'orders'>('rent.view', 'machines');
@@ -59,9 +61,12 @@ export default function Rentals() {
   return (
     <>
       <PageHero label="机械租赁"
-        kicker={<span className="datechip">共 {all.length} 台机械 · 资料来自 AutoCount</span>}
+        kicker={<span className="datechip">共 {all.length} 台机械</span>}
         title={<>租出<br /><b>{n('rented')}</b> 台</>}
-        actions={can('rent.order') && <button className="btn ghost" type="button" onClick={() => setNewMachine(true)}><Icon name="plus" />新增机械</button>}
+        actions={<>
+          {can('rent.order') && <button className="btn ghost" type="button" onClick={() => setNewMachine(true)}><Icon name="plus" />新增机械</button>}
+          {role === 'admin' && <button className="btn ghost" type="button" onClick={() => setImporting(true)}><Icon name="folder" />从 Excel 导入</button>}
+        </>}
         left={<>
           <AutoCountBanner />
         </>}
@@ -109,6 +114,7 @@ export default function Rentals() {
         )}
       </DarkZone>
       {newOrder && machines && <NewOrderDialog machines={machines} onClose={() => setNewOrder(false)} />}
+      {importing && machines && <AcImportDialog kind="machines" machines={machines} onClose={() => setImporting(false)} />}
       {newMachine && machines && <NewMachineDialog machines={machines} onClose={() => setNewMachine(false)} />}
     </>
   );
