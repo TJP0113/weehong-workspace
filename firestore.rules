@@ -6,8 +6,13 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function email() { return request.auth.token.email.lower(); }
     function me() { return get(/databases/$(database)/documents/users/$(email())).data; }
-    function staff() { return request.auth != null && request.auth.token.email_verified == true
+    // 在人员名单里、而且还在职
+    function active() { return request.auth != null && request.auth.token.email_verified == true
       && exists(/databases/$(database)/documents/users/$(email())) && me().active == true; }
+    // 维护模式：管理员在「设置 · 网站维护」开启后，除了管理员，其他人不能读写任何资料
+    function maintPath() { return /databases/$(database)/documents/settings/maintenance; }
+    function maint() { return exists(maintPath()) && get(maintPath()).data.get('on', false) == true; }
+    function staff() { return active() && (me().role == 'admin' || !maint()); }
     function role() { return me().role; }
     function isAdmin() { return staff() && role() == 'admin'; }
     function roleIn(list) { return staff() && role() in list; }
@@ -21,12 +26,14 @@ service cloud.firestore {
       allow read: if staff() || (request.auth != null && id == email());
       allow create, delete: if can('users.edit', ['admin']);
       // 自己只能更新登录时间、通知偏好和自己的默认排序；其余由有「人员与角色」权限的人改
-      allow update: if can('users.edit', ['admin']) || (staff() && id == email() && only(['lastLogin', 'notify', 'sortDefaults']));
+      allow update: if can('users.edit', ['admin']) || (staff() && id == email() && only(['lastLogin', 'notify', 'sortDefaults']))
+        || (active() && id == email() && only(['lastLogin']));
     }
     match /settings/{id} {
-      allow read: if staff();
-      // 角色权限表属于「人员与角色」；其他设置属于「设置」
-      allow write: if id == 'permissions' ? can('users.edit', ['admin']) : can('settings.edit', ['admin']);
+      // 维护模式的开关每个员工都要读得到，才知道要显示维护页面
+      allow read: if staff() || (id == 'maintenance' && active());
+      // 角色权限表属于「人员与角色」；维护模式只有管理员能开关；其他设置属于「设置」
+      allow write: if id == 'permissions' ? can('users.edit', ['admin']) : id == 'maintenance' ? isAdmin() : can('settings.edit', ['admin']);
     }
     match /counters/{id} {
       allow read, write: if staff();

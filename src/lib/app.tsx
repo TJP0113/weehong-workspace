@@ -2,8 +2,8 @@ import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut as fbS
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_FIELDS, DEFAULT_GENERAL, DEFAULT_PERMISSIONS, DEFAULT_POSITIONS, DEFAULT_STATUSES } from './defaults';
 import { DEMO, auth } from './firebase';
-import { store, useDoc } from './store';
-import type { FieldDef, GeneralSettings, Perm, Permissions, PositionGroup, Role, Staff, StatusDef } from './types';
+import { retryReads, store, useDoc, useReadErrors } from './store';
+import type { FieldDef, GeneralSettings, Maintenance, Perm, Permissions, PositionGroup, Role, Staff, StatusDef } from './types';
 import { now } from './utils';
 
 interface AppCtx {
@@ -17,6 +17,8 @@ interface AppCtx {
   positions: PositionGroup[];
   permissions: Permissions;
   general: GeneralSettings;
+  /** 维护模式；没开就是 { on: false } */
+  maintenance: Maintenance;
   signIn: (demoEmail?: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -59,6 +61,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const sPositions = useDoc<{ list: PositionGroup[] }>(authUser ? 'settings/positions' : null);
   const sPerms = useDoc<Permissions>(authUser ? 'settings/permissions' : null);
   const sGeneral = useDoc<GeneralSettings>(authUser ? 'settings/general' : null);
+  const sMaint = useDoc<Maintenance>(authUser ? 'settings/maintenance' : null);
+  // 维护开关读不到（例如规则还没部署）就当作没开，不能让系统卡在载入
+  const maintFailed = useReadErrors().some((e) => e.path === 'settings/maintenance');
+  const maintOn = !!sMaint?.on;
+  // 维护结束：刚才被拒绝的读取全部重试
+  useEffect(() => { if (!maintOn) retryReads(); }, [maintOn]);
 
   const staff = staffDoc && staffDoc.active ? (staffDoc as Staff) : null;
 
@@ -84,7 +92,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const permissions = { ...DEFAULT_PERMISSIONS, ...(sPerms || {}) } as Permissions;
     const role = staff?.role ?? null;
     return {
-      ready: authReady && (!authUser || staffDoc !== undefined),
+      ready: authReady && (!authUser || (staffDoc !== undefined && (sMaint !== undefined || maintFailed))),
       authUser,
       staff,
       role,
@@ -94,6 +102,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       positions: sPositions?.list ?? DEFAULT_POSITIONS,
       permissions,
       general: { ...DEFAULT_GENERAL, ...(sGeneral || {}) },
+      maintenance: { on: false, ...(sMaint || {}) },
       async signIn(demoEmail) {
         if (DEMO) {
           sessionStorage.setItem(DEMO_KEY, demoEmail!);
@@ -109,7 +118,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await fbSignOut(auth!);
       },
     };
-  }, [authReady, authUser, staff, staffDoc, sFields, sStatuses, sPositions, sPerms, sGeneral]);
+  }, [authReady, authUser, staff, staffDoc, sFields, sStatuses, sPositions, sPerms, sGeneral, sMaint, maintFailed]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

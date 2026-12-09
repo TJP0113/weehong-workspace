@@ -15,6 +15,10 @@ async function staffOf(env: Env, token: string | null, roles?: string[]) {
   const u: any = await getDoc(env, `users/${email}`);
   if (!u || !u.active) throw Object.assign(new Error('不在人员名单'), { status: 403 });
   if (roles && !roles.includes(u.role)) throw Object.assign(new Error('你的角色没有这个权限'), { status: 403 });
+  if (u.role !== 'admin') {
+    const m: any = await getDoc(env, 'settings/maintenance').catch(() => null);
+    if (m?.on) throw Object.assign(new Error('系统维护中，请稍后再试'), { status: 503 });
+  }
   return u;
 }
 

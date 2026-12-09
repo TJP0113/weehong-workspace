@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { PageError } from './components/PageError';
+import MaintenancePage from './pages/MaintenancePage';
 import { Loading } from './components/ui';
 import { useApp } from './lib/app';
 import { lazyPage } from './lib/lazyPage';
@@ -27,11 +28,13 @@ const Worksheets = lazyPage(() => import('./pages/Worksheets'));
 const NotFound = lazyPage(() => import('./pages/NotFound'));
 
 export default function App() {
-  const { ready, authUser, staff, can } = useApp();
+  const { ready, authUser, staff, can, maintenance } = useApp();
   const loc = useLocation();
   if (!ready) return <Loading page />;
   if (!authUser) return <Login />;
   if (!staff) return <NoAccess />;
+  // 维护模式：管理员以外只看到维护页面（数据库规则也同样挡住读写）
+  if (maintenance.on && staff.role !== 'admin') return <MaintenancePage />;
   if (loc.pathname.endsWith('/print')) {
     return <Suspense fallback={<Loading page />}><Routes><Route path="/worksheets/:id/print" element={<PrintWorksheet />} /></Routes></Suspense>;
   }

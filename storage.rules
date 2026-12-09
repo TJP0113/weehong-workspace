@@ -4,7 +4,11 @@ service firebase.storage {
     function staff() {
       return request.auth != null && request.auth.token.email_verified == true
         && firestore.exists(/databases/(default)/documents/users/$(request.auth.token.email.lower()))
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.token.email.lower())).data.active == true;
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.token.email.lower())).data.active == true
+        // 维护模式开启时只有管理员能上传和看照片
+        && (firestore.get(/databases/(default)/documents/users/$(request.auth.token.email.lower())).data.role == 'admin'
+          || !firestore.exists(/databases/(default)/documents/settings/maintenance)
+          || firestore.get(/databases/(default)/documents/settings/maintenance).data.get('on', false) != true);
     }
     // 验车 Fail Report：照片或 PDF
     match /inspections/{id}/{file} {

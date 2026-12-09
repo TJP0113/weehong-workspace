@@ -14,6 +14,7 @@ import { useSlider } from './motion';
 import { UpdateNotice } from './UpdateNotice';
 import { ReadErrorBar } from './ReadErrorBar';
 import { OfflineBar } from './OfflineBar';
+import { MaintBar } from './MaintBar';
 import { useUi } from './ui';
 
 export function useMyNotifications() {
@@ -124,6 +125,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
       {/* keyed by page so each page change gets one short fade; filters inside a page don't */}
+      <MaintBar />
       <OfflineBar />
       <ReadErrorBar />
       <main className="main" key={loc.pathname}>{children}</main>

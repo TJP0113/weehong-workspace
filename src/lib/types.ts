@@ -446,3 +446,6 @@ export const PERM_GROUPS: { group: string; items: { key: Perm; label: string }[]
 
 export type Permissions = Record<Perm, Role[]>;
 
+
+/** 网站维护模式（settings/maintenance）：开启后只有管理员能使用系统 */
+export interface Maintenance { on: boolean; message?: string; until?: string; by?: string; byName?: string; at?: string }

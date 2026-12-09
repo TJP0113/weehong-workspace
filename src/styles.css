@@ -1278,3 +1278,33 @@ span.needbtn { cursor: default; }
 @media (max-width: 640px) { .pagenote { margin: 24px auto; padding: 22px; } .pagenote-acts .btn { flex: 1 1 auto; justify-content: center; } }
 /* 出错的提示条 */
 .toast.error { background: #3A1012; color: #FFE9EA; }
+
+/* 维护模式：员工看到的页面 */
+html.maint, html.maint body { background: #132B4E !important; }
+.maintwrap { position: fixed; inset: 0; overflow-y: auto; z-index: 50; display: grid; place-items: center; padding: 24px; background: linear-gradient(160deg, rgba(8, 26, 52, 0.92), rgba(14, 48, 89, 0.86)); }
+.maintcard { width: 100%; max-width: 480px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 40px 32px 28px; border-radius: 28px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); color: #F1F4F9; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35); }
+.maintlogo { height: 56px; width: auto; opacity: 0.95; }
+.maintgear { width: 64px; height: 64px; margin: 10px 0 4px; border-radius: 50%; border: 3px dashed #D2F45C; display: grid; place-items: center; animation: maintturn 12s linear infinite; }
+.maintgear i { width: 22px; height: 22px; border-radius: 50%; background: #D2F45C; }
+@keyframes maintturn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .maintgear { animation: none; } }
+.maintcard h1 { margin: 0; font-size: 1.9rem; letter-spacing: 0.02em; color: #fff; }
+.maintmsg { margin: 0; font-size: 1.05rem; line-height: 1.7; white-space: pre-wrap; max-width: 36ch; }
+.maintuntil { margin: 0; padding: 8px 16px; border-radius: 999px; background: rgba(210, 244, 92, 0.14); color: #E6FA9E; }
+.maintuntil b { color: #D2F45C; }
+.mainthint { margin: 4px 0 0; font-size: 0.88rem; line-height: 1.6; color: rgba(241, 244, 249, 0.68); max-width: 38ch; }
+.maintfoot { margin-top: 12px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.12); align-self: stretch; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: rgba(241, 244, 249, 0.75); }
+.maintfoot .btn.ghost { background: rgba(255, 255, 255, 0.1) !important; color: #fff; border-color: rgba(255, 255, 255, 0.22); }
+@media (max-width: 480px) { .maintcard { padding: 32px 22px 22px; } .maintcard h1 { font-size: 1.6rem; } }
+
+/* 维护模式：管理员顶部提醒、设置页状态 */
+.maintbar { display: flex; align-items: center; gap: 12px; margin: 0 auto 16px; width: min(100% - 32px, var(--maxw, 1240px)); padding: 10px 10px 10px 14px; border-radius: 18px; background: #0E3059; color: #F1F4F9; border: 1px solid rgba(210, 244, 92, 0.5); box-shadow: 0 10px 30px rgba(4, 16, 40, 0.25); position: relative; z-index: 5; }
+.maintbar .small { color: rgba(241, 244, 249, 0.75); }
+.maintbar-icon { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #D2F45C; color: #0B1A30; }
+@media (max-width: 640px) { .maintbar .small { display: none; } }
+.maintbar .btn { flex: none; background: #D2F45C !important; color: #0B1A30 !important; }
+.maintstate { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--green-bg); color: var(--green-ink); border: 1px solid var(--line); }
+.maintstate.on { background: #0E3059; color: #F1F4F9; }
+.maintstate .small { opacity: 0.8; }
+.maintdot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--green); }
+.maintstate.on .maintdot { background: #D2F45C; box-shadow: 0 0 0 4px rgba(210, 244, 92, 0.25); }
