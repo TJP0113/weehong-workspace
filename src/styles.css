@@ -1310,3 +1310,9 @@ html.maint, html.maint body { background: #132B4E !important; }
 /* 自动保存的输入栏：下方一行小字说明，不用按钮 */
 .autosavehint { font-size: 0.78rem; color: var(--ink3, var(--ink2)); opacity: 0.8; }
 .remarkedit .input.dark + .autosavehint { color: rgba(241, 244, 249, 0.6); }
+
+/* 右上角账号选单浮在页面内容上面：用几乎不透明的底色 + 模糊，下面的标题和按钮不会透出来叠在一起 */
+.usermenu .menu { z-index: 40; }
+[data-theme='glass'] .usermenu .menu { background: rgba(243, 246, 251, 0.97); -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2); border-color: rgba(255, 255, 255, 0.8); box-shadow: 0 18px 50px rgba(4, 16, 40, 0.32); }
+[data-theme='glass'] .usermenu .menu .btn.ghost { background: rgba(11, 26, 48, 0.04); }
+[data-theme='glass'] .usermenu .menu .btn.ghost:hover { background: rgba(11, 26, 48, 0.09); }
