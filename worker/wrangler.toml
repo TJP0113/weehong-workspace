@@ -9,10 +9,10 @@ crons = ["* * * * *", "*/15 * * * *", "0 0 * * *"]
 # 第 3 步建立 KV 后，把 id 换成你的 KV ID
 [[kv_namespaces]]
 binding = "KV"
-id = "REPLACE_WITH_YOUR_KV_ID"
+id = "2c511ac62cce4c2584c319eef1269e6b"
 
 [vars]
-FIREBASE_PROJECT_ID = "REPLACE_WITH_FIREBASE_PROJECT_ID"
+FIREBASE_PROJECT_ID = "weehong-workspace"
 # 系统网页网址（Cloudflare Pages 给的网址）
 APP_URL = "https://weehong-workspace.jptang0113.workers.dev"
 # AutoCount AOTG：拿到 AOTG 文档后填写（留空 = 不同步）
