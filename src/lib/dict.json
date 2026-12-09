@@ -1044,5 +1044,6 @@
   "预计恢复时间（可不填）": ["Expected back at (optional)", "Dijangka pulih pada (pilihan)"],
   "结束维护": ["End maintenance", "Tamatkan penyelenggaraan"],
   "更新说明": ["Update notice", "Kemas kini notis"],
-  " · 其他员工现在只看到维护页面": [" · other staff only see the maintenance page now", " · kakitangan lain hanya melihat halaman penyelenggaraan"]
+  " · 其他员工现在只看到维护页面": [" · other staff only see the maintenance page now", " · kakitangan lain hanya melihat halaman penyelenggaraan"],
+  "打完自动保存": ["Saves when you're done typing", "Disimpan selepas selesai menaip"]
 }

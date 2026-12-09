@@ -72,6 +72,7 @@ export default function WorksheetDetail() {
   const [showAllLogs, setShowAllLogs] = useState(false);
   const [editSite, setEditSite] = useState(false);
   const [siteVal, setSiteVal] = useState('');
+  const siteCancel = useRef(false);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [reviewNote, setReviewNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -185,11 +186,14 @@ export default function WorksheetDetail() {
     setReviewNote('');
     toast(pass ? '已结案' : back === 'clerk' ? '已退回给文员' : '已退回给维修员');
   };
+  // 出场 / 拖车地点：离开输入栏就自动保存，没改就不存
   const saveSite = async () => {
-    await store.update(`worksheets/${ws.id}`, { site: siteVal.trim(), updatedAt: new Date().toISOString() });
-    await logChange(ws.id, staff!, `${siteLabel(ws.location)}：${siteVal.trim() || '—'}`);
     setEditSite(false);
-    toast(`已保存${siteLabel(ws.location)}`);
+    const t = siteVal.trim(), old = ws.site || '';
+    if (t === old) return;
+    await store.update(`worksheets/${ws.id}`, { site: t, updatedAt: new Date().toISOString() });
+    await logChange(ws.id, staff!, `${siteLabel(ws.location)}：${t || '—'}`);
+    toast(`已保存${siteLabel(ws.location)}`, () => store.update(`worksheets/${ws.id}`, { site: old }));
   };
   const switchLocation = async () => {
     // 按一下轮流切换：在厂维修 → 出场维修 → 拖车回厂
@@ -506,11 +510,11 @@ export default function WorksheetDetail() {
               </div>
               {editSite ? (
                 <div className="col" style={{ gap: 8 }}>
-                  <textarea className="input" rows={2} autoFocus value={siteVal} onChange={(e) => setSiteVal(e.target.value)} aria-label="出场地址 / 地图链接" placeholder="填地址，或贴上 Google Maps / Waze 链接" />
-                  <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                    <button className="btn ghost sm" type="button" onClick={() => setEditSite(false)}>取消</button>
-                    <button className="btn sm" type="button" onClick={saveSite}>保存</button>
-                  </div>
+                  <textarea className="input" rows={2} autoFocus value={siteVal} onChange={(e) => setSiteVal(e.target.value)} aria-label="出场地址 / 地图链接" aria-describedby="site-hint" placeholder="填地址，或贴上 Google Maps / Waze 链接"
+                    onFocus={() => { siteCancel.current = false; }}
+                    onBlur={() => { if (siteCancel.current) { setEditSite(false); return; } saveSite(); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur(); } if (e.key === 'Escape') { siteCancel.current = true; e.currentTarget.blur(); } }} />
+                  <span id="site-hint" className="autosavehint">打完自动保存</span>
                 </div>
               ) : ws.site ? <>
                 <p style={{ margin: 0, overflowWrap: 'anywhere' }}>{/^https?:\/\//.test(ws.site.trim()) ? '地图链接' : ws.site}</p>

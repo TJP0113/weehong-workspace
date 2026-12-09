@@ -1,6 +1,6 @@
 /* DO 号码 on a worksheet: shown as text, edited in place. Every change goes to the 变更记录.
    The person who fills it in is saved too: their name goes on the Job Sheet's clerk signature line. */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { logChange } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { store } from '../lib/store';
@@ -13,6 +13,7 @@ export function RemarkField({ w, dark }: { w: Worksheet; dark?: boolean }) {
   const { toast } = useUi();
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(w.remark || '');
+  const cancelled = useRef(false);
   // DO 号码只有管理员或文员可以填写（名字会印在 Job Sheet 的文员栏）
   const canEdit = !!staff && (role === 'admin' || role === 'clerk') && w.status !== 'closed';
   const save = async () => {
@@ -24,11 +25,15 @@ export function RemarkField({ w, dark }: { w: Worksheet; dark?: boolean }) {
     await logChange(w.id, staff!, `DO 号码：${w.remark || '—'} → ${t || '—'}`);
     toast('已保存 DO 号码', () => store.update(`worksheets/${w.id}`, { remark: w.remark || '', remarkBy: w.remarkBy || '', remarkById: w.remarkById || '', remarkAt: w.remarkAt || '' }));
   };
+  // 打完离开输入栏就自动保存；按 Enter 也一样，按 Esc 取消
   if (edit) return (
-    <form className="remarkedit" onSubmit={(e) => { e.preventDefault(); save(); }}>
-      <input className={`input ${dark ? 'dark' : ''}`} autoFocus value={v} onChange={(e) => setV(e.target.value)} placeholder="例如：DO 2612 0001" aria-label="DO 号码" onKeyDown={(e) => e.key === 'Escape' && setEdit(false)} />
-      <button className="btn sm" type="submit">保存</button>
-    </form>
+    <div className="remarkedit">
+      <input className={`input ${dark ? 'dark' : ''}`} autoFocus value={v} onChange={(e) => setV(e.target.value)} placeholder="例如：DO 2612 0001" aria-label="DO 号码" aria-describedby="do-hint"
+        onFocus={() => { cancelled.current = false; }}
+        onBlur={() => { if (cancelled.current) { setEdit(false); return; } save(); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } if (e.key === 'Escape') { cancelled.current = true; e.currentTarget.blur(); } }} />
+      <span id="do-hint" className="autosavehint">打完自动保存</span>
+    </div>
   );
   return (
     <span className="remarkview">
