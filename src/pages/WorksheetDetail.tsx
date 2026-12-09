@@ -25,6 +25,7 @@ import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
 import { HeroVehicle } from '../components/TruckArt';
 import { RemarkField } from '../components/RemarkField';
+import { CopyBtn } from '../components/CopyBtn';
 import { VehicleDialog } from '../components/VehiclePicker';
 import { vehicleDef, vehicleFor } from '../lib/vehicles';
 import { AssignDialog, UrgentButton } from '../components/WsAssign';
@@ -315,7 +316,7 @@ export default function WorksheetDetail() {
     <>
       <div className="wshead noprint">
         <BackButton fallback="/worksheets" />
-        <span className="gchip num">{ws.no}</span>
+        <span className="gchip num cphead">{ws.no}<CopyBtn text={ws.no} what="工作表号" /></span>
         {canPick && !closed
           ? <button type="button" className="gchip" onClick={() => setEditTypes(true)} title="按一下添加或修改工作表类型">{wsTypesLabel(ws)}<Icon name="edit" size={13} /></button>
           : <span className="gchip">{wsTypesLabel(ws)}</span>}
@@ -534,7 +535,7 @@ export default function WorksheetDetail() {
               </div>
             ) : (
               <dl className="kv">
-                {enabled.map((f) => <div key={f.id} className={f.role === 'customer' ? 'full' : ''}><dt>{f.label}</dt><dd className="num">{ws.fields[f.id] ? `${f.type === 'date' ? fmtDate(ws.fields[f.id]) : ws.fields[f.id]}${f.unit ? ` ${f.unit}` : ''}` : '—'}</dd></div>)}
+                {enabled.map((f) => <div key={f.id} className={f.role === 'customer' ? 'full' : ''}><dt>{f.label}</dt><dd className="num">{ws.fields[f.id] ? `${f.type === 'date' ? fmtDate(ws.fields[f.id]) : ws.fields[f.id]}${f.unit ? ` ${f.unit}` : ''}` : '—'}{f.type !== 'date' && f.type !== 'number' && <CopyBtn text={ws.fields[f.id]} what={f.label} />}</dd></div>)}
               </dl>
             )}
             <dl className="kv"><div className="full"><dt>DO 号码</dt><dd><RemarkField w={ws} /></dd></div></dl>

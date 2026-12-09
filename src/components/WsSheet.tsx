@@ -13,6 +13,7 @@ import { useUi } from './ui';
 import { useState } from 'react';
 import { AssignDialog, UrgentButton } from './WsAssign';
 import { RemarkField } from './RemarkField';
+import { CopyBtn } from './CopyBtn';
 
 const FLOW = ['pending', 'repairing', 'clerk', 'review', 'closed'];
 const FLOW_LABEL = ['建表', '维修中', '文员处理', '管理员检查', '结案'];
@@ -67,7 +68,8 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
       {/* progress through the five steps */}
       <Steps labels={FLOW_LABEL} cur={step} />
       <div>
-        <SheetRow k="顾客"><CustomerLink name={w.customer} /></SheetRow>
+        <SheetRow k="顾客"><CustomerLink name={w.customer} /><CopyBtn text={w.customer} what="顾客" /></SheetRow>
+        {w.plate && <SheetRow k="车牌">{w.plate}<CopyBtn text={w.plate} what="车牌" /></SheetRow>}
         <SheetRow k="维修地点">{locationLabel(w.location)}{needsSite(w.location) && w.site && <a className="linkbtn" href={siteHref(w.site)} target="_blank" rel="noreferrer">导航</a>}</SheetRow>
         <SheetRow k="维修员">{w.assigneeName || '未派工'}{can('ws.assign') && w.status !== 'closed' && <button type="button" className="linkbtn" onClick={() => setAssigning(true)}>更换</button>}</SheetRow>
         <SheetRow k="零件">{w.partsCount || 0} 项{(w.waitingParts || 0) > 0 ? ` · ${w.waitingParts} 项待料` : ''}</SheetRow>

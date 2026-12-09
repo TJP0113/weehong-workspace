@@ -1347,3 +1347,10 @@ html.maint, html.maint body { background: #132B4E !important; }
 .impmap legend { padding: 0 6px; font-weight: 600; font-size: 0.85rem; }
 .impmap label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; }
 .impmap .input { height: 40px; }
+
+/* 复制按钮：跟在资料后面，平时淡淡的，复制后变成绿色勾 */
+.copybtn { display: inline-grid; place-items: center; width: 28px; height: 28px; margin: -6px -4px -6px 4px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: 0.45; cursor: pointer; vertical-align: middle; flex: none; }
+.copybtn:hover, .copybtn:focus-visible { opacity: 1; background: rgba(127, 140, 160, 0.18); }
+.copybtn.done { opacity: 1; color: var(--green, #1F9D55); }
+@media (hover: none) { .copybtn { opacity: 0.6; } }
+.cphead { display: inline-flex; align-items: center; gap: 2px; }

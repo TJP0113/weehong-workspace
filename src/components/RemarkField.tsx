@@ -1,6 +1,7 @@
 /* DO 号码 on a worksheet: shown as text, edited in place. Every change goes to the 变更记录.
    The person who fills it in is saved too: their name goes on the Job Sheet's clerk signature line. */
 import { useRef, useState } from 'react';
+import { CopyBtn } from './CopyBtn';
 import { logChange } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { store } from '../lib/store';
@@ -37,7 +38,7 @@ export function RemarkField({ w, dark }: { w: Worksheet; dark?: boolean }) {
   );
   return (
     <span className="remarkview">
-      <span style={{ overflowWrap: 'anywhere' }}>{w.remark || '—'}{w.remark && w.remarkBy ? <span className="muted small">　{w.remarkBy} 填写</span> : null}</span>
+      <span style={{ overflowWrap: 'anywhere' }}>{w.remark || '—'}<CopyBtn text={w.remark} what="DO 号码" />{w.remark && w.remarkBy ? <span className="muted small">　{w.remarkBy} 填写</span> : null}</span>
       {canEdit && <button type="button" className="linkbtn" onClick={() => { setV(w.remark || ''); setEdit(true); }}>{w.remark ? '修改' : '填写'}</button>}
     </span>
   );

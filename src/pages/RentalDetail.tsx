@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CustomerLink } from '../components/CustomerLink';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { CopyBtn } from '../components/CopyBtn';
 import { BackButton } from '../components/BackButton';
 import { Empty, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
@@ -123,12 +124,12 @@ export default function RentalDetail() {
           <section className="card">
             <h2>机械资料 <span className="tag" style={{ marginLeft: 6, verticalAlign: 'middle' }}>{m.manual ? '系统新增' : 'AutoCount'}</span></h2>
             <dl className="kv">
-              <div><dt>机械代号</dt><dd>{m.code}</dd></div><div><dt>种类</dt><dd>{m.kind}</dd></div>
-              <div className="full"><dt>机械名称</dt><dd>{m.name}</dd></div>
-              <div className="full"><dt>系列号码</dt><dd className="num">{m.serial || '—'}</dd></div>
+              <div><dt>机械代号</dt><dd>{m.code}<CopyBtn text={m.code} what="机械代号" /></dd></div><div><dt>种类</dt><dd>{m.kind}</dd></div>
+              <div className="full"><dt>机械名称</dt><dd>{m.name}<CopyBtn text={m.name} what="机械名称" /></dd></div>
+              <div className="full"><dt>系列号码</dt><dd className="num">{m.serial || '—'}<CopyBtn text={m.serial} what="系列号码" /></dd></div>
               <div><dt>提供方</dt><dd>{m.provider === 'own' ? '本公司' : `供应商 · ${m.supplierName || ''}`}</dd></div>
               <div><dt>目前地点</dt><dd>{m.location || '—'}</dd></div>
-              {m.status === 'rented' && <><div><dt>租赁公司</dt><dd>{m.client}</dd></div><div><dt>租期</dt><dd className="num">{fmtDate(m.rentStart)} → {fmtDate(m.rentEnd)}</dd></div></>}
+              {m.status === 'rented' && <><div><dt>租赁公司</dt><dd>{m.client}<CopyBtn text={m.client} what="租赁公司" /></dd></div><div><dt>租期</dt><dd className="num">{fmtDate(m.rentStart)} → {fmtDate(m.rentEnd)}</dd></div></>}
             </dl>
           </section>
           <section className="card">

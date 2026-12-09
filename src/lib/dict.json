@@ -1119,5 +1119,10 @@
   "顾客编号 Debtor Code / Acc No": ["Debtor Code / Acc No", "Kod Penghutang / No Akaun"],
   "公司名称 Company Name": ["Company Name", "Nama Syarikat"],
   "电话 Phone": ["Phone", "Telefon"],
-  "是否有效 Active": ["Active", "Aktif"]
+  "是否有效 Active": ["Active", "Aktif"],
+  "已复制{0}：{1}": ["Copied {0}: {1}", "Disalin {0}: {1}"],
+  "复制{0}": ["Copy {0}", "Salin {0}"],
+  "复制失败，请长按文字自己复制": ["Couldn't copy. Press and hold the text to copy it yourself.", "Gagal menyalin. Tekan lama teks untuk menyalin sendiri."],
+  "顾客名称": ["customer name", "nama pelanggan"],
+  "顾客编号": ["customer code", "kod pelanggan"]
 }
