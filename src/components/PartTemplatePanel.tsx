@@ -6,7 +6,7 @@ import { useApp } from '../lib/app';
 import { useCollection } from '../lib/store';
 import { UomInput } from './UomInput';
 import { Icon } from './Icon';
-import { TPL_CATEGORIES, tplGroupsFor, tplName, withCustomParts, type TplGroup, type TplItem } from '../lib/partTemplates';
+import { TPL_CATEGORIES, TPL_GROUPS, tplGroupsFor, tplName, withCustomParts, type TplGroup, type TplItem } from '../lib/partTemplates';
 import type { Part, WorksheetType, WsEntry, WsPart } from '../lib/types';
 import type { NewLine } from './AddPartDialog';
 
@@ -24,11 +24,14 @@ export function useTplPick(types: WorksheetType[], parts: WsPart[], entries: WsE
   const catVals = useMemo(() => [...new Set([...TPL_CATEGORIES, ...general.partCategories.filter((c) => TPL_CATEGORIES.includes(c.trim().toUpperCase()))])], [general.partCategories]);
   const custom = useCollection<Part>('parts', { where: [['category', 'in', catVals]] });
   const groups = useMemo(() => withCustomParts(tplGroupsFor(types), custom || []), [types.join('|'), custom]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 搜索时用全部分组（不限这张工作表的类型），例如保养单也能搜到 DRAG LINK
+  const allGroups = useMemo(() => withCustomParts(TPL_GROUPS, custom || []), [custom]);
   const [sel, setSel] = useState<Record<string, Pick>>({});
   // 只有一组时直接展开；多组时默认收起，同时只展开一组
   const [open, setOpen] = useState<string | null>(groups.length === 1 ? groups[0].key : null);
   const added = useMemo(() => new Set([...parts.map((p) => p.tpl), ...entries.map((e) => e.tpl)].filter(Boolean) as string[]), [parts, entries]);
-  const picked = groups.flatMap((g) => g.items.filter((it) => sel[it.key]).map((it) => ({ g, it, p: sel[it.key] })));
+  const seen = new Set<string>();
+  const picked = allGroups.flatMap((g) => g.items.filter((it) => sel[it.key] && !seen.has(it.key) && seen.add(it.key)).map((it) => ({ g, it, p: sel[it.key] })));
   const missing = picked.filter(({ it, p }) => !ready(it, p));
   const nParts = picked.filter(({ it }) => !isService(it)).reduce((n, { it, p }) => n + (it.pos ? Math.max(1, p.pos.length) : 1), 0);
   const nServices = picked.filter(({ it }) => isService(it)).length;
@@ -52,11 +55,12 @@ export function useTplPick(types: WorksheetType[], parts: WsPart[], entries: WsE
     return { lines, services };
   };
   const summary = [nParts ? `${nParts} 行零件` : '', nServices ? `${nServices} 项服务` : ''].filter(Boolean).join('、');
-  return { groups, sel, open, setOpen, added, picked, missing, summary, toggle, setSpec, setField, togglePos, build, clear: () => setSel({}) };
+  return { groups, allGroups, sel, open, setOpen, added, picked, missing, summary, toggle, setSpec, setField, togglePos, build, clear: () => setSel({}) };
 }
 export type TplPick = ReturnType<typeof useTplPick>;
 
-export function TplList({ t }: { t: TplPick }) {
+/** query：搜索时只列出名称包含关键字的项目（不分组、不用展开），可以直接勾选 */
+export function TplList({ t, query }: { t: TplPick; query?: string }) {
   const row = (it: TplItem) => {
     const p = t.sel[it.key];
     const has = t.added.has(it.key);
@@ -100,6 +104,13 @@ export function TplList({ t }: { t: TplPick }) {
   };
 
   const isOpen = (g: TplGroup) => t.open === g.key;
+  const q = (query || '').trim().toUpperCase();
+  if (q) {
+    const keys = new Set<string>();
+    const hits = t.allGroups.flatMap((g) => g.items.filter((it) => (it.name.toUpperCase().includes(q) || (it.code || '').toUpperCase().includes(q)) && !keys.has(it.key) && keys.add(it.key)));
+    if (!hits.length) return null;
+    return <div className="tlist"><section className="tgroup"><div className="tsub">默认清单</div>{hits.map(row)}</section></div>;
+  }
   return (
     <div className="tlist">
       {t.groups.map((g) => {

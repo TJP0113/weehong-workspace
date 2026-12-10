@@ -117,7 +117,9 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
     setBusy(true);
     try { await tpl!.onAdd(ls, services); t.clear(); close(); } finally { setBusy(false); }
   };
-  const foot = tab === 'tpl' ? (
+  // 搜索时也会列出默认清单里名称相符的零件（例如 DRAG LINK），勾选后用默认清单的方式加入
+  const tplHits = !!tpl && on ? t.allGroups.some((g) => g.items.some((it) => it.name.toUpperCase().includes(dq.trim().toUpperCase()) || (it.code || '').toUpperCase().includes(dq.trim().toUpperCase()))) : false;
+  const foot = tab === 'tpl' || (t.picked.length > 0 && !lines) ? (
     <>
       <span className="small qfoot-note">{t.picked.length === 0 ? '点一行勾选，可以一次选多项' : t.missing.length ? `还要选规格、位置或填数量：${t.missing.map((m) => m.it.name).join('、')}` : `已选 ${t.summary}`}</span>
       {t.picked.length > 0 && <button className="btn ghost" type="button" onClick={t.clear}>清除</button>}
@@ -145,7 +147,9 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
       </>}
       {tab === 'search' && <>
       <label className="searchbox" style={{ maxWidth: 'none', height: 48 }}><Icon name="search" /><input autoFocus={!hasTpl} value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索零件名称" aria-label="搜索零件" /></label>
+      {tplHits && <TplList t={t} query={dq} />}
       <div className="col" style={{ gap: 6 }}>
+        {tplHits && results.length > 0 && <div className="tsub">零件库</div>}
         {results.map((p) => {
           const on = pick?.id === p.id;
           return (
@@ -155,7 +159,7 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
           );
         })}
         {!on && <p className="muted small" style={{ margin: 0 }}>输入零件名称的开头，例如 brake</p>}
-        {on && parts && results.length === 0 && (
+        {on && parts && results.length === 0 && !tplHits && (
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
             <span className="muted">零件库里没有「{q.trim()}」。</span>
             {can('parts.edit') ? <button className="btn ghost sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />新增这个零件</button> : <span className="small muted">请仓库管理员先在仓库新增。</span>}
