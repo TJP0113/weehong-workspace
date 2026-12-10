@@ -1221,5 +1221,6 @@
   "到期月份": ["Due month", "Bulan tamat"],
   "全部年份": ["All years", "Semua tahun"],
   "全部月份": ["All months", "Semua bulan"],
-  "这段时间没有到期的车辆": ["No vehicles due in this period", "Tiada kenderaan tamat dalam tempoh ini"]
+  "这段时间没有到期的车辆": ["No vehicles due in this period", "Tiada kenderaan tamat dalam tempoh ini"],
+  "名单还是空的。按上方「从 Excel 导入名单」导入车牌和验车到期日。": ["The list is empty. Use “Import list from Excel” above to add plates and due dates.", "Senarai kosong. Guna “Import senarai dari Excel” di atas untuk tambah plat dan tarikh tamat."]
 }

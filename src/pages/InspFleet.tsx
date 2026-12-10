@@ -107,12 +107,11 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
         <FSelect label="到期年份" value={year} onChange={(v) => { setYear(v); if (v || month) setF('all'); reset(); }} all="全部年份" options={[thisYear - 2, thisYear - 1, thisYear, thisYear + 1, thisYear + 2].map((y) => ({ v: String(y), l: `${y} 年` }))} />
         <FSelect label="到期月份" value={month} onChange={(v) => { setMonth(v); if (v || year) setF('all'); reset(); }} all="全部月份" options={Array.from({ length: 12 }, (_, i) => ({ v: String(i + 1).padStart(2, '0'), l: `${i + 1} 月` }))} />
         {sorter.pill}
-        {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setUpload(true)}><Icon name="plus" size={16} />上传 Excel</button>}
         {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setEdit('new')}>加一辆</button>}
         {loadMode ? <Pager page={more - 1} pages={loadPages} onChange={(p) => setMore(p + 1)} /> : pager}
       </>}>
       {!cars ? <Loading /> : shown.length === 0 ? (
-        <p className="kd" style={{ margin: 0 }}>{total === 0 ? '名单还是空的。按「上传 Excel」导入车牌和验车到期日。' : range ? '这段时间没有到期的车辆' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>
+        <p className="kd" style={{ margin: 0 }}>{total === 0 ? '名单还是空的。按上方「从 Excel 导入名单」导入车牌和验车到期日。' : range ? '这段时间没有到期的车辆' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>
       ) : (
         <Rows rows={shown} label="验车顾客名单" onOpen={(c) => setSel(c.id)} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} rowLabel={(c) => `${c.plate} ${c.customer || ''}，查看资料`}
           tone={(c) => { const left = daysBetween(t0, c.expiry); return activeOf(c) ? '' : left < 0 ? 'late' : left <= NOTIFY_DAYS ? 'warn' : ''; }}
