@@ -542,6 +542,9 @@ html, body { overflow-x: clip; }
   box-sizing: border-box; width: 210mm; max-width: 100%; min-height: 297mm; margin: 0 auto; padding: 12mm 14mm 10mm; display: flex; flex-direction: column; gap: 6px;
   font-family: 'Helvetica Neue', Helvetica, Arial, 'Noto Sans SC', sans-serif; font-size: 9.5pt; line-height: 1.4; color: var(--ink);
   -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* 机械蓝图底纹：铺满整张 A4，10% 不透明度，内容盖在上面 */
+.jsp { position: relative; isolation: isolate; }
+.jsp > .jsp-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: 0.1; z-index: -1; pointer-events: none; user-select: none; }
 .jsp .jsp-bar { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-bottom: 8px; }
 .jsp .jsp-prev { color: #555; font-size: 0.85rem; }
 .jsp .jsp-bar .btn { background: var(--navy); color: #fff; border-color: var(--navy); box-shadow: none; font-family: inherit; }
@@ -616,6 +619,8 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
   .noprint { display: none !important; }
   .print-page { padding: 0 !important; }
   @page { size: A4; margin: 14mm; }
+  /* 打印时固定在纸上，每一页都会出现 */
+  .jsp > .jsp-bg { position: fixed; inset: 0; }
 }
 
 /* Board: tap a card for a right-side detail sheet; drag a card onto a lit column to advance it */

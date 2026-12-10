@@ -65,6 +65,8 @@ export default function PrintWorksheet() {
 
   return (
     <div className="print-page jsp" ref={root}>
+      {/* 机械蓝图底纹：白纸上 10% 深色线条，打印时每页都有 */}
+      <img className="jsp-bg" src="/jobsheet-bg.webp" alt="" aria-hidden="true" />
       <div className="noprint jsp-bar"><span className="jsp-prev">打印预览 · 确认内容没问题再打印</span><button className="btn" type="button" onClick={() => { if (root.current) fitPages(root.current); window.print(); }}>打印 / 存成 PDF</button></div>
 
       <div className="jsp-box-all">
