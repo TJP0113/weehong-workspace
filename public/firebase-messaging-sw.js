@@ -31,7 +31,7 @@ self.addEventListener('notificationclick', (e) => {
 });
 
 /* App shell: lets the system be installed to the home screen and still open with a weak connection. */
-const SHELL = 'weehong-shell-v3';
+const SHELL = 'weehong-shell-v4';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/icon-192.png']))); });
 // 新版本启用时删掉旧的缓存（旧缓存里可能存了错误的档案，会让页面空白）
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
