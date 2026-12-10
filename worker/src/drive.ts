@@ -1,6 +1,10 @@
 import { nowIso, type Env } from './env';
 import { getDoc, listAll, patchDoc, query } from './firestore';
-import { gfetch, userToken } from './google';
+import { gfetch, serviceToken, userToken } from './google';
+
+/** 存到 Drive 的照片，在系统（Firebase Storage）里再留多少天才删掉 */
+export const KEEP_DAYS = 90;
+const purgeDate = () => new Date(Date.now() + KEEP_DAYS * 864e5).toISOString().slice(0, 10);
 
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -48,7 +52,8 @@ export async function archiveClosed(env: Env) {
   if (!opt.drivePdf && !opt.drivePhotos) return 0;
   // closed worksheets carry archived:false until they are saved, so only those few are read
   const closed = await query(env, 'worksheets', [['archived', 'EQUAL', false]], 5);
-  if (!closed.length) return 0;
+  const insp = opt.drivePhotos ? await query(env, 'inspections', [['archived', 'EQUAL', false]], 5) : [];
+  if (!closed.length && !insp.length) return 0;
   const general: any = (await getDoc(env, 'settings/general')) || {};
   const fieldsDef: any[] = ((await getDoc(env, 'settings/fields')) as any)?.list || [];
   const rootId = await folder(env, token, '维修工作表系统');
@@ -65,13 +70,84 @@ export async function archiveClosed(env: Env) {
       const pdf = await gfetch(token, `${DRIVE}/${doc.id}/export?mimeType=application/pdf`);
       await upload(token, { name: `${ws.no}.pdf`, parents: [wf] }, await pdf.blob(), 'application/pdf');
     }
+    // 每张照片记下 Drive 文件 id：有 id 的，三个月后才会从系统删掉（重新结案时也不会重复上传）
+    const photos: any[] = ws.photos || [];
+    let copied = false;
     if (opt.drivePhotos) {
-      for (const [i, ph] of (ws.photos || []).entries()) {
+      for (const [i, ph] of photos.entries()) {
+        if (ph.driveId || ph.purged) continue;
         const img = await fetch(ph.url);
-        if (img.ok) await upload(token, { name: `${ws.no}-照片${i + 1}.jpg`, parents: [wf] }, await img.blob(), img.headers.get('content-type') || 'image/jpeg');
+        if (!img.ok) continue;
+        const f = await upload(token, { name: `${ws.no}-照片${i + 1}.jpg`, parents: [wf] }, await img.blob(), img.headers.get('content-type') || 'image/jpeg');
+        if (f?.id) { ph.driveId = f.id; copied = true; }
       }
     }
-    await patchDoc(env, `worksheets/${ws.id}`, { archived: true, driveUrl: `https://drive.google.com/drive/folders/${wf}` });
+    await patchDoc(env, `worksheets/${ws.id}`, {
+      archived: true, archivedAt: nowIso(), driveUrl: `https://drive.google.com/drive/folders/${wf}`,
+      ...(copied ? { photos, purgeAfter: purgeDate() } : {}),
+    });
   }
-  return closed.length;
+  return closed.length + (insp.length ? await archiveInspections(env, token, rootId, insp) : 0);
+}
+
+/** 验车不通过的报告（照片 / PDF）存到 Drive：维修工作表系统 / 验车报告 / 年 / 月 / 车牌 */
+async function archiveInspections(env: Env, token: string, rootId: string, list: any[]) {
+  for (const it of list) {
+    const d = nowIso().slice(0, 7);
+    const top = await folder(env, token, '验车报告', rootId);
+    const y = await folder(env, token, d.slice(0, 4), top);
+    const m = await folder(env, token, `${Number(d.slice(5, 7))}月`, y);
+    const f = await folder(env, token, String(it.plate || it.id), m);
+    let copied = false;
+    const history = (it.history || []).map((h: any) => ({ ...h, reports: [...(h.reports || [])] }));
+    for (const h of history) {
+      for (const [i, r] of h.reports.entries()) {
+        if (r.driveId || r.purged) continue;
+        const res = await fetch(r.url);
+        if (!res.ok) continue;
+        const up = await upload(token, { name: `${it.plate || ''} ${h.date || ''} ${r.name || `报告${i + 1}`}`.trim(), parents: [f] }, await res.blob(), res.headers.get('content-type') || r.type || 'application/octet-stream');
+        if (up?.id) { h.reports[i] = { ...r, driveId: up.id, driveUrl: up.webViewLink || `https://drive.google.com/file/d/${up.id}/view` }; copied = true; }
+      }
+    }
+    await patchDoc(env, `inspections/${it.id}`, { archived: true, driveUrl: `https://drive.google.com/drive/folders/${f}`, ...(copied ? { history, purgeAfter: purgeDate() } : {}) });
+  }
+  return list.length;
+}
+
+/* ---------- 存到 Drive 满三个月后，从系统（Firebase Storage）删掉，只留 Drive ---------- */
+const bucketOf = (url: string) => /\/v0\/b\/([^/]+)\/o\//.exec(url || '')?.[1];
+async function removeObject(token: string, url: string, path: string) {
+  const b = bucketOf(url);
+  if (!b || !path) return;
+  const r = await fetch(`https://storage.googleapis.com/storage/v1/b/${b}/o/${encodeURIComponent(path)}`, { method: 'DELETE', headers: { authorization: `Bearer ${token}` } });
+  if (!r.ok && r.status !== 404) throw new Error(`删除 ${path} → ${r.status} ${(await r.text()).slice(0, 160)}`);
+}
+
+export async function purgeArchived(env: Env) {
+  const today = nowIso().slice(0, 10);
+  const token = await serviceToken(env);
+  let n = 0;
+  for (const ws of await query(env, 'worksheets', [['purgeAfter', 'LESS_THAN_OR_EQUAL', today]], 20)) {
+    const photos = (ws.photos || []).map((p: any) => ({ ...p }));
+    for (const p of photos) {
+      if (!p.driveId || p.purged) continue;
+      await removeObject(token, p.url, p.path);
+      p.purged = true;
+      n++;
+    }
+    await patchDoc(env, `worksheets/${ws.id}`, { photos, purgeAfter: null });
+  }
+  for (const it of await query(env, 'inspections', [['purgeAfter', 'LESS_THAN_OR_EQUAL', today]], 20)) {
+    const history = (it.history || []).map((h: any) => ({ ...h, reports: (h.reports || []).map((r: any) => ({ ...r })) }));
+    for (const h of history) for (const r of h.reports) {
+      if (!r.driveId || r.purged) continue;
+      await removeObject(token, r.url, r.path);
+      // 报告改成打开 Drive 上的那一份
+      r.url = r.driveUrl || `https://drive.google.com/file/d/${r.driveId}/view`;
+      r.purged = true;
+      n++;
+    }
+    await patchDoc(env, `inspections/${it.id}`, { history, purgeAfter: null });
+  }
+  return n;
 }

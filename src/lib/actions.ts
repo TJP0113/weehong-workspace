@@ -180,7 +180,7 @@ export async function addPhoto(ws: Worksheet, staff: Staff, file: File) {
 }
 
 /** Phone photos are large; resize to max 1600px before upload. */
-async function shrink(file: File): Promise<Blob> {
+export async function shrink(file: File): Promise<Blob> {
   if (!file.type.startsWith('image/')) return file;
   try {
     const img = await createImageBitmap(file);

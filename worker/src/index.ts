@@ -1,6 +1,6 @@
 import { syncAutoCount } from './autocount';
 import { syncCalendar } from './calendar';
-import { archiveClosed } from './drive';
+import { archiveClosed, purgeArchived } from './drive';
 import { nowIso, type Env } from './env';
 import { getDoc, patchDoc } from './firestore';
 import { authUrl, exchangeCode, verifyIdToken } from './google';
@@ -112,7 +112,10 @@ async function scheduledJobs(event: ScheduledController, env: Env, ctx: Executio
         await googleStep(env, 'Drive 存档', () => archiveClosed(env));
       })());
     } else if (event.cron === '0 0 * * *') {
-      ctx.waitUntil(dailyReminders(env).then(() => sendPending(env)).catch((e) => console.error('daily', e)));
+      ctx.waitUntil((async () => {
+        await dailyReminders(env).then(() => sendPending(env)).catch((e) => console.error('daily', e));
+        await purgeArchived(env).catch((e) => console.error('purge', e));
+      })());
     }
   }
 }

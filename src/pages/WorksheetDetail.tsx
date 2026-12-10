@@ -279,9 +279,16 @@ export default function WorksheetDetail() {
     setEditId(null);
     toast('已修改维修事项');
   };
+  // 存到 Drive 满三个月的照片，系统里已删掉：改成一格「在 Drive」，点了打开这张工作表的 Drive 文件夹
+  const purged = new Set((ws.photos || []).filter((p) => p.purged).map((p) => p.path));
+  const inDrive = (label: string) => (
+    <a className="indrive" href={ws.driveUrl || undefined} target="_blank" rel="noreferrer" title="这张照片已存到 Google Drive">
+      <Icon name="folder" size={16} /><span>{label}</span>
+    </a>
+  );
   const thumbs = (list: EntryPhoto[], onRemove?: (p: EntryPhoto) => void) => list.map((p) => (
     <span key={p.path} className="ethumb">
-      <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="维修照片" /></a>
+      {purged.has(p.path) ? inDrive('Drive') : <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="维修照片" /></a>}
       {onRemove && <button type="button" aria-label="移除这张照片" onClick={() => onRemove(p)}><Icon name="x" size={12} stroke={2.6} /></button>}
     </span>
   ));
@@ -557,7 +564,7 @@ export default function WorksheetDetail() {
                 {ws.driveUrl && <a className="small" href={ws.driveUrl} target="_blank" rel="noreferrer">在 Google Drive 查看 ›</a>}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-                {(ws.photos || []).map((p) => <a key={p.path} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={`维修照片 ${fmtTime(p.at)}`} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 10, display: 'block' }} /></a>)}
+                {(ws.photos || []).map((p) => p.purged ? <span key={p.path} className="indrive-tile">{inDrive('已存到 Drive')}</span> : <a key={p.path} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={`维修照片 ${fmtTime(p.at)}`} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 10, display: 'block' }} /></a>)}
                 {!closed && <button type="button" aria-label="拍照或上传照片" onClick={() => pickPhoto('gallery')} style={{ aspectRatio: '4 / 3', borderRadius: 10, border: '1px dashed var(--line)', background: 'transparent', color: 'var(--ink3)', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><Icon name="camera" size={20} /></button>}
               </div>
               <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { onPhotos(Array.from(e.target.files || [])); e.target.value = ''; }} />

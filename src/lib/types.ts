@@ -128,10 +128,14 @@ export interface Worksheet {
   machineCode?: string;
   partsCount?: number;
   waitingParts?: number;
-  photos?: { url: string; path: string; at: string; by: string }[];
+  /** driveId：已复制到 Google Drive；purged：满三个月后系统里的照片已删掉，只留 Drive */
+  photos?: { url: string; path: string; at: string; by: string; driveId?: string; purged?: boolean }[];
   review?: { result: 'pass' | 'reject'; note?: string; by: string; at: string; to?: 'mechanic' | 'clerk' };
   driveUrl?: string;
   archived?: boolean;
+  archivedAt?: string;
+  /** 这天以后，后端把已存到 Drive 的照片从系统删掉 */
+  purgeAfter?: string | null;
 }
 
 export interface WsPart {
@@ -292,7 +296,8 @@ export interface RentalOrder {
 
 export type InspectionResult = 'unbooked' | 'booked' | 'pass' | 'fail';
 export type InspStage = 'notify' | 'book' | 'service' | 'inspect' | 'renew' | 'handover' | 'invoice' | 'done';
-export interface InspFile { url: string; path: string; name: string; type?: string }
+/** driveId：已复制到 Google Drive；purged：系统里的那份已删掉（满三个月），url 改成 Drive 链接 */
+export interface InspFile { url: string; path: string; name: string; type?: string; driveId?: string; driveUrl?: string; purged?: boolean }
 export interface Inspection {
   id: string;
   plate: string;
@@ -325,6 +330,10 @@ export interface Inspection {
   attempt: number;
   prevId?: string;
   history?: { date: string; result: 'pass' | 'fail'; note?: string; reports?: InspFile[]; by?: string }[];
+  /** false = 有验车报告等着复制到 Google Drive */
+  archived?: boolean;
+  driveUrl?: string;
+  purgeAfter?: string | null;
   notified?: { at: string; by: string; kind: string }[];
   /** when the vehicle was sent to the test centre (验车中) */
   sentAt?: string;

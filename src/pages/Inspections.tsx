@@ -15,7 +15,7 @@ import { bookingUrl, expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel
 import { NOTIFY_DAYS, plateKey, type FleetCar } from '../lib/fleet';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
-import { changeStatus, logChange } from '../lib/actions';
+import { changeStatus, logChange, shrink } from '../lib/actions';
 import { HOLD_STATES } from '../lib/defaults';
 import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPhone } from '../lib/customers';
 import { CustomerInput } from '../components/CustomerInput';
@@ -85,7 +85,7 @@ export function useInspectionActions() {
       const history = [...(i.history || []), { date: i.date || today(), result: 'fail' as const, note: o.note, reports: o.reports, by: staff!.name }];
       const ws = i.worksheetId ? await store.get<Worksheet>(`worksheets/${i.worksheetId}`) : null;
       const reopen = !!ws && ws.status !== 'closed';
-      await up(i, { history, attempt: (i.attempt || 1) + 1, date: '', place: '', bookingNo: '', wantDate: '', wantNote: '', result: 'unbooked', stage: 'book', sentAt: '', worksheetId: reopen ? i.worksheetId : '', note: o.note ? `不通过：${o.note}` : '不通过' });
+      await up(i, { history, attempt: (i.attempt || 1) + 1, date: '', place: '', bookingNo: '', wantDate: '', wantNote: '', result: 'unbooked', stage: 'book', sentAt: '', worksheetId: reopen ? i.worksheetId : '', note: o.note ? `不通过：${o.note}` : '不通过', ...(o.reports.length ? { archived: false } : {}) });
       if (reopen && ws) {
         const t = now();
         await store.add(`worksheets/${ws.id}/entries`, { text: `验车不通过${o.note ? `：${o.note}` : ''}（复验前修好）`, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: t });
@@ -404,8 +404,11 @@ export function ResultDialog({ i, onClose }: { i: Inspection; onClose: () => voi
     for (const f of files) {
       try {
         const path = `inspections/${i.id}/${Date.now()}-${f.name.replace(/[^\w.-]/g, '_')}`;
-        const url = await store.upload(path, f);
-        setReports((r) => [...r, { url, path, name: f.name, type: f.type }]);
+        // 照片和维修照片一样先缩小（最长 1600px），PDF 等文件照原样上传
+        const small = await shrink(f);
+        const name = small !== f ? f.name.replace(/\.[^.]+$/, '') + '.jpg' : f.name;
+        const url = await store.upload(small !== f ? path.replace(/\.[^.]+$/, '') + '.jpg' : path, small);
+        setReports((r) => [...r, { url, path: small !== f ? path.replace(/\.[^.]+$/, '') + '.jpg' : path, name, type: small !== f ? 'image/jpeg' : f.type }]);
       } catch (e: any) { toast(`上传失败：${e.message}`); }
       setUploading((x) => x - 1);
     }
