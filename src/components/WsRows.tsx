@@ -20,7 +20,7 @@ export function useWsSort(id: string) {
     { k: 'model', l: '车型', v: (w) => w.model },
     { k: 'type', l: '类型', v: (w) => wsTypesLabel(w) },
     { k: 'status', l: '状态', v: (w) => Math.max(0, statuses.findIndex((s) => s.key === w.status)) },
-    { k: 'mech', l: '维修员', v: (w) => w.assigneeName },
+    { k: 'urgent', l: '紧急', v: (w) => (w.urgent && w.status !== 'closed' ? 1 : 0), dir: 'desc' },
   ]);
 }
 
@@ -39,7 +39,7 @@ export function WsRows({ rows, label = '工作表', sort, onSort, noCustomer }: 
       // 状态本身是「等待零件」时，数量直接跟在状态后面；其他状态有零件待料才另外标一个小标签
       return <span className="xstat-row"><Dot tone={s.tone} still={w.status === 'waiting_parts'}>{s.label}{n > 0 && w.status === 'waiting_parts' && <b className="xcount" title={`${n} 项待料`}>{n}</b>}</Dot>{n > 0 && w.status !== 'waiting_parts' && <span className="xmini amber">{n} 待料</span>}{w.location === 'onsite' && <span className="xmini">出场</span>}{w.location === 'towing' && <span className="xmini">拖车</span>}</span>; } },
     { h: '进厂', w: '64px', m: 'side', sk: 'days', c: (w) => <b className="num">{inShopDays(w, fields)} 天</b> },
-    { h: '维修员', w: 'minmax(84px, 0.9fr)', cls: 'k', sk: 'mech', c: (w) => <span className="xmech">{w.urgent && w.status !== 'closed' && <UrgentTag dark />}<span>{w.assigneeName || '未派工'}</span></span> },
+    { h: '紧急', w: '120px', sk: 'urgent', c: (w) => (w.urgent && w.status !== 'closed' ? <UrgentTag dark /> : null) },
     { h: '建表日期', w: '96px', cls: 'k', sk: 'created', c: (w) => <span className="num">{fmtDate(w.createdAt)}</span> },
   ];
   // the 建表日期 column only shows on a customer's page (history), where the customer column is dropped instead

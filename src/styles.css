@@ -1069,7 +1069,6 @@ body:has(.actionbar):has(.updbar) .toasts { bottom: calc(var(--abh, 72px) + 28px
 /* 紧急 / 维修完成的行，鼠标移上去时保留自己的框线颜色，不变成莱姆绿 */
 .xrow.urgent:not(.xhead):hover { border-color: rgba(255, 90, 95, 0.8); }
 .xrow.done:not(.xhead):hover { border-color: rgba(63, 185, 127, 0.85); }
-.xrow .xmech { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 .dkcard.urgent { border-color: rgba(255, 90, 95, 0.6); box-shadow: inset 4px 0 0 #FF5A5F; }
 .gchip.urgent, [data-theme='glass'] .gchip.urgent { background: #D93036; color: #fff; border-color: transparent; font-weight: 700; }
 .dchip.urgent { background: #D93036; border-color: transparent; color: #fff; font-weight: 700; }
