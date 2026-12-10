@@ -138,7 +138,7 @@ export default function InspectionDetail() {
           </section>
           <section className="card">
             <h2>WhatsApp 记录</h2>
-            {(i.notified || []).slice().reverse().map((x, n) => <div key={n} className="sub small" style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span>{WA_KINDS.find((k) => k.k === x.kind)?.l || x.kind} · {x.by}</span><span className="muted num">{fmtTime(x.at)}</span></div>)}
+            {(i.notified || []).slice().reverse().map((x, n) => <div key={n} className="sub small" style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span><span>{WA_KINDS.find((k) => k.k === x.kind)?.l || x.kind}</span> · <span>{x.by}</span></span><span className="muted num">{fmtTime(x.at)}</span></div>)}
             {!i.notified?.length && <p className="muted small">还没有用 WhatsApp 通知过</p>}
           </section>
         </div>

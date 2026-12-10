@@ -44,5 +44,5 @@ export function guessVehicle(text: string): string {
 /** The picture for a worksheet: the one picked, else a guess from the model, else a box truck for plated vehicles.
  *  Machines with nothing to go on get no picture rather than a wrong one. */
 export function vehicleFor(w: { vehicleType?: string; model?: string; plate?: string; machineCode?: string }): VehicleDef | undefined {
-  return vehicleDef(w.vehicleType) || vehicleDef(guessVehicle(`${w.model || ''} ${w.machineCode || ''}`)) || (w.plate ? vehicleDef('box-m') : undefined);
+  return vehicleDef(w.vehicleType) || vehicleDef(guessVehicle(`${w.model || ''} ${w.machineCode || ''}`)) || (w.plate && !w.machineCode ? vehicleDef('box-m') : undefined);
 }

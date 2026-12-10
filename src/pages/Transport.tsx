@@ -8,6 +8,7 @@ import { useSort } from '../lib/useSort';
 import { Sheet } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
 import { nextNo } from '../lib/actions';
+import { tr } from '../lib/autoTranslate';
 import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { notify } from '../lib/notify';
@@ -157,8 +158,8 @@ function TripDialog({ first, onClose, onCreated }: { first: TripStop | null; onC
   const { general } = useApp();
   const { toast } = useUi();
   const users = useCollection<Staff>('users', { where: [['active', '==', true]] });
-  const [f, setF] = useState({ date: today(), time: '09:00', title: first ? `${first.kind} · ${first.place}` : '', driver: '', vehicle: general.vehicles[0] || '' });
-  const [stop, setStop] = useState<TripStop>(first || { kind: '取货', place: '', address: '', task: '', contact: '' });
+  const [f, setF] = useState({ date: today(), time: '09:00', title: first ? `${tr(first.kind)} · ${first.place}` : '', driver: '', vehicle: general.vehicles[0] || '' });
+  const [stop, setStop] = useState<TripStop>(first ? { ...first, task: tr(first.task || '') } : { kind: '取货', place: '', address: '', task: '', contact: '' });
   const save = async () => {
     const d = users?.find((u) => u.id === f.driver);
     const no = await nextNo('T');

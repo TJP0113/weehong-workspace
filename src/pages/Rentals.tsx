@@ -160,7 +160,7 @@ function NewOrderDialog({ machines, onClose }: { machines: Machine[]; onClose: (
         <div className="field"><label htmlFor="o-c">租赁公司</label><CustomerInput id="o-c" value={f.client} onChange={(v) => set('client', v)} /></div>
         <div className="field"><label htmlFor="o-s">开始日期</label><DateInput id="o-s" value={f.start} onChange={(v) => set('start', v)} /></div>
         <div className="field"><label htmlFor="o-e">结束日期</label><DateInput id="o-e" value={f.end} onChange={(v) => set('end', v)} /></div>
-        <div className="field"><span className="lbl">租赁性质</span><div className="chips">{(Object.keys(RATE_LABEL) as RentRate[]).map((r) => <button key={r} type="button" className={`choice ${f.rate === r ? 'on' : ''}`} aria-pressed={f.rate === r} onClick={() => set('rate', r)}>{RATE_LABEL[r]}</button>)}</div></div>
+        <div className="field"><span className="lbl">租赁性质</span><div className="chips">{(Object.keys(RATE_LABEL) as RentRate[]).map((r) => <button key={r} type="button" className={`choice ${f.rate === r ? 'on' : ''}`} aria-pressed={f.rate === r} onClick={() => set('rate', r)}>按{RATE_LABEL[r]}</button>)}</div></div>
         <div className="field"><label htmlFor="o-l">地点</label><input id="o-l" className="input" value={f.location} onChange={(e) => set('location', e.target.value)} placeholder="客户工地地址" /></div>
         <div className="field" style={{ gridColumn: '1 / -1' }}><span className="lbl">委派维修员检查 <span className="small muted" style={{ fontWeight: 400 }}>可多选；不选就通知所有维修员</span></span>
           <div className="chips" role="group" aria-label="委派维修员检查，可多选">

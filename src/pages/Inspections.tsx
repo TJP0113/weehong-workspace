@@ -10,8 +10,9 @@ import { Sheet, SheetRow, Steps } from '../components/Sheet';
 import { useSort, type SortState } from '../lib/useSort';
 import { Loading, Modal, useUi } from '../components/ui';
 import { useBackState } from '../lib/useBackState';
+import { getPrefs } from '../lib/prefs';
 import { useApp } from '../lib/app';
-import { bookingUrl, expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, type WaKind } from '../lib/inspection';
+import { bookingUrl, expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, WA_LANGS, type WaKind, type WaLang } from '../lib/inspection';
 import { NOTIFY_DAYS, plateKey, type FleetCar } from '../lib/fleet';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
@@ -323,7 +324,9 @@ export function WhatsAppDialog({ i, onClose, kind: k0, onSent }: { i: Inspection
   const [kind, setKind] = useState<WaKind>(def);
   const [phone, setPhone] = useState(i.phone || '');
   const [fromAc, setFromAc] = useState(false);
-  const [text, setText] = useState(waText(i, def));
+  // 讯息语言跟顾客走，默认用员工的介面语言
+  const [lang, setLang] = useState<WaLang>(((getPrefs().lang as WaLang) || 'zh'));
+  const [text, setText] = useState(waText(i, def, lang));
   const { notified } = useInspectionActions();
   const { staff } = useApp();
   // no number on this car yet: take the customer's from the AutoCount index (or the one kept in this system)
@@ -333,12 +336,13 @@ export function WhatsAppDialog({ i, onClose, kind: k0, onSent }: { i: Inspection
     findCustomer(i.customer).then((c) => { const p = customerPhone(c); if (live && p) { setPhone((x) => x || p); setFromAc(true); } });
     return () => { live = false; };
   }, [i.customer, i.phone]);
-  const choose = (k: WaKind) => { setKind(k); setText(waText(i, k)); };
+  const choose = (k: WaKind, l: WaLang = lang) => { setKind(k); setLang(l); setText(waText(i, k, l)); };
   const ok = phone.replace(/\D/g, '').length >= 9;
   return (
     <Modal title={`WhatsApp · ${i.plate}`} sub={`${i.customer}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
       <div className="chips" role="group" aria-label="讯息内容">{WA_KINDS.map((x) => <button key={x.k} type="button" aria-pressed={kind === x.k} className={`choice ${kind === x.k ? 'on' : ''}`} onClick={() => choose(x.k)}>{x.l}</button>)}</div>
       <div className="field"><label htmlFor="wa-ph">顾客 WhatsApp 电话</label><input id="wa-ph" className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setFromAc(false); }} placeholder="例如：012-345 6789" />{fromAc && <span className="small muted">电话取自顾客资料</span>}</div>
+      <div className="field"><span className="lbl">讯息语言</span><div className="chips" role="group" aria-label="讯息语言">{WA_LANGS.map((x) => <button key={x.k} type="button" aria-pressed={lang === x.k} className={`choice ${lang === x.k ? 'on' : ''}`} onClick={() => choose(kind, x.k)} translate="no">{x.l}</button>)}</div></div>
       <div className="field"><label htmlFor="wa-t">讯息（可以修改）</label><textarea id="wa-t" className="input" rows={5} value={text} onChange={(e) => setText(e.target.value)} /></div>
       <span className="small muted">按下后会打开 WhatsApp，讯息已经填好，你检查后按发送。系统会记下这次通知。</span>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>

@@ -1136,5 +1136,11 @@
   "隐私权政策": ["Privacy policy", "Dasar privasi"],
   "Kargo Am 货车 · 1–2.5 吨": ["Kargo Am lorry · 1–2.5 t", "Lori Kargo Am · 1–2.5 tan"],
   "Kargo Am 货车 · 3 吨": ["Kargo Am lorry · 3 t", "Lori Kargo Am · 3 tan"],
-  "填写人": ["Filled in by", "Diisi oleh"]
+  "填写人": ["Filled in by", "Diisi oleh"],
+  "{0} 交给 {1}（{2}）": ["{0} to {1} ({2})", "{0} kepada {1} ({2})"],
+  "讯息语言": ["Message language", "Bahasa mesej"],
+  "顾客要 {0}": ["Customer wants {0}", "Pelanggan mahu {0}"],
+  "{0} 保险 / 路税已更新，请开单": ["{0} insurance / road tax renewed, please invoice", "{0} insurans / cukai jalan diperbaharui, sila buat invois"],
+  "开单号码 {0}": ["Invoice no. {0}", "No. invois {0}"],
+  "下一次到期 {0}（已记进顾客名单）": ["next due {0} (saved to the customer list)", "tamat seterusnya {0} (disimpan dalam senarai pelanggan)"]
 }

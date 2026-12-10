@@ -72,11 +72,13 @@ export default function NewWorksheet() {
       setMachineCode(o.machineCode);
       setSource({ kind: 'rental', id: o.id, label: `${o.no} · ${o.machineCode} 出租前检查` });
       fill({ customer: o.client, model: m?.name || o.machineName, serial: m?.serial || '' });
+      setSrcKind(m?.kind || '');
       setAssignees(o.mechanics?.length ? o.mechanics : o.mechanic ? [o.mechanic] : []);
     });
     const mc = params.get('machine');
     if (mc) store.get<Machine>(`machines/${mc}`).then((m) => {
       if (!m) return;
+      setSrcKind(m.kind || '');
       setLookup(m.code);
       setMachineCode(m.code);
       setTypes([(params.get('type') as WorksheetType) || 'maintenance']);
@@ -97,12 +99,14 @@ export default function NewWorksheet() {
   const mFound = machine?.[0];
   // picture: the same plate's last worksheet, else a guess from the model once it is known
   const [vehicleType, setVehicleType] = useState('');
+  // 从租赁订单 / 机械页面开的工作表：用机械种类（例如 照明塔、挖掘机）猜图片
+  const [srcKind, setSrcKind] = useState('');
   const [vehicleTouched, setVehicleTouched] = useState(false);
   const [picking, setPicking] = useState(false);
   const modelText = enabled.filter((f) => f.role === 'model').map((f) => values[f.id] || '').join(' ');
   const plateText = plateField ? values[plateField.id] || '' : '';
   const shownVehicle = vehicleTouched ? vehicleType
-    : found?.vehicleType || vehicleFor({ model: `${modelText} ${mFound?.kind || ''}`, plate: plateText, machineCode })?.k || '';
+    : found?.vehicleType || vehicleFor({ model: `${modelText} ${mFound?.kind || srcKind}`, plate: plateText, machineCode })?.k || '';
   const useFound = () => {
     if (found) { setValues((v) => ({ ...v, ...found.fields, ...(enabled.find((f) => f.role === 'date') ? { [enabled.find((f) => f.role === 'date')!.id]: today() } : {}), ...(enabled.find((f) => f.role === 'mileage') ? { [enabled.find((f) => f.role === 'mileage')!.id]: '' } : {}) })); }
     else if (mFound) { fill({ model: mFound.name, serial: mFound.serial || '', customer: mFound.client || '' }); setMachineCode(mFound.code); }
