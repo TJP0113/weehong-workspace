@@ -37,9 +37,9 @@ export function WsRows({ rows, label = '工作表', sort, onSort, noCustomer }: 
       const s = statusOf(statuses, w.status);
       const n = w.status !== 'closed' ? w.waitingParts || 0 : 0;
       // 状态本身是「等待零件」时，数量直接跟在状态后面；其他状态有零件待料才另外标一个小标签
-      return <span className="xstat">{w.urgent && w.status !== 'closed' && <UrgentTag dark />}<span className="xstat-row"><Dot tone={s.tone} still={w.status === 'waiting_parts'}>{s.label}{n > 0 && w.status === 'waiting_parts' && <b className="xcount" title={`${n} 项待料`}>{n}</b>}</Dot>{n > 0 && w.status !== 'waiting_parts' && <span className="xmini amber">{n} 待料</span>}</span>{w.location === 'onsite' && <span className="xmini">出场</span>}{w.location === 'towing' && <span className="xmini">拖车</span>}</span>; } },
+      return <span className="xstat-row"><Dot tone={s.tone} still={w.status === 'waiting_parts'}>{s.label}{n > 0 && w.status === 'waiting_parts' && <b className="xcount" title={`${n} 项待料`}>{n}</b>}</Dot>{n > 0 && w.status !== 'waiting_parts' && <span className="xmini amber">{n} 待料</span>}{w.location === 'onsite' && <span className="xmini">出场</span>}{w.location === 'towing' && <span className="xmini">拖车</span>}</span>; } },
     { h: '进厂', w: '64px', m: 'side', sk: 'days', c: (w) => <b className="num">{inShopDays(w, fields)} 天</b> },
-    { h: '维修员', w: 'minmax(84px, 0.9fr)', cls: 'k', sk: 'mech', c: (w) => w.assigneeName || '未派工' },
+    { h: '维修员', w: 'minmax(84px, 0.9fr)', cls: 'k', sk: 'mech', c: (w) => <span className="xmech">{w.urgent && w.status !== 'closed' && <UrgentTag dark />}<span>{w.assigneeName || '未派工'}</span></span> },
     { h: '建表日期', w: '96px', cls: 'k', sk: 'created', c: (w) => <span className="num">{fmtDate(w.createdAt)}</span> },
   ];
   // the 建表日期 column only shows on a customer's page (history), where the customer column is dropped instead
