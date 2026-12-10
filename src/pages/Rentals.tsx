@@ -18,7 +18,7 @@ import { customerCodeOf } from '../lib/customers';
 import { RATE_LABEL, type Machine, type RentRate, type RentalOrder, type Staff, type Tone } from '../lib/types';
 import { daysBetween, fmtDate, fmtMD, includesAny, now, today } from '../lib/utils';
 import { AutoCountBanner } from '../components/AutoCountBanner';
-import { AcImportDialog } from '../components/AcImportDialog';
+import { AcImportDialog, ImportUndoButton } from '../components/AcImportDialog';
 
 export const M_STATUS: Record<string, [string, Tone]> = { rented: ['在出租', 'blue'], idle: ['在闲置', 'grey'], repair: ['在维修', 'amber'] };
 
@@ -67,6 +67,7 @@ export default function Rentals() {
         actions={<>
           {can('rent.order') && <button className="btn ghost" type="button" onClick={() => setNewMachine(true)}><Icon name="plus" />新增机械</button>}
           {role === 'admin' && <button className="btn ghost" type="button" onClick={() => setImporting(true)}><Icon name="folder" />从 Excel 导入</button>}
+          {role === 'admin' && <ImportUndoButton kind="machines" />}
         </>}
         left={<>
           <AutoCountBanner />

@@ -1151,5 +1151,14 @@
   "照片会从工作表和维修事项拿掉，删除后不能复原。": ["The photo is removed from the job sheet and its work note. This can't be undone.", "Foto akan dibuang daripada helaian kerja dan nota kerja. Tidak boleh dikembalikan."],
   "已删除照片": ["Photo deleted", "Foto dipadam"],
   "删除失败：{0}": ["Couldn't delete: {0}", "Gagal padam: {0}"],
-  "删除一张维修照片": ["Deleted a repair photo", "Memadam satu foto pembaikan"]
+  "删除一张维修照片": ["Deleted a repair photo", "Memadam satu foto pembaikan"],
+  "撤回上次导入": ["Undo last import", "Batal import terakhir"],
+  "撤回中…": ["Undoing…", "Sedang membatalkan…"],
+  "撤回上次导入？": ["Undo the last import?", "Batalkan import terakhir?"],
+  "撤回": ["Undo", "Batal"],
+  "那次导入太大，没有留下撤回记录": ["That import was too large to keep an undo record", "Import itu terlalu besar untuk disimpan rekod batal"],
+  "{0} {1} 导入「{2}」：新增的 {3} 项会删掉，更新的 {4} 项改回原来的资料。之后已经用过或改过的项目会保留。": ["{0} {1} imported “{2}”: the {3} added items will be deleted and the {4} updated items restored. Items used or changed since are kept.", "{0} {1} mengimport “{2}”: {3} item baharu akan dipadam dan {4} item dikemas kini dipulihkan. Item yang digunakan atau diubah sejak itu dikekalkan."],
+  "已撤回：删除 {0} 项{1}，改回 {2} 项{3}": ["Undone: deleted {0} {1}, restored {2}{3}", "Dibatalkan: {0} {1} dipadam, {2} dipulihkan{3}"],
+  "，{0} 项之后有改动，保留": [", {0} changed since and kept", ", {0} diubah sejak itu dan dikekalkan"],
+  "撤回失败：{0}": ["Couldn't undo: {0}", "Gagal membatalkan: {0}"]
 }

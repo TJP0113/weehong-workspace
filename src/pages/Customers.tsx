@@ -1,6 +1,6 @@
 /* 顾客：搜索 AutoCount 顾客精简索引（不整份载入），没搜索时列出最近进厂的顾客。点进去是顾客页面。 */
 import { useMemo, useState } from 'react';
-import { AcImportDialog } from '../components/AcImportDialog';
+import { AcImportDialog, ImportUndoButton } from '../components/AcImportDialog';
 import { Icon } from '../components/Icon';
 import { useApp } from '../lib/app';
 import { useNavigate } from 'react-router-dom';
@@ -47,7 +47,7 @@ export default function Customers() {
         title={<>顾客<br />资料</>}
         sub="顾客名单来自 AutoCount（从 Excel 导入）。搜索名字或编号，点进去看这个顾客的维修历史、车辆、验车和租赁。"
         kicker={imp?.customers && <span className="datechip">上次导入 {fmtDate(imp.customers.at)} · {imp.customers.by}</span>}
-        actions={role === 'admin' && <button className="btn ghost" type="button" onClick={() => setImporting(true)}><Icon name="folder" />从 Excel 导入</button>}
+        actions={role === 'admin' && <><button className="btn ghost" type="button" onClick={() => setImporting(true)}><Icon name="folder" />从 Excel 导入</button><ImportUndoButton kind="customers" /></>}
         side={<GlassStat title="顾客" items={[{ n: total ?? '…', label: 'AutoCount 顾客' }, { n: recent.length, label: '最近进厂' }]} />} />
       <DarkZone label="顾客列表" bar={<DSearch value={q} onChange={setQ} placeholder="顾客名字或 AutoCount 编号" />}>
         {on ? (

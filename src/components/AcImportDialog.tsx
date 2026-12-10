@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { COLS, guessHeader, looksLikeMachine, parseRows, safeId, type ImportKind, type Parsed } from '../lib/acImport';
 import { readSheet } from '../lib/fleet';
 import { useApp } from '../lib/app';
-import { store } from '../lib/store';
+import { store, useDoc } from '../lib/store';
 import type { Customer, Machine } from '../lib/types';
 import { now } from '../lib/utils';
 import { Icon } from './Icon';
@@ -68,12 +68,12 @@ export function AcImportDialog({ kind, machines, onClose }: { kind: ImportKind; 
       const old = mById.get(id);
       const data = { name: p.name, kind: kindOf(p), serial: p.serial, provider: p.supplier ? 'supplier' : 'own', supplierName: p.supplier };
       const diff = !old ? data : Object.fromEntries(Object.entries(data).filter(([k, v]) => (old as any)[k] !== v && !(k === 'serial' && !v && old.serial)));
-      return { p, id, isNew: !old, data: diff };
+      return { p, id, isNew: !old, data: diff, prev: old };
     }
     const old = known.get(id);
     const data = { code: p.code, name: p.name, nameLower: p.name.toLowerCase(), phone: p.phone, active: p.active };
     const diff = !old ? data : Object.fromEntries(Object.entries(data).filter(([k, v]) => (old as any)[k] !== v && !(k === 'phone' && !v)));
-    return { p, id, isNew: !old, data: diff };
+    return { p, id, isNew: !old, data: diff, prev: old };
   });
   const nNew = plan.filter((x) => x.isNew).length;
   const nUpd = plan.filter((x) => !x.isNew && Object.keys(x.data).length).length;
@@ -99,12 +99,23 @@ export function AcImportDialog({ kind, machines, onClose }: { kind: ImportKind; 
       // 新顾客：之前开单时手打名字的工作表、验车、租赁，补上 AutoCount 编号，顾客页面就能把它们连起来。
       // 第一次整批导入（很多新顾客）时系统里还没有单，不用找。
       const fresh = kind === 'customers' ? todo.filter((x) => x.isNew) : [];
+      const linked: string[] = [];
       if (fresh.length && fresh.length <= 200) {
         for (const [n, x] of fresh.entries()) {
           setBusy(`连接旧单… ${n + 1} / ${fresh.length}`);
-          await linkOld(x.p.name, x.p.code);
+          linked.push(...(await linkOld(x.p.name, x.p.code)));
         }
       }
+      // 记下这次改了什么，导错了可以撤回（只留最近一次）
+      const undo: ImportUndo = {
+        at: t, by: staff!.name, file,
+        added: todo.filter((x) => x.isNew).map((x) => x.id),
+        updated: todo.filter((x) => !x.isNew).map((x) => ({ id: x.id, after: x.data, before: Object.fromEntries(Object.keys(x.data).map((k) => [k, (x.prev as any)?.[k] ?? ''])) })),
+        linked,
+      };
+      if (kind === 'machines') undo.updated.forEach((u) => { u.before.importedAt = (todo.find((x) => x.id === u.id)?.prev as any)?.importedAt || ''; });
+      if (JSON.stringify(undo).length < 800_000) await store.set(`settings/importUndo-${kind}`, undo);
+      else await store.set(`settings/importUndo-${kind}`, { at: t, by: staff!.name, file, tooBig: true });
       await store.set('settings/imports', { [kind]: { at: t, by: staff!.name, file, total: chosen.length, added: nNew, updated: nUpd } }, true);
       toast(`已导入：新增 ${nNew}，更新 ${nUpd}`);
       onClose();
@@ -190,7 +201,7 @@ function queryOnce<T>(path: string, where: [string, any, any][]): Promise<(T & {
 }
 
 /** 把这个名字（不分大小写）还没有顾客编号的单，补上 AutoCount 编号 */
-async function linkOld(name: string, code: string) {
+async function linkOld(name: string, code: string): Promise<string[]> {
   const names = [...new Set([name, name.toUpperCase()])];
   const [ws, insp, fleet, rent] = await Promise.all([
     queryOnce<{ customerCode?: string }>('worksheets', [['customerLower', '==', name.toLowerCase()]]),
@@ -199,7 +210,56 @@ async function linkOld(name: string, code: string) {
     queryOnce<{ customerCode?: string }>('rentalOrders', [['client', 'in', names]]),
   ]);
   const jobs: Promise<void>[] = [];
+  const paths: string[] = [];
   ([['worksheets', ws], ['inspections', insp], ['inspFleet', fleet], ['rentalOrders', rent]] as const).forEach(([col, rows]) =>
-    rows.filter((r) => !r.customerCode).forEach((r) => jobs.push(store.update(`${col}/${r.id}`, { customerCode: code }))));
+    rows.filter((r) => !r.customerCode).forEach((r) => { paths.push(`${col}/${r.id}`); jobs.push(store.update(`${col}/${r.id}`, { customerCode: code })); }));
   await Promise.all(jobs);
+  return paths;
 }
+
+interface ImportUndo { at: string; by: string; file: string; added: string[]; updated: { id: string; before: Record<string, any>; after: Record<string, any> }[]; linked: string[]; tooBig?: boolean }
+
+/** 「撤回上次导入」：删掉那次新增、而且之后没被用过的项目；把那次更新的栏位改回原来的值（之后又被改过的就不动）。 */
+export function ImportUndoButton({ kind }: { kind: ImportKind }) {
+  const u = useDoc<ImportUndo>(`settings/importUndo-${kind}`);
+  const { toast, confirm } = useUi();
+  const [busy, setBusy] = useState(false);
+  if (!u || !u.at) return null;
+  const what = kind === 'machines' ? '机械' : '顾客';
+  const run = async () => {
+    if (u.tooBig) { toast('那次导入太大，没有留下撤回记录'); return; }
+    const ok = await confirm({
+      title: '撤回上次导入？',
+      body: `${fmt(u.at)} ${u.by} 导入「${u.file}」：新增的 ${u.added.length} 项会删掉，更新的 ${u.updated.length} 项改回原来的资料。之后已经用过或改过的项目会保留。`,
+      ok: '撤回', danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    let removed = 0, restored = 0, kept = 0;
+    try {
+      for (const id of u.added) {
+        const cur: any = await store.get(`${kind}/${id}`);
+        if (!cur) continue;
+        // 机械：已经出租、维修中或改过状态的不删；顾客：已经补了 WhatsApp 电话的不删
+        const used = kind === 'machines' ? cur.status !== 'idle' || cur.client || cur.rentEnd || cur.nextMaintenance : !!cur.phoneOwn;
+        if (used || cur.importedAt !== u.at) { kept++; continue; }
+        await store.remove(`${kind}/${id}`);
+        removed++;
+      }
+      for (const x of u.updated) {
+        const cur: any = await store.get(`${kind}/${x.id}`);
+        if (!cur) continue;
+        const back = Object.fromEntries(Object.entries(x.before).filter(([k]) => k === 'importedAt' || cur[k] === x.after[k]));
+        if (Object.keys(back).length <= 1) { kept++; continue; }
+        await store.update(`${kind}/${x.id}`, back);
+        restored++;
+      }
+      for (const path of u.linked) await store.update(path, { customerCode: '' }).catch(() => undefined);
+      await store.remove(`settings/importUndo-${kind}`);
+      toast(`已撤回：删除 ${removed} 项${what}，改回 ${restored} 项${kept ? `，${kept} 项之后有改动，保留` : ''}`);
+    } catch (e: any) { toast(`撤回失败：${e.message}`); }
+    setBusy(false);
+  };
+  return <button className="btn ghost" type="button" disabled={busy} onClick={run}><Icon name="undo" />{busy ? '撤回中…' : '撤回上次导入'}</button>;
+}
+const fmt = (iso: string) => { const d = new Date(iso); return `${d.getDate()}/${d.getMonth() + 1} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };

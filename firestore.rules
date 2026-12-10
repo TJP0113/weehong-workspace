@@ -46,6 +46,8 @@ service cloud.firestore {
       allow read: if staff();
       // 没订阅 AOTG：管理员从 AutoCount 导出的 Excel 导入（不能动本系统自己的 WhatsApp 电话）
       allow create: if isAdmin();
+      // 撤回 Excel 导入：没补过 WhatsApp 电话的顾客才能删
+      allow delete: if isAdmin() && resource.data.get('phoneOwn', '') == '';
       allow update: if isAdmin() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['phoneOwn', 'phoneOwnBy', 'phoneOwnAt']);
       allow update: if staff() && only(['phoneOwn', 'phoneOwnBy', 'phoneOwnAt'])
         && request.resource.data.phoneOwn is string && request.resource.data.phoneOwn.size() <= 40
@@ -67,6 +69,8 @@ service cloud.firestore {
       allow create: if isAdmin() && request.resource.data.source == 'excel';
       allow update: if isAdmin() && only(['name', 'kind', 'serial', 'provider', 'supplierName', 'importedAt']);
       allow delete: if isAdmin() && resource.data.get('manual', false) == true;
+      // 撤回 Excel 导入：只能删那次导入新增、而且还没出租过的机械
+      allow delete: if isAdmin() && resource.data.get('source', '') == 'excel' && resource.data.get('status', '') == 'idle';
       // 结束租赁（收回）记录：文员填 DO 号码
       match /returns/{r} {
         allow read: if staff();
