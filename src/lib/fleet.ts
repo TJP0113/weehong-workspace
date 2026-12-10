@@ -12,22 +12,26 @@ export interface FleetCar {
   model?: string;
   expiry: string;
   notified?: { at: string; by: string; kind: string }[];
+  /** 旧名单的联络 / 备注，例如 WELLY OWN BOOKING、BANNED、BOOKED */
+  note?: string;
   importedAt?: string;
   updatedAt?: string;
 }
-export interface ParsedCar { row: number; plate: string; customer: string; phone: string; model: string; expiry: string }
+export interface ParsedCar { row: number; plate: string; customer: string; phone: string; model: string; expiry: string; contact?: string; remark?: string; note?: string; notified?: { at: string; by: string; kind: string }[]; sheet?: string }
 
 /** WhatsApp button shows from this many days before the 验车到期日. */
 /** 到期前几天通知顾客预约验车日期、把车送来保养（3 个礼拜） */
 export const NOTIFY_DAYS = 21;
 export const plateKey = (p: string) => (p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-const HEAD: Record<keyof Omit<ParsedCar, 'row'>, RegExp> = {
+const HEAD: Record<'plate' | 'expiry' | 'customer' | 'phone' | 'model' | 'contact' | 'remark', RegExp> = {
   plate: /车牌|plate|no\.?\s*pendaftaran|no\.?\s*plat|vehicle\s*no|reg(istration)?\s*no/i,
   expiry: /到期|有效期|expir|due|tamat|puspakom|inspection\s*date/i,
   customer: /顾客|客户|公司|customer|company|syarikat|nama/i,
   phone: /电话|手机|whatsapp|phone|tel|mobile|h\/?p/i,
   model: /车型|型号|model|jenis|make/i,
+  contact: /^contact|联络|联系/i,
+  remark: /remark|备注|catatan/i,
 };
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -147,17 +151,53 @@ export function rowsToCars(rows: unknown[][]) {
   if (head < 0) return { cars: [], errors: [{ row: 1, msg: '找不到「车牌」和「到期日」这两栏，请用范本的表头' }], cols };
   const byPlate = new Map<string, ParsedCar>();
   const errors: { row: number; msg: string }[] = [];
+  let lastExpiry = '';
   for (let r = head + 1; r < rows.length; r++) {
     const row = rows[r];
     const get = (k: keyof typeof HEAD) => (cols[k] === undefined ? '' : row[cols[k]!]);
     const plate = text(get('plate')).toUpperCase().replace(/\s+/g, ' ');
     if (!plate && !text(get('customer'))) continue; // empty line
-    const expiry = parseDate(get('expiry'));
+    // 旧名单同一天到期的几辆车只在第一行写日期，下面几行空着：沿用上一行的日期
+    const raw = get('expiry');
+    const expiry = text(raw) === '' && typeof raw !== 'number' ? lastExpiry : parseDate(raw);
+    if (expiry) lastExpiry = expiry;
     if (!plate) { errors.push({ row: r + 1, msg: '没有车牌' }); continue; }
     if (!expiry) { errors.push({ row: r + 1, msg: `${plate}：看不懂到期日「${text(get('expiry')) || String(get('expiry') ?? '')}」` }); continue; }
-    byPlate.set(plateKey(plate), { row: r + 1, plate, expiry, customer: text(get('customer')), phone: text(get('phone')), model: text(get('model')) });
+    const contact = text(get('contact')), remark = text(get('remark'));
+    const { note, notified } = readContact(contact, remark, expiry);
+    byPlate.set(plateKey(plate), { row: r + 1, plate, expiry, customer: text(get('customer')), phone: text(get('phone')), model: text(get('model')), contact, remark, note, notified });
   }
   return { cars: [...byPlate.values()], errors, cols };
+}
+
+/** 旧名单的「CONTACT」：WA 07/12 表示那天已经 WhatsApp 通知过（年份取到期日之前最近的那一年）；其他字（REFER SER、WELLY OWN BOOKING、BANNED）和 REMARKS 当作备注。 */
+function readContact(contact: string, remark: string, expiry: string) {
+  const notified: { at: string; by: string; kind: string }[] = [];
+  const rest = contact.replace(/\bWA\s*(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?/gi, (_m, d, mo, y) => {
+    const ey = Number(expiry.slice(0, 4));
+    const years = y ? [Number(y) < 100 ? 2000 + Number(y) : Number(y)] : [ey, ey - 1];
+    const at = years.map((yy) => ymd(yy, Number(mo), Number(d))).find((x) => x && x <= expiry);
+    if (at) notified.push({ at: `${at}T09:00:00.000Z`, by: '旧名单', kind: 'expiry' });
+    return '';
+  }).replace(/[⚠️\s]+/gu, ' ').trim();
+  const note = [rest, remark].filter(Boolean).join(' · ');
+  return { note, notified };
+}
+
+/** 整本 Excel（例如每个月一张工作表）：每张有车牌和到期日表头的都读，同一车牌留到期日最晚的那一笔。 */
+export function bookToCars(book: Record<string, unknown[][]>) {
+  const cars = new Map<string, ParsedCar>();
+  const errors: { row: number; msg: string }[] = [];
+  let found = 0;
+  for (const [name, rows] of Object.entries(book)) {
+    const res = rowsToCars(rows);
+    if (res.cars.length === 0 && res.errors.length === 1 && res.errors[0].row === 1) continue; // 这张没有表头（不是名单）
+    found++;
+    res.errors.forEach((e) => errors.push({ row: e.row, msg: `「${name}」${e.msg}` }));
+    res.cars.forEach((c) => { const k = plateKey(c.plate); const old = cars.get(k); if (!old || c.expiry >= old.expiry) cars.set(k, { ...c, sheet: name }); });
+  }
+  if (!found) errors.push({ row: 0, msg: '找不到「车牌」和「到期日」这两栏，请用范本的表头' });
+  return { cars: [...cars.values()].sort((a, b) => a.expiry.localeCompare(b.expiry)), errors };
 }
 
 export const TEMPLATE_CSV = '﻿车牌,顾客公司,WhatsApp电话,车型,验车到期日\nJQT 1408,宏利建筑工程,016-772 1390,Isuzu NPR,2026-12-15\nJMS 3307,联合运输,019-701 2268,Scania P360,03/01/2027\n';

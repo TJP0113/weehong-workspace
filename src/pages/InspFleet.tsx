@@ -1,6 +1,6 @@
 /* 验车顾客名单：Excel 上传车牌和到期日；到期前 3 个礼拜（21 天），管理员可以用 WhatsApp 通知顾客，通知后自动进入验车流程。 */
-import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
 import { DarkZone, DSearch, DSeg, usePaged } from '../components/glass';
@@ -9,7 +9,7 @@ import { useSort } from '../lib/useSort';
 import { Sheet, SheetRow } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
-import { dueCars, NOTIFY_DAYS, plateKey, readSheet, rowsToCars, TEMPLATE_CSV, type FleetCar, type ParsedCar } from '../lib/fleet';
+import { bookToCars, dueCars, NOTIFY_DAYS, plateKey, readBook, readSheet, rowsToCars, TEMPLATE_CSV, type FleetCar, type ParsedCar } from '../lib/fleet';
 import { stageLabel, stageOf } from '../lib/inspection';
 import { store, useCollection, useCount } from '../lib/store';
 import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPhone } from '../lib/customers';
@@ -26,7 +26,11 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const { role, can, staff } = useApp();
   const { toast } = useUi();
   const [f, setF] = useState<F>('due');
-  const [upload, setUpload] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [upload, setUploadRaw] = useState(params.get('upload') === '1');
+  // 「从 Excel 导入名单」按钮带 upload=1 进来，关掉时把它拿掉
+  useEffect(() => { if (params.get('upload') === '1') setUploadRaw(true); }, [params]);
+  const setUpload = (v: boolean) => { setUploadRaw(v); if (!v && params.get('upload')) { params.delete('upload'); setParams(params, { replace: true }); } };
   const [q, setQ] = useState('');
   const [more, setMore] = useState(1); // 全部名单 loads 30 at a time
   const dq = useDebounced(q.trim());
@@ -104,7 +108,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
             { h: 'WhatsApp', w: 'minmax(110px, 0.9fr)', m: 'none', cls: 'k', c: (c) => c.phone || '—' },
             { h: '到期日', w: '104px', sk: 'expiry', c: (c) => fmtDate(c.expiry) },
             { h: '剩余', w: '88px', m: 'side', sk: 'expiry', c: (c) => { const left = daysBetween(t0, c.expiry); return <b className={`num ${left < 0 ? 'red' : left <= NOTIFY_DAYS && !activeOf(c) ? 'amber-t' : ''}`}>{left < 0 ? `过期 ${-left} 天` : left === 0 ? '今天' : `${left} 天`}</b>; } },
-            { h: '状态', w: 'minmax(140px, 1.2fr)', cls: 'k', c: (c) => statusText(c) },
+            { h: '状态', w: 'minmax(140px, 1.2fr)', cls: 'k', c: (c) => <span className="col" style={{ gap: 2 }}><span>{statusText(c)}</span>{c.note && <span className="small" style={{ opacity: 0.75 }}>{c.note}</span>}</span> },
           ]} />
       )}
       {canMore && <button className="btn ghost" type="button" style={{ alignSelf: 'center', marginTop: 16, color: '#F1F4F9', borderColor: 'rgba(255,255,255,0.25)' }} onClick={() => setMore(more + 1)}>显示更多</button>}
@@ -130,6 +134,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
               <SheetRow k="验车到期">{fmtDate(c.expiry)}</SheetRow>
               <SheetRow k="WhatsApp">{c.phone || '—'}</SheetRow>
               <SheetRow k="车型">{c.model || '—'}</SheetRow>
+              {c.note && <SheetRow k="备注">{c.note}</SheetRow>}
               <SheetRow k="通知记录">{c.notified?.length ? c.notified.map((n) => `${fmtMD(n.at)} ${n.by || ''}`).join('、') : '还没通知过'}</SheetRow>
               {act && <SheetRow k="验车流程">{stageLabel(act)}</SheetRow>}
             </div>
@@ -156,7 +161,8 @@ function UploadDialog({ onClose, onTemplate }: { onClose: () => void; onTemplate
     setName(file.name);
     setBusy(true);
     try {
-      const parsed = rowsToCars(await readSheet(file));
+      // .xlsx 读整本（例如 JAN–DEC 每个月一张）；CSV 只有一张
+      const parsed = /\.xlsx$/i.test(file.name) ? bookToCars(await readBook(file)) : rowsToCars(await readSheet(file));
       const found = new Map<string, FleetCar>();
       for (let i = 0; i < parsed.cars.length; i += 50) {
         const got = await Promise.all(parsed.cars.slice(i, i + 50).map((c) => store.get<FleetCar>(`inspFleet/${plateKey(c.plate)}`)));
@@ -185,7 +191,10 @@ function UploadDialog({ onClose, onTemplate }: { onClose: () => void; onTemplate
       const old = known.get(id);
       const ac = acc.get(c.customer.trim()) || null;
       // empty cells in the file keep what we already have
-      await store.set(`inspFleet/${id}`, { plate: c.plate, customer: c.customer || old?.customer || '', customerCode: ac?.code || old?.customerCode || '', phone: c.phone || old?.phone || customerPhone(ac) || '', model: c.model || old?.model || '', expiry: c.expiry, updatedAt: t, ...(old ? {} : { importedAt: t, notified: [] }) }, true);
+      // 旧名单里「WA 07/12」这种通知记录也一起存（已经有的不重复）
+      const had = old?.notified || [];
+      const notified = [...had, ...(c.notified || []).filter((n) => !had.some((h) => h.at.slice(0, 10) === n.at.slice(0, 10)))];
+      await store.set(`inspFleet/${id}`, { plate: c.plate, customer: c.customer || old?.customer || '', customerCode: ac?.code || old?.customerCode || '', phone: c.phone || old?.phone || customerPhone(ac) || '', model: c.model || old?.model || '', expiry: c.expiry, note: c.note || old?.note || '', notified, updatedAt: t, ...(old ? {} : { importedAt: t }) }, true);
     }
     toast(`已导入 ${res.cars.length} 辆：新增 ${fresh.length}，更新 ${changed.length}`);
     setBusy(false);
@@ -195,7 +204,8 @@ function UploadDialog({ onClose, onTemplate }: { onClose: () => void; onTemplate
     <Modal title="上传验车顾客名单" sub="Excel（.xlsx）或 CSV。同一车牌再上传会更新到期日，不会重复。" onClose={onClose} wide>
       <div className="sub small col" style={{ gap: 6, padding: 14 }}>
         <b>表头要有：车牌、验车到期日</b>
-        <span className="muted">可以另外加：顾客公司、WhatsApp 电话、车型。日期可以写 2026-12-15 或 15/12/2026。</span>
+        <span className="muted">可以另外加：顾客公司、WhatsApp 电话、车型、CONTACT、REMARKS。日期可以写 2026-12-15 或 15/12/2026。</span>
+        <span className="muted">公司的「INSPECTION」名单可以直接上传：每个月一张工作表会全部读；同一天到期只写在第一行的，下面几行沿用；CONTACT 写「WA 07/12」的记成那天已通知，其他字当备注。</span>
         <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} type="button" onClick={onTemplate}>下载范本</button>
       </div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -215,8 +225,8 @@ function UploadDialog({ onClose, onTemplate }: { onClose: () => void; onTemplate
           {res.cars.length > 0 && (
             <div style={{ maxHeight: 260, overflow: 'auto' }}>
               <table className="mini">
-                <thead><tr><th>车牌</th><th>顾客</th><th>电话</th><th>到期日</th><th /></tr></thead>
-                <tbody>{res.cars.slice(0, 200).map((c) => { const k = known.get(plateKey(c.plate)); return <tr key={c.plate}><td><b>{c.plate}</b></td><td>{c.customer || k?.customer || '—'}</td><td className="num">{c.phone || k?.phone || '—'}</td><td className="num">{c.expiry}</td><td className="small muted">{!k ? '新增' : k.expiry !== c.expiry ? `原 ${k.expiry}` : ''}</td></tr>; })}</tbody>
+                <thead><tr><th>车牌</th><th>顾客</th><th>电话</th><th>到期日</th><th>通知 / 备注</th><th /></tr></thead>
+                <tbody>{res.cars.slice(0, 200).map((c) => { const k = known.get(plateKey(c.plate)); return <tr key={c.plate}><td><b>{c.plate}</b></td><td>{c.customer || k?.customer || '—'}</td><td className="num">{c.phone || k?.phone || '—'}</td><td className="num">{c.expiry}</td><td className="small">{[c.notified?.length ? `已通知 ${c.notified.map((n) => n.at.slice(5, 10).split('-').reverse().join('/')).join('、')}` : '', c.note].filter(Boolean).join(' · ') || '—'}</td><td className="small muted">{!k ? '新增' : k.expiry !== c.expiry ? `原 ${k.expiry}` : ''}</td></tr>; })}</tbody>
               </table>
             </div>
           )}
@@ -231,7 +241,7 @@ function EditCar({ car, onClose }: { car: FleetCar | null; onClose: () => void }
   const { toast, confirm } = useUi();
   const { role, staff } = useApp();
   const lastAuto = useRef({ v: '' });
-  const [f, setF] = useState({ plate: car?.plate || '', customer: car?.customer || '', phone: car?.phone || '', model: car?.model || '', expiry: car?.expiry || '' });
+  const [f, setF] = useState({ plate: car?.plate || '', customer: car?.customer || '', phone: car?.phone || '', model: car?.model || '', expiry: car?.expiry || '', note: car?.note || '' });
   const set = (k: string, v: string) => setF({ ...f, [k]: v });
   const save = async () => {
     const id = plateKey(f.plate);
@@ -249,6 +259,7 @@ function EditCar({ car, onClose }: { car: FleetCar | null; onClose: () => void }
         <div className="field"><label htmlFor="fc-c">顾客公司</label><CustomerInput id="fc-c" value={f.customer} onChange={(v) => set('customer', v)} onPick={(c) => setF((x) => ({ ...x, customer: c.name, phone: phoneAfterPick(c, x.phone, lastAuto.current) }))} /></div>
         <div className="field"><label htmlFor="fc-ph">WhatsApp 电话</label><input id="fc-ph" className="input" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></div>
         <div className="field"><label htmlFor="fc-m">车型</label><input id="fc-m" className="input" value={f.model} onChange={(e) => set('model', e.target.value)} /></div>
+        <div className="field"><label htmlFor="fc-n">备注</label><input id="fc-n" className="input" value={f.note} onChange={(e) => set('note', e.target.value)} placeholder="例如：顾客自己预约" /></div>
       </div>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', flexWrap: 'wrap' }}>
         {car && role === 'admin' ? <button className="btn ghost" type="button" style={{ color: 'var(--red-ink)' }} onClick={async () => { if (await confirm({ title: `从名单删除 ${car.plate}？`, body: '只是从名单拿掉，已经进行中的验车不受影响。', ok: '删除', danger: true })) { await store.remove(`inspFleet/${car.id}`); toast('已删除'); onClose(); } }}>删除</button> : <span />}
