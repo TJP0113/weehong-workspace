@@ -555,6 +555,8 @@ export default function WorksheetDetail() {
             <dl className="kv"><div className="full"><dt>DO 号码</dt><dd><RemarkField w={ws} /></dd></div></dl>
             <div className="chips">
               {!editInfo && enabled.some((f) => canEditField(f.id)) && <button className="btn ghost sm" type="button" onClick={() => setEditInfo(true)}><Icon name="edit" />修改资料</button>}
+              {/* 手机版顶部不显示车辆图片，所以在这里放更换按钮 */}
+              {canPick && <button className="btn ghost sm onlyphone" type="button" onClick={() => setPicking(true)}><Icon name="camera" />更换车辆图片</button>}
               <a className="btn ghost sm" href={`/worksheets/${ws.id}/print`} target="_blank" rel="noreferrer"><Icon name="print" />打印 / PDF</a>
               {ws.plate && <Link className="btn ghost sm" to={`/search?q=${encodeURIComponent(ws.plate)}`}><Icon name="clock" />历史维修</Link>}
             </div>

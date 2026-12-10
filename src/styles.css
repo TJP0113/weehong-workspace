@@ -975,7 +975,9 @@ body:has(.actionbar):has(.updbar) .toasts { bottom: calc(var(--abh, 72px) + 28px
 }
 /* detail pages on a phone: no picture, smaller plate, so the flow and the parts are on the first screen */
 .plate-big.noplate { font-size: 3.6rem !important; }
+.onlyphone { display: none !important; }
 @media (max-width: 760px) {
+  .onlyphone { display: inline-flex !important; }
   .hero:not(.home-hero) .hero-photo { display: none; }
   .plate-big { font-size: 2.8rem !important; }
   .plate-big.noplate { font-size: 2.1rem !important; }
@@ -1065,9 +1067,9 @@ button.infochip.edit svg { opacity: 0.55; }
 .hero-photo img { max-height: 300px; width: auto; max-width: 100%; margin-left: auto; object-fit: contain; }
 .hero-photo.tall { max-width: 360px; }
 .vchange { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; position: relative; border-radius: 18px; }
-.vchange-tag { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: rgba(11, 26, 48, 0.78); color: #fff; opacity: 0; transition: opacity 0.15s; }
-.vchange:hover .vchange-tag, .vchange:focus-visible .vchange-tag { opacity: 1; }
-@media (hover: none) { .vchange-tag { opacity: 1; } }
+/* 「更换图片」一直显示（以前只在滑鼠移上去才出现，很多人找不到）；移上去时颜色加深 */
+.vchange-tag { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: rgba(11, 26, 48, 0.55); color: #fff; backdrop-filter: blur(6px); transition: background 0.15s; }
+.vchange:hover .vchange-tag, .vchange:focus-visible .vchange-tag { background: rgba(11, 26, 48, 0.85); }
 /* picker: pictures sit on a pale tile, the picked one gets the lime ring */
 .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
 .vtile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px 8px; border-radius: 16px; border: 1px solid rgba(11, 26, 48, 0.12); background: rgba(255, 255, 255, 0.7); font: inherit; font-size: 0.8rem; color: #0B1A30; cursor: pointer; }
