@@ -30,7 +30,7 @@ export default function CustomerDetail() {
   const [params] = useSearchParams();
   const name = (params.get('n') || '').trim();
   const nav = useNavigate();
-  const { statuses } = useApp();
+  const { statuses, can } = useApp();
   // the AutoCount record, if this name is in the index (walk-in customers are not)
   const [found, setFound] = useState<Customer | null | undefined>(undefined);
   useEffect(() => { let live = true; setFound(undefined); findCustomer(name).then((c) => live && setFound(c)); return () => { live = false; }; }, [name]);
@@ -141,7 +141,7 @@ export default function CustomerDetail() {
           { k: 'ws', l: '维修历史', n: wsTotal ?? undefined },
           { k: 'cars', l: '车辆', n: cars.length },
           { k: 'insp', l: '验车', n: (insp || []).length },
-          { k: 'rent', l: '租赁', n: (rent || []).length },
+          ...(can('rent.view') ? [{ k: 'rent' as const, l: '租赁', n: (rent || []).length }] : []),
         ]} />
         {sorter.pill}
       </>}>

@@ -50,8 +50,8 @@ export default function App() {
         <Route path="/worksheets/new" element={<NewWorksheet />} />
         <Route path="/worksheets/:id" element={<WorksheetDetail />} />
         <Route path="/parts" element={<Parts />} />
-        <Route path="/rentals" element={<Rentals />} />
-        <Route path="/rentals/:code" element={<RentalDetail />} />
+        <Route path="/rentals" element={can('rent.view') ? <Rentals /> : <Navigate to="/" replace />} />
+        <Route path="/rentals/:code" element={can('rent.view') ? <RentalDetail /> : <Navigate to="/" replace />} />
         <Route path="/inspections" element={<Inspections />} />
         <Route path="/inspections/:id" element={<InspectionDetail />} />
         <Route path="/transport" element={<Transport />} />

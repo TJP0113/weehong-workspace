@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { GlassStat, PageHero } from '../components/glass';
 import { Loading } from '../components/ui';
+import { useApp } from '../lib/app';
 import { useCollection, useDoc } from '../lib/store';
 import type { Inspection, Machine, RentalOrder, Trip } from '../lib/types';
 import { fmtDate, fmtWeekday, localDate, today } from '../lib/utils';
@@ -37,6 +38,7 @@ export function useEvents() {
 }
 
 export default function CalendarPage() {
+  const { can } = useApp();
   const events = useEvents();
   const google = useDoc<{ google?: { connected?: boolean; calendarUrl?: string } }>('settings/integrations');
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
@@ -94,7 +96,7 @@ export default function CalendarPage() {
               <span className="tag" style={{ alignSelf: 'flex-start', background: COLORS[e.kind][0], color: COLORS[e.kind][1], fontWeight: 600 }}>{e.kind}</span>
               <b>{e.title}</b>
               <span className="small" style={{ color: 'var(--ink3)', lineHeight: 1.5 }}>{e.detail}</span>
-              <Link className="small" to={e.href}>打开 ›</Link>
+              {(can('rent.view') || !e.href.startsWith('/rentals')) && <Link className="small" to={e.href}>打开 ›</Link>}
             </article>
           ))}
         </section>

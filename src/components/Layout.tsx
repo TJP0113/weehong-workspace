@@ -81,7 +81,7 @@ export function Layout({ children }: { children: ReactNode }) {
     ...(can('board.view') ? [{ to: '/board', label: '看板', n: counts.board, red: true }] : []),
     { to: '/worksheets', label: '工作表' },
     { to: '/inspections', label: '验车', n: counts.insp },
-    { to: '/rentals', label: '租赁' },
+    ...(can('rent.view') ? [{ to: '/rentals', label: '租赁' }] : []),
     { to: '/customers', label: '顾客' },
     { to: '/transport', label: '运输', n: counts.route },
     { to: '/calendar', label: '日历' },

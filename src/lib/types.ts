@@ -415,6 +415,7 @@ export type Perm =
   | 'ws.review'
   | 'ws.assign'
   | 'board.view'
+  | 'rent.view'
   | 'rent.order'
   | 'rent.ship'
   | 'rent.renew'
@@ -440,6 +441,7 @@ export const PERM_GROUPS: { group: string; items: { key: Perm; label: string }[]
   {
     group: '机械租赁 · 验车 · 运输',
     items: [
+      { key: 'rent.view', label: '查看机械租赁' },
       { key: 'rent.order', label: '接收订单、委派维修员' },
       { key: 'rent.ship', label: '开单完成、安排运输' },
       { key: 'rent.renew', label: '续租' },

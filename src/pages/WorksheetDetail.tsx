@@ -341,7 +341,9 @@ export default function WorksheetDetail() {
         {canPick
           ? <button type="button" className={`gchip loc ${needsSite(ws.location) ? 'onsite' : ''}`} onClick={switchLocation} title="按一下改维修地点"><Icon name={needsSite(ws.location) ? 'route' : 'wrench'} size={14} />{locationLabel(ws.location)}</button>
           : <span className={`gchip loc ${needsSite(ws.location) ? 'onsite' : ''}`}><Icon name={needsSite(ws.location) ? 'route' : 'wrench'} size={14} />{locationLabel(ws.location)}</span>}
-        {ws.source && <Link className="gchip" to={ws.source.kind === 'inspection' ? `/inspections/${ws.source.id}` : `/rentals/${ws.machineCode || ''}`}><Icon name={ws.source.kind === 'inspection' ? 'insp' : 'rent'} size={14} />{ws.source.label} ›</Link>}
+        {ws.source && (ws.source.kind === 'inspection' || can('rent.view')
+          ? <Link className="gchip" to={ws.source.kind === 'inspection' ? `/inspections/${ws.source.id}` : `/rentals/${ws.machineCode || ''}`}><Icon name={ws.source.kind === 'inspection' ? 'insp' : 'rent'} size={14} />{ws.source.label} ›</Link>
+          : <span className="gchip"><Icon name="rent" size={14} />{ws.source.label}</span>)}
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
           <UrgentButton w={ws} className="gbtn" />
           <a className="iconbtn" href={`/worksheets/${ws.id}/print`} target="_blank" rel="noreferrer" aria-label="打印 / PDF" title="打印 / PDF"><Icon name="print" /></a>

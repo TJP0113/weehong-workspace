@@ -1209,5 +1209,6 @@
   "没有改动": ["No changes", "Tiada perubahan"],
   "结束日期要在开始日期之后": ["The end date must be after the start date", "Tarikh tamat mesti selepas tarikh mula"],
   "手动登记（已在工地）": ["Entered manually (already on site)", "Didaftar manual (sudah di tapak)"],
-  "保存后改为「在出租」，并在租赁记录里留一笔：{0} → {1}": ["After saving it becomes “Rented out” with a rental record: {0} → {1}", "Selepas simpan, status menjadi “Disewa” dengan rekod sewaan: {0} → {1}"]
+  "保存后改为「在出租」，并在租赁记录里留一笔：{0} → {1}": ["After saving it becomes “Rented out” with a rental record: {0} → {1}", "Selepas simpan, status menjadi “Disewa” dengan rekod sewaan: {0} → {1}"],
+  "查看机械租赁": ["View machine rentals", "Lihat sewaan mesin"]
 }
