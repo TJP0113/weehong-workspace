@@ -16,10 +16,10 @@ async function calendarId(env: Env, token: string) {
   return id;
 }
 
-/** event ids must be base32hex (a–v, 0–9) */
+/** event ids must be base32hex (a–v, 0–9) — 'w' is NOT allowed */
 async function evId(key: string) {
   const h = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(key)));
-  return 'wh' + Array.from(h).map((b) => (b % 32).toString(32)).join('');
+  return 'ev' + Array.from(h).map((b) => (b % 32).toString(32)).join('');
 }
 
 export async function syncCalendar(env: Env) {
@@ -55,7 +55,7 @@ export async function syncCalendar(env: Env) {
     if (r.status === 409) await gfetch(token, `${CAL}/calendars/${encodeURIComponent(cal)}/events/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: sig });
     changed++;
   }
-  for (const id of Object.keys(prev)) if (!next[id]) { await gfetch(token, `${CAL}/calendars/${encodeURIComponent(cal)}/events/${id}`, { method: 'DELETE' }); changed++; }
+  for (const id of Object.keys(prev)) if (!next[id] && id.startsWith('ev')) { await gfetch(token, `${CAL}/calendars/${encodeURIComponent(cal)}/events/${id}`, { method: 'DELETE' }); changed++; }
   await env.KV.put('calendar_state', JSON.stringify(next));
   await patchDoc(env, 'settings/integrations', { 'google.lastSync': nowIso(), 'google.lastError': '' });
   return changed;

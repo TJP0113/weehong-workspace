@@ -74,6 +74,12 @@ export async function userToken(env: Env): Promise<string | null> {
 
 export async function gfetch(token: string, url: string, init: RequestInit = {}) {
   const r = await fetch(url, { ...init, headers: { authorization: `Bearer ${token}`, ...(init.headers || {}) } });
-  if (!r.ok && r.status !== 404 && r.status !== 409) throw new Error(`${init.method || 'GET'} ${url.split('?')[0]} → ${r.status} ${(await r.text()).slice(0, 200)}`);
+  if (!r.ok && r.status !== 404 && r.status !== 409) {
+    const txt = await r.text();
+    let msg = txt.slice(0, 200);
+    try { const j = JSON.parse(txt); msg = j.error?.message || j.error_description || j.error || msg; } catch {}
+    const path = new URL(url).pathname.replace(/\/[^/]{40,}/g, '/…');
+    throw new Error(`${init.method || 'GET'} ${path} → ${r.status} ${msg}`);
+  }
   return r;
 }
