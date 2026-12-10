@@ -1,6 +1,6 @@
 import { syncAutoCount } from './autocount';
 import { syncCalendar } from './calendar';
-import { archiveClosed, purgeArchived } from './drive';
+import { archiveClosed, deleteWsPhoto, purgeArchived } from './drive';
 import { nowIso, type Env } from './env';
 import { getDoc, patchDoc } from './firestore';
 import { authUrl, exchangeCode, verifyIdToken } from './google';
@@ -67,6 +67,11 @@ async function handle(req: Request, env: Env): Promise<Response> {
         const events = await syncCalendar(env);
         const archived = await archiveClosed(env);
         return json(env, { events, archived });
+      }
+      if (url.pathname === '/api/ws/photo/delete' && req.method === 'POST') {
+        const u = await staffOf(env, bearer);
+        const b: any = await req.json().catch(() => ({}));
+        return json(env, await deleteWsPhoto(env, u, String(b.wsId || ''), String(b.path || '')));
       }
       if (url.pathname === '/api/push/test' && req.method === 'POST') {
         const u = await staffOf(env, bearer);

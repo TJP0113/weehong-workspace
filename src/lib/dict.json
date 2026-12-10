@@ -1144,5 +1144,12 @@
   "开单号码 {0}": ["Invoice no. {0}", "No. invois {0}"],
   "下一次到期 {0}（已记进顾客名单）": ["next due {0} (saved to the customer list)", "tamat seterusnya {0} (disimpan dalam senarai pelanggan)"],
   "有效": ["Active", "Aktif"],
-  "零件库里没有「{0}」。": ["“{0}” isn't in the parts list.", "“{0}” tiada dalam senarai alat ganti."]
+  "零件库里没有「{0}」。": ["“{0}” isn't in the parts list.", "“{0}” tiada dalam senarai alat ganti."],
+  "删除这张照片": ["Delete this photo", "Padam foto ini"],
+  "删除这张照片？": ["Delete this photo?", "Padam foto ini?"],
+  "照片会从工作表拿掉，删除后不能复原。": ["The photo is removed from the job sheet. This can't be undone.", "Foto akan dibuang daripada helaian kerja. Tidak boleh dikembalikan."],
+  "照片会从工作表和维修事项拿掉，删除后不能复原。": ["The photo is removed from the job sheet and its work note. This can't be undone.", "Foto akan dibuang daripada helaian kerja dan nota kerja. Tidak boleh dikembalikan."],
+  "已删除照片": ["Photo deleted", "Foto dipadam"],
+  "删除失败：{0}": ["Couldn't delete: {0}", "Gagal padam: {0}"],
+  "删除一张维修照片": ["Deleted a repair photo", "Memadam satu foto pembaikan"]
 }

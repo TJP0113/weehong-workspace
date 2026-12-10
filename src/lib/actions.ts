@@ -1,7 +1,8 @@
 import { checkEntriesFor } from './partTemplates';
 import { notifyShort } from './partsNotify';
 import { customerCodeOf } from './customers';
-import { notify } from './notify';
+import { callApi, notify } from './notify';
+import { DEMO } from './firebase';
 import { store } from './store';
 import { assigneesOf, needsSite, type WsLocation, type FieldDef, type Role, type Staff, type StatusDef, type Worksheet, type WorksheetType, type WsEntry, type WsPart } from './types';
 import { now, pad, statusOf } from './utils';
@@ -177,6 +178,14 @@ export async function addPhoto(ws: Worksheet, staff: Staff, file: File) {
   await store.update(`worksheets/${ws.id}`, { photos, updatedAt: now() });
   await logChange(ws.id, staff, '上传维修照片');
   return { url, path };
+}
+
+/** Removes one photo from the job sheet, its work notes and storage (server does it; storage can't be deleted from the browser). */
+export async function deleteWsPhoto(ws: Worksheet, entries: WsEntry[], staff: Staff, path: string) {
+  if (!DEMO) { await callApi('/api/ws/photo/delete', { wsId: ws.id, path }); return; }
+  await store.update(`worksheets/${ws.id}`, { photos: (ws.photos || []).filter((p) => p.path !== path), updatedAt: now() });
+  for (const e of entries) if ((e.photos || []).some((p) => p.path === path)) await store.update(`worksheets/${ws.id}/entries/${e.id}`, { photos: e.photos!.filter((p) => p.path !== path) });
+  await logChange(ws.id, staff, '删除一张维修照片');
 }
 
 /** Phone photos are large; resize to max 1600px before upload. */

@@ -1,5 +1,5 @@
 import { nowIso, type Env } from './env';
-import { getDoc, listAll, patchDoc, query } from './firestore';
+import { addDoc, getDoc, listAll, patchDoc, query } from './firestore';
 import { gfetch, serviceToken, userToken } from './google';
 
 /** 存到 Drive 的照片，在系统（Firebase Storage）里再留多少天才删掉 */
@@ -113,4 +113,23 @@ export async function purgeArchived(env: Env) {
     await patchDoc(env, `worksheets/${ws.id}`, { photos, purgeAfter: null });
   }
   return n;
+}
+
+/* ---------- 删除工作表上的一张照片：从工作表、维修事项和 Storage 一起拿掉 ---------- */
+export async function deleteWsPhoto(env: Env, u: any, wsId: string, path: string) {
+  const ws: any = await getDoc(env, `worksheets/${wsId}`);
+  if (!ws) throw Object.assign(new Error('找不到这张工作表'), { status: 404 });
+  if (ws.status === 'closed') throw Object.assign(new Error('已结案的工作表不能删照片'), { status: 403 });
+  const ph = (ws.photos || []).find((p: any) => p.path === path);
+  if (!ph) throw Object.assign(new Error('找不到这张照片'), { status: 404 });
+  if (u.role !== 'admin' && ph.by !== u.name) throw Object.assign(new Error('只有上传的人或管理员可以删除这张照片'), { status: 403 });
+  if (!path.startsWith(`worksheets/${wsId}/`)) throw Object.assign(new Error('照片路径不对'), { status: 400 });
+  if (!ph.purged) await removeObject(await serviceToken(env), ph.url, path);
+  const t = nowIso();
+  await patchDoc(env, `worksheets/${wsId}`, { photos: (ws.photos || []).filter((p: any) => p.path !== path), updatedAt: t });
+  for (const e of await listAll(env, `worksheets/${wsId}/entries`)) {
+    if ((e.photos || []).some((p: any) => p.path === path)) await patchDoc(env, `worksheets/${wsId}/entries/${e.id}`, { photos: e.photos.filter((p: any) => p.path !== path) });
+  }
+  await addDoc(env, `worksheets/${wsId}/logs`, { kind: 'change', text: '删除一张维修照片', by: u.id || '', byName: u.name || '', at: t });
+  return { ok: true };
 }

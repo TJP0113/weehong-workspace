@@ -33,7 +33,7 @@ import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useInspectionActions } from './Inspections';
 import { stageLabel, stageOf } from '../lib/inspection';
-import { addEntry, addPhoto, changeStatus, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
+import { addEntry, addPhoto, changeStatus, deleteWsPhoto, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
@@ -269,6 +269,13 @@ export default function WorksheetDetail() {
       setUploading((n) => n - 1);
     }
     if (target === 'gallery') toast('照片已上传');
+  };
+  // 上传的人或管理员可以删照片（结案后不能）；系统和 Storage 里的那份一起删掉
+  const canDelPhoto = (p: { by?: string }) => !closed && (role === 'admin' || p.by === staff!.name);
+  const delPhoto = async (p: { path: string; at?: string; by?: string }) => {
+    const used = (entries || []).some((e) => (e.photos || []).some((x) => x.path === p.path));
+    if (!(await confirm({ title: '删除这张照片？', body: `照片会从工作表${used ? '和维修事项' : ''}拿掉，删除后不能复原。`, ok: '删除', danger: true }))) return;
+    try { await deleteWsPhoto(ws, entries || [], staff!, p.path); toast('已删除照片'); } catch (e: any) { toast(`删除失败：${e.message}`); }
   };
   const canEditEntry = (e: WsEntry) => !closed && (e.by === staff!.id || role === 'admin');
   const startEdit = (e: WsEntry) => { setEditId(e.id); setEditText(e.text); setEditPhotos(e.photos || []); };
@@ -566,7 +573,12 @@ export default function WorksheetDetail() {
                 {ws.driveUrl && <a className="small" href={ws.driveUrl} target="_blank" rel="noreferrer">在 Google Drive 查看 ›</a>}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-                {(ws.photos || []).map((p) => p.purged ? <span key={p.path} className="indrive-tile">{inDrive('已存到 Drive')}</span> : <a key={p.path} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={`维修照片 ${fmtTime(p.at)}`} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 10, display: 'block' }} /></a>)}
+                {(ws.photos || []).map((p) => (
+                  <span key={p.path} className="gphoto">
+                    {p.purged ? <span className="indrive-tile">{inDrive('已存到 Drive')}</span> : <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={`维修照片 ${fmtTime(p.at)}`} /></a>}
+                    {canDelPhoto(p) && <button type="button" aria-label="删除这张照片" title="删除这张照片" onClick={() => delPhoto(p)}><Icon name="x" size={13} stroke={2.6} /></button>}
+                  </span>
+                ))}
                 {!closed && <button type="button" aria-label="拍照或上传照片" onClick={() => pickPhoto('gallery')} style={{ aspectRatio: '4 / 3', borderRadius: 10, border: '1px dashed var(--line)', background: 'transparent', color: 'var(--ink3)', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><Icon name="camera" size={20} /></button>}
               </div>
               <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { onPhotos(Array.from(e.target.files || [])); e.target.value = ''; }} />
