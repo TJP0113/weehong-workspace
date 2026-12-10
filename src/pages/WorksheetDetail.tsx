@@ -327,7 +327,7 @@ export default function WorksheetDetail() {
         <BackButton fallback="/worksheets" />
         <span className="gchip num cphead">{ws.no}<CopyBtn text={ws.no} what="工作表号" /></span>
         {canPick && !closed
-          ? <button type="button" className="gchip" onClick={() => setEditTypes(true)} title="按一下添加或修改工作表类型">{wsTypesLabel(ws)}<Icon name="edit" size={13} /></button>
+          ? <button type="button" className="gchip" onClick={() => setEditTypes(true)} title="按一下添加或修改工作表类型"><Icon name="edit" size={14} />{wsTypesLabel(ws)}</button>
           : <span className="gchip">{wsTypesLabel(ws)}</span>}
         {ws.urgent && <span className="gchip urgent" title={ws.urgentBy ? `${ws.urgentBy} ${fmtDate(ws.urgentAt)} 标为紧急` : undefined}><Icon name="warn" size={14} stroke={2.4} />紧急</span>}
         <span className="gchip dark"><i style={{ background: `var(--${s.tone})` }} />{s.label}</span>
