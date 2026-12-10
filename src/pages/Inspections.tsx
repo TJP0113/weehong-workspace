@@ -85,7 +85,7 @@ export function useInspectionActions() {
       const history = [...(i.history || []), { date: i.date || today(), result: 'fail' as const, note: o.note, reports: o.reports, by: staff!.name }];
       const ws = i.worksheetId ? await store.get<Worksheet>(`worksheets/${i.worksheetId}`) : null;
       const reopen = !!ws && ws.status !== 'closed';
-      await up(i, { history, attempt: (i.attempt || 1) + 1, date: '', place: '', bookingNo: '', wantDate: '', wantNote: '', result: 'unbooked', stage: 'book', sentAt: '', worksheetId: reopen ? i.worksheetId : '', note: o.note ? `不通过：${o.note}` : '不通过', ...(o.reports.length ? { archived: false } : {}) });
+      await up(i, { history, attempt: (i.attempt || 1) + 1, date: '', place: '', bookingNo: '', wantDate: '', wantNote: '', result: 'unbooked', stage: 'book', sentAt: '', worksheetId: reopen ? i.worksheetId : '', note: o.note ? `不通过：${o.note}` : '不通过' });
       if (reopen && ws) {
         const t = now();
         await store.add(`worksheets/${ws.id}/entries`, { text: `验车不通过${o.note ? `：${o.note}` : ''}（复验前修好）`, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: t });

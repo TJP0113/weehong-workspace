@@ -53,7 +53,7 @@ export default function Integrations() {
           {g?.connected && row('Google 账号', g.email)}
           {row('保存位置', '维修工作表系统 / 年 / 月')}
           {sw('drivePdf', '结案时保存工作表 PDF')}
-          {sw('drivePhotos', '维修照片和验车报告复制到 Drive')}
+          {sw('drivePhotos', '维修照片复制到 Drive')}
           <span className="small muted" style={{ padding: '0 14px' }}>复制到 Drive 满 3 个月后，系统里的那份会自动删掉，只留 Drive。</span>
           {g?.lastError && <span className="small" style={{ color: 'var(--red-ink)' }}>上次出错：{g.lastError}</span>}
           <div className="chips">
