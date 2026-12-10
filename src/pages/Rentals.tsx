@@ -12,13 +12,14 @@ import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { tr } from '../lib/autoTranslate';
 import { notify } from '../lib/notify';
-import { store, useCollection } from '../lib/store';
+import { store, useCollection, useDoc } from '../lib/store';
 import { CustomerInput } from '../components/CustomerInput';
 import { customerCodeOf } from '../lib/customers';
 import { RATE_LABEL, type Machine, type RentRate, type RentalOrder, type Staff, type Tone } from '../lib/types';
 import { daysBetween, fmtDate, fmtMD, includesAny, now, today } from '../lib/utils';
 import { AutoCountBanner } from '../components/AutoCountBanner';
 import { AcImportDialog, ImportUndoButton } from '../components/AcImportDialog';
+import { LegacyRentalImport } from '../components/LegacyRentalImport';
 
 export const M_STATUS: Record<string, [string, Tone]> = { rented: ['在出租', 'blue'], idle: ['在闲置', 'grey'], repair: ['在维修', 'amber'] };
 
@@ -28,6 +29,8 @@ const kindNames = (k?: string) => (k ? [k, tr(k, 'en'), tr(k, 'ms')] : []);
 export default function Rentals() {
   const { can, role } = useApp();
   const [importing, setImporting] = useState(false);
+  const [legacy, setLegacy] = useState(false);
+  const imports = useDoc<{ legacyRental?: { at: string } }>('settings/imports');
   const machines = useCollection<Machine>('machines', { orderBy: ['code', 'asc'] });
   const orders = useCollection<RentalOrder>('rentalOrders', { where: [['step', '<=', 3]] });
   const [view, setView] = useBackState<'machines' | 'orders'>('rent.view', 'machines');
@@ -67,6 +70,7 @@ export default function Rentals() {
         actions={<>
           {can('rent.order') && <button className="btn ghost" type="button" onClick={() => setNewMachine(true)}><Icon name="plus" />新增机械</button>}
           {role === 'admin' && <button className="btn ghost" type="button" onClick={() => setImporting(true)}><Icon name="folder" />从 Excel 导入</button>}
+          {role === 'admin' && imports !== undefined && !imports?.legacyRental && <button className="btn ghost" type="button" onClick={() => setLegacy(true)}><Icon name="folder" />导入旧租赁表</button>}
           {role === 'admin' && <ImportUndoButton kind="machines" />}
         </>}
         left={<>
@@ -116,6 +120,7 @@ export default function Rentals() {
         )}
       </DarkZone>
       {newOrder && machines && <NewOrderDialog machines={machines} onClose={() => setNewOrder(false)} />}
+      {legacy && machines && <LegacyRentalImport machines={machines} onClose={() => setLegacy(false)} />}
       {importing && machines && <AcImportDialog kind="machines" machines={machines} onClose={() => setImporting(false)} />}
       {newMachine && machines && <NewMachineDialog machines={machines} onClose={() => setNewMachine(false)} />}
     </>

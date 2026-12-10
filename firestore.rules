@@ -69,8 +69,8 @@ service cloud.firestore {
       allow create: if isAdmin() && request.resource.data.source == 'excel';
       allow update: if isAdmin() && only(['name', 'kind', 'serial', 'provider', 'supplierName', 'importedAt']);
       allow delete: if isAdmin() && resource.data.get('manual', false) == true;
-      // 撤回 Excel 导入：只能删那次导入新增、而且还没出租过的机械
-      allow delete: if isAdmin() && resource.data.get('source', '') == 'excel' && resource.data.get('status', '') == 'idle';
+      // 撤回 Excel 导入：只能删从 Excel 导入新增的机械（网页会先检查之后没有被改过）
+      allow delete: if isAdmin() && resource.data.get('source', '') == 'excel';
       // 结束租赁（收回）记录：文员填 DO 号码
       match /returns/{r} {
         allow read: if staff();

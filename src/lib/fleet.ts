@@ -76,6 +76,17 @@ export async function readSheet(file: File): Promise<unknown[][]> {
 /** Minimal .xlsx reader: first sheet, cell values only. Text comes back as strings, numbers (and
     Excel dates, which are day numbers) as numbers; parseDate() turns the day numbers into dates. */
 async function readXlsx(buf: ArrayBuffer): Promise<unknown[][]> {
+  const book = await readXlsxBook(buf, true);
+  return Object.values(book)[0] || [];
+}
+
+/** Every sheet of an .xlsx, by sheet name, in workbook order (onlyFirst: just the first one). */
+export async function readBook(file: File) {
+  if (!/\.xlsx$/i.test(file.name)) throw new Error('请上传 Excel（.xlsx）文件');
+  return readXlsxBook(await file.arrayBuffer(), false);
+}
+
+async function readXlsxBook(buf: ArrayBuffer, onlyFirst: boolean): Promise<Record<string, unknown[][]>> {
   const { unzipSync, strFromU8 } = await import('fflate');
   let zip: Record<string, Uint8Array>;
   try { zip = unzipSync(new Uint8Array(buf)); } catch { throw new Error('读不到这个文件，请确认是 Excel（.xlsx）或 CSV'); }
@@ -83,37 +94,44 @@ async function readXlsx(buf: ArrayBuffer): Promise<unknown[][]> {
   const all = (n: Document | Element, tag: string) => Array.from(n.getElementsByTagNameNS('*', tag));
   const textOf = (n: Element) => all(n, 't').map((t) => t.textContent || '').join('');
   const shared = (() => { const d = xml('xl/sharedStrings.xml'); return d ? all(d, 'si').map(textOf) : []; })();
-  // first sheet in workbook order
-  let sheetPath = 'xl/worksheets/sheet1.xml';
   const wb = xml('xl/workbook.xml');
   const rels = xml('xl/_rels/workbook.xml.rels');
-  const first = wb && all(wb, 'sheet')[0];
-  const rid = first?.getAttribute('r:id') || first?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
-  const target = rid && rels ? all(rels, 'Relationship').find((r) => r.getAttribute('Id') === rid)?.getAttribute('Target') : null;
-  if (target) sheetPath = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`;
-  const sheet = xml(sheetPath) || xml(Object.keys(zip).find((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)) || '');
-  if (!sheet) throw new Error('这个 Excel 里找不到工作表');
+  const sheets = wb ? all(wb, 'sheet') : [];
+  const pathOf = (el: Element) => {
+    const rid = el.getAttribute('r:id') || el.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const target = rid && rels ? all(rels, 'Relationship').find((r) => r.getAttribute('Id') === rid)?.getAttribute('Target') : null;
+    return target ? (target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`) : '';
+  };
+  const list = (onlyFirst ? sheets.slice(0, 1) : sheets).map((el, i) => ({ name: el.getAttribute('name') || `Sheet${i + 1}`, path: pathOf(el) }));
+  if (!list.length) list.push({ name: 'Sheet1', path: Object.keys(zip).find((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)) || '' });
   const colIdx = (ref: string) => { const letters = (ref.match(/^[A-Z]+/) || ['A'])[0]; return [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1; };
-  const out: unknown[][] = [];
-  all(sheet, 'row').forEach((row, ri) => {
-    const r = Number(row.getAttribute('r') || ri + 1) - 1;
-    const cells: unknown[] = [];
-    all(row, 'c').forEach((c, ci) => {
-      const ref = c.getAttribute('r');
-      const i = ref ? colIdx(ref) : ci;
-      const t = c.getAttribute('t');
-      const v = all(c, 'v')[0]?.textContent ?? '';
-      let val: unknown = '';
-      if (t === 's') val = shared[Number(v)] ?? '';
-      else if (t === 'inlineStr') val = textOf(c);
-      else if (t === 'str' || t === 'd') val = v;
-      else if (t === 'b' || t === 'e') val = t === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : '';
-      else val = v === '' ? '' : Number.isNaN(Number(v)) ? v : Number(v);
-      cells[i] = val;
+  const book: Record<string, unknown[][]> = {};
+  for (const { name, path } of list) {
+    const sheet = xml(path) || (onlyFirst ? xml(Object.keys(zip).find((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)) || '') : null);
+    if (!sheet) continue;
+    const out: unknown[][] = [];
+    all(sheet, 'row').forEach((row, ri) => {
+      const r = Number(row.getAttribute('r') || ri + 1) - 1;
+      const cells: unknown[] = [];
+      all(row, 'c').forEach((c, ci) => {
+        const ref = c.getAttribute('r');
+        const i = ref ? colIdx(ref) : ci;
+        const t = c.getAttribute('t');
+        const v = all(c, 'v')[0]?.textContent ?? '';
+        let val: unknown = '';
+        if (t === 's') val = shared[Number(v)] ?? '';
+        else if (t === 'inlineStr') val = textOf(c);
+        else if (t === 'str' || t === 'd') val = v;
+        else if (t === 'b' || t === 'e') val = t === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : '';
+        else val = v === '' ? '' : Number.isNaN(Number(v)) ? v : Number(v);
+        cells[i] = val;
+      });
+      out[r] = Array.from(cells, (x) => x ?? '');
     });
-    out[r] = Array.from(cells, (x) => x ?? '');
-  });
-  return Array.from(out, (x) => x || []);
+    book[name] = Array.from(out, (x) => x || []);
+  }
+  if (!Object.keys(book).length) throw new Error('这个 Excel 里找不到工作表');
+  return book;
 }
 
 export function rowsToCars(rows: unknown[][]) {

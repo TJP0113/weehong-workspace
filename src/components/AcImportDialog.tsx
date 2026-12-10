@@ -1,6 +1,6 @@
 /* 从 AutoCount 导出的 Excel 导入机械或顾客。同一个编号再导入只会更新名称等资料，不会重复，也不会动到出租状态和 WhatsApp 电话。 */
 import { useMemo, useRef, useState } from 'react';
-import { COLS, guessHeader, looksLikeMachine, parseRows, safeId, type ImportKind, type Parsed } from '../lib/acImport';
+import { COLS, guessHeader, looksLikeMachine, parseRows, safeId, machineId, type ImportKind, type Parsed } from '../lib/acImport';
 import { readSheet } from '../lib/fleet';
 import { useApp } from '../lib/app';
 import { store, useDoc } from '../lib/store';
@@ -58,12 +58,12 @@ export function AcImportDialog({ kind, machines, onClose }: { kind: ImportKind; 
   const groupCount = useMemo(() => { const m = new Map<string, number>(); all.forEach((p) => p.group && m.set(p.group, (m.get(p.group) || 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1]); }, [all]);
   const prefixes = prefix.split(/[,，\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
   const chosen: Parsed[] = kind === 'customers' ? all : all.filter((p) => (groups.length && groups.includes(p.group)) || (prefixes.length && prefixes.some((x) => p.code.startsWith(x))));
-  const mById = useMemo(() => new Map((machines || []).map((m) => [safeId(m.code), m])), [machines]);
+  const mById = useMemo(() => new Map((machines || []).map((m) => [m.id || machineId(m.code), m])), [machines]);
   const kindOf = (p: Parsed) => p.type || general.machineKinds.find((k) => p.name.toUpperCase().includes(k.toUpperCase())) || '机械';
 
   // 新增 / 有变动 / 没变
   const plan = chosen.map((p) => {
-    const id = safeId(p.code);
+    const id = kind === 'machines' ? machineId(p.code) : safeId(p.code);
     if (kind === 'machines') {
       const old = mById.get(id);
       const data = { name: p.name, kind: kindOf(p), serial: p.serial, provider: p.supplier ? 'supplier' : 'own', supplierName: p.supplier };
@@ -217,7 +217,9 @@ async function linkOld(name: string, code: string): Promise<string[]> {
   return paths;
 }
 
-interface ImportUndo { at: string; by: string; file: string; added: string[]; updated: { id: string; before: Record<string, any>; after: Record<string, any> }[]; linked: string[]; tooBig?: boolean }
+interface ImportUndo { at: string; by: string; file: string; added: string[]; updated: { id: string; before: Record<string, any>; after: Record<string, any> }[]; linked: string[]; tooBig?: boolean;
+  /** 旧租赁表导入：新增时的出租资料（没变才删）和一起建立的续租 / 换机记录 */
+  addedState?: Record<string, { status: string; client: string; rentEnd: string }>; subs?: string[] }
 
 /** 「撤回上次导入」：删掉那次新增、而且之后没被用过的项目；把那次更新的栏位改回原来的值（之后又被改过的就不动）。 */
 export function ImportUndoButton({ kind }: { kind: ImportKind }) {
@@ -236,13 +238,17 @@ export function ImportUndoButton({ kind }: { kind: ImportKind }) {
     if (!ok) return;
     setBusy(true);
     let removed = 0, restored = 0, kept = 0;
+    const keptIds = new Set<string>();
     try {
       for (const id of u.added) {
         const cur: any = await store.get(`${kind}/${id}`);
         if (!cur) continue;
         // 机械：已经出租、维修中或改过状态的不删；顾客：已经补了 WhatsApp 电话的不删
-        const used = kind === 'machines' ? cur.status !== 'idle' || cur.client || cur.rentEnd || cur.nextMaintenance : !!cur.phoneOwn;
-        if (used || cur.importedAt !== u.at) { kept++; continue; }
+        const st = u.addedState?.[id];
+        const used = kind === 'machines'
+          ? st ? cur.status !== st.status || (cur.client || '') !== st.client || (cur.rentEnd || '') !== st.rentEnd || !!cur.nextMaintenance : cur.status !== 'idle' || cur.client || cur.rentEnd || cur.nextMaintenance
+          : !!cur.phoneOwn;
+        if (used || cur.importedAt !== u.at) { kept++; keptIds.add(id); continue; }
         await store.remove(`${kind}/${id}`);
         removed++;
       }
@@ -250,11 +256,19 @@ export function ImportUndoButton({ kind }: { kind: ImportKind }) {
         const cur: any = await store.get(`${kind}/${x.id}`);
         if (!cur) continue;
         const back = Object.fromEntries(Object.entries(x.before).filter(([k]) => k === 'importedAt' || cur[k] === x.after[k]));
-        if (Object.keys(back).length <= 1) { kept++; continue; }
-        await store.update(`${kind}/${x.id}`, back);
+        if (Object.keys(back).length <= 1) { kept++; keptIds.add(x.id); continue; }
+        // 机械的出租资料和机械本身的资料，规则要分开改
+        const RENT = ['status', 'location', 'client', 'rentStart', 'rentEnd', 'rate'];
+        const rentPart = Object.fromEntries(Object.entries(back).filter(([k]) => RENT.includes(k)));
+        const rest = Object.fromEntries(Object.entries(back).filter(([k]) => !RENT.includes(k)));
+        if (Object.keys(rest).length) await store.update(`${kind}/${x.id}`, rest);
+        if (Object.keys(rentPart).length) await store.update(`${kind}/${x.id}`, rentPart);
         restored++;
       }
       for (const path of u.linked) await store.update(path, { customerCode: '' }).catch(() => undefined);
+      // 一起建立的续租 / 换机记录：机械删掉或改回了就一起删；之后有改动而保留的机械，记录也保留
+      for (const path of u.subs || []) if (!keptIds.has(path.split('/')[1])) await store.remove(path).catch(() => undefined);
+      if (u.addedState) await store.set('settings/imports', { legacyRental: null }, true);
       await store.remove(`settings/importUndo-${kind}`);
       toast(`已撤回：删除 ${removed} 项${what}，改回 ${restored} 项${kept ? `，${kept} 项之后有改动，保留` : ''}`);
     } catch (e: any) { toast(`撤回失败：${e.message}`); }

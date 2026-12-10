@@ -43,6 +43,8 @@ export function guessHeader(rows: unknown[][], kind: ImportKind) {
 }
 
 export const safeId = (s: string) => s.trim().replace(/[\/\s]+/g, '-');
+/** 机械的文件编号就是机号本身（系统各处用 machines/{机号}），只把不能用的「/」换掉，和 AutoCount 同步一样 */
+export const machineId = (code: string) => code.trim().replace(/\//g, '_');
 export const isInactive = (v: unknown) => /^(f|false|n|no|0|inactive|否|无效)$/i.test(text(v));
 
 export interface Parsed { code: string; name: string; group: string; type: string; serial: string; supplier: string; phone: string; active: boolean }
