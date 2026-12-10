@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
-import { DarkZone, DSearch, DSeg, usePaged } from '../components/glass';
+import { DarkZone, DSearch, DSeg, FSelect, usePaged } from '../components/glass';
 import { Rows } from '../components/Rows';
 import { useSort } from '../lib/useSort';
 import { Sheet, SheetRow } from '../components/Sheet';
@@ -32,6 +32,9 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   useEffect(() => { if (params.get('upload') === '1') setUploadRaw(true); }, [params]);
   const setUpload = (v: boolean) => { setUploadRaw(v); if (!v && params.get('upload')) { params.delete('upload'); setParams(params, { replace: true }); } };
   const [q, setQ] = useState('');
+  // 按到期的年份 / 月份看（像旧名单每个月一张）；只选月份时用今年
+  const [year, setYear] = useState('');
+  const [month, setMonth] = useState('');
   const [more, setMore] = useState(1); // 全部名单 loads 30 at a time
   const dq = useDebounced(q.trim());
   // three small queries instead of the whole roster:
@@ -39,7 +42,10 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const flowPlates = [...new Set(insp.filter((i) => stageOf(i) !== 'done').map((i) => i.plate))].sort();
   const flow1 = useCollection<FleetCar>(f === 'flow' && flowPlates.length ? 'inspFleet' : null, { where: [['plate', 'in', flowPlates.slice(0, 30)]] });
   const flow2 = useCollection<FleetCar>(f === 'flow' && flowPlates.length > 30 ? 'inspFleet' : null, { where: [['plate', 'in', flowPlates.slice(30, 60)]] });
-  const allRows = useCollection<FleetCar>(f === 'all' ? 'inspFleet' : null, dq ? { where: upperPrefix('plate', dq), orderBy: ['plate', 'asc'], limit: 30 * more } : { orderBy: ['expiry', 'asc'], limit: 30 * more });
+  const thisYear = Number(today().slice(0, 4));
+  const yy = year || (month ? String(thisYear) : '');
+  const range = yy ? (month ? [`${yy}-${month}-01`, Number(month) === 12 ? `${Number(yy) + 1}-01-01` : `${yy}-${String(Number(month) + 1).padStart(2, '0')}-01`] : [`${yy}-01-01`, `${Number(yy) + 1}-01-01`]) : null;
+  const allRows = useCollection<FleetCar>(f === 'all' ? 'inspFleet' : null, range ? { where: [['expiry', '>=', range[0]], ['expiry', '<', range[1]]], orderBy: ['expiry', 'asc'], limit: 600 } : dq ? { where: upperPrefix('plate', dq), orderBy: ['plate', 'asc'], limit: 30 * more } : { orderBy: ['expiry', 'asc'], limit: 30 * more });
   const total = useCount('inspFleet', undefined, upload);
   const cars = f === 'due' ? dueRows : f === 'flow' ? (flowPlates.length ? (flow1 && flow2 ? [...flow1, ...flow2] : null) : []) : allRows;
   const [edit, setEdit] = useState<FleetCar | 'new' | null>(null);
@@ -48,7 +54,8 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const activeOf = (c: FleetCar) => insp.find((i) => plateKey(i.plate) === c.id && stageOf(i) !== 'done');
   const all = cars || [];
   const due = dueCars(dueRows || [], insp);
-  const list = (f === 'due' ? due : f === 'flow' ? all.filter((c) => activeOf(c)) : all).filter((c) => f === 'all' || includesAny([c.plate, c.customer, c.phone, c.model], q));
+  const inRange = (c: FleetCar) => !range || (c.expiry >= range[0] && c.expiry < range[1]);
+  const list = (f === 'due' ? due : f === 'flow' ? all.filter((c) => activeOf(c)) : all).filter((c) => inRange(c) && ((f === 'all' && !range) || includesAny([c.plate, c.customer, c.phone, c.model], q)));
   const sorter = useSort<FleetCar>('insp-fleet', [
     { k: 'expiry', l: '到期日', v: (c) => c.expiry },
     { k: 'plate', l: '车牌', v: (c) => c.plate },
@@ -58,8 +65,8 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   ]);
   const sortedList = sorter.apply(list);
   const { shown: paged, pager, reset } = usePaged(sortedList, 30);
-  const shown = f === 'all' ? sortedList : paged;
-  const canMore = f === 'all' && (allRows?.length || 0) >= 30 * more;
+  const shown = f === 'all' && !range ? sortedList : paged;
+  const canMore = f === 'all' && !range && (allRows?.length || 0) >= 30 * more;
   // whoever handles inspections (admins and clerks by default) sends the WhatsApp
   const isAdmin = can('inspection.edit');
   const [sel, setSel] = useState<string | null>(null);
@@ -91,13 +98,15 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
         {switcher}
         <DSeg value={f} onChange={(k) => { setF(k); setMore(1); reset(); }} label="名单筛选" tabs={[{ k: 'due', l: `${NOTIFY_DAYS} 天内到期`, n: due.length, red: true }, { k: 'flow', l: '流程中', n: flowPlates.length }, { k: 'all', l: '全部名单', n: total ?? undefined }]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
+        <FSelect label="到期年份" value={year} onChange={(v) => { setYear(v); if (v || month) setF('all'); reset(); }} all="全部年份" options={[thisYear - 2, thisYear - 1, thisYear, thisYear + 1, thisYear + 2].map((y) => ({ v: String(y), l: `${y} 年` }))} />
+        <FSelect label="到期月份" value={month} onChange={(v) => { setMonth(v); if (v || year) setF('all'); reset(); }} all="全部月份" options={Array.from({ length: 12 }, (_, i) => ({ v: String(i + 1).padStart(2, '0'), l: `${i + 1} 月` }))} />
         {sorter.pill}
         {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setUpload(true)}><Icon name="plus" size={16} />上传 Excel</button>}
         {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setEdit('new')}>加一辆</button>}
-        {f !== 'all' && pager}
+        {(f !== 'all' || range) && pager}
       </>}>
       {!cars ? <Loading /> : shown.length === 0 ? (
-        <p className="kd" style={{ margin: 0 }}>{total === 0 ? '名单还是空的。按「上传 Excel」导入车牌和验车到期日。' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>
+        <p className="kd" style={{ margin: 0 }}>{total === 0 ? '名单还是空的。按「上传 Excel」导入车牌和验车到期日。' : range ? '这段时间没有到期的车辆' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>
       ) : (
         <Rows rows={shown} label="验车顾客名单" onOpen={(c) => setSel(c.id)} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} rowLabel={(c) => `${c.plate} ${c.customer || ''}，查看资料`}
           tone={(c) => { const left = daysBetween(t0, c.expiry); return activeOf(c) ? '' : left < 0 ? 'late' : left <= NOTIFY_DAYS ? 'warn' : ''; }}

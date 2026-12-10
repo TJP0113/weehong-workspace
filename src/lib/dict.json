@@ -1216,5 +1216,10 @@
   "可以另外加：顾客公司、WhatsApp 电话、车型、CONTACT、REMARKS。日期可以写 2026-12-15 或 15/12/2026。": ["You can also add: customer company, WhatsApp number, model, CONTACT, REMARKS. Dates can be 2026-12-15 or 15/12/2026.", "Boleh tambah: syarikat pelanggan, nombor WhatsApp, model, CONTACT, REMARKS. Tarikh boleh 2026-12-15 atau 15/12/2026."],
   "公司的「INSPECTION」名单可以直接上传：每个月一张工作表会全部读；同一天到期只写在第一行的，下面几行沿用；CONTACT 写「WA 07/12」的记成那天已通知，其他字当备注。": ["The company “INSPECTION” list can be uploaded as is: every month sheet is read; rows under a date use that date until the next one; CONTACT “WA 07/12” is saved as notified on that day, other text as a note.", "Senarai “INSPECTION” syarikat boleh dimuat naik terus: setiap helaian bulan dibaca; baris di bawah tarikh guna tarikh itu; CONTACT “WA 07/12” disimpan sebagai sudah dimaklumkan pada hari itu, teks lain sebagai catatan."],
   "例如：顾客自己预约": ["e.g. customer books it themselves", "cth. pelanggan tempah sendiri"],
-  "旧名单": ["Old list", "Senarai lama"]
+  "旧名单": ["Old list", "Senarai lama"],
+  "到期年份": ["Due year", "Tahun tamat"],
+  "到期月份": ["Due month", "Bulan tamat"],
+  "全部年份": ["All years", "Semua tahun"],
+  "全部月份": ["All months", "Semua bulan"],
+  "这段时间没有到期的车辆": ["No vehicles due in this period", "Tiada kenderaan tamat dalam tempoh ini"]
 }
