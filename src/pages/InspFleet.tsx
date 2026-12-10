@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
-import { DarkZone, DSearch, DSeg, FSelect, usePaged } from '../components/glass';
+import { DarkZone, DSearch, DSeg, FSelect, Pager, usePaged } from '../components/glass';
 import { Rows } from '../components/Rows';
 import { useSort } from '../lib/useSort';
 import { Sheet, SheetRow } from '../components/Sheet';
@@ -30,12 +30,13 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const [upload, setUploadRaw] = useState(params.get('upload') === '1');
   // 「从 Excel 导入名单」按钮带 upload=1 进来，关掉时把它拿掉
   useEffect(() => { if (params.get('upload') === '1') setUploadRaw(true); }, [params]);
-  const setUpload = (v: boolean) => { setUploadRaw(v); if (!v && params.get('upload')) { params.delete('upload'); setParams(params, { replace: true }); } };
+  const setUpload = (v: boolean) => { setUploadRaw(v); if (!v) setVer((n) => n + 1); if (!v && params.get('upload')) { params.delete('upload'); setParams(params, { replace: true }); } };
   const [q, setQ] = useState('');
   // 按到期的年份 / 月份看（像旧名单每个月一张）；只选月份时用今年
   const [year, setYear] = useState('');
   const [month, setMonth] = useState('');
-  const [more, setMore] = useState(1); // 全部名单 loads 30 at a time
+  // 全部名单：每页 20 辆，翻到哪一页才多读那一页
+  const [more, setMore] = useState(1);
   const dq = useDebounced(q.trim());
   // three small queries instead of the whole roster:
   const dueRows = useCollection<FleetCar>('inspFleet', qFleetDue(NOTIFY_DAYS));
@@ -45,8 +46,10 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const thisYear = Number(today().slice(0, 4));
   const yy = year || (month ? String(thisYear) : '');
   const range = yy ? (month ? [`${yy}-${month}-01`, Number(month) === 12 ? `${Number(yy) + 1}-01-01` : `${yy}-${String(Number(month) + 1).padStart(2, '0')}-01`] : [`${yy}-01-01`, `${Number(yy) + 1}-01-01`]) : null;
-  const allRows = useCollection<FleetCar>(f === 'all' ? 'inspFleet' : null, range ? { where: [['expiry', '>=', range[0]], ['expiry', '<', range[1]]], orderBy: ['expiry', 'asc'], limit: 600 } : dq ? { where: upperPrefix('plate', dq), orderBy: ['plate', 'asc'], limit: 30 * more } : { orderBy: ['expiry', 'asc'], limit: 30 * more });
-  const total = useCount('inspFleet', undefined, upload);
+  const allRows = useCollection<FleetCar>(f === 'all' ? 'inspFleet' : null, range ? { where: [['expiry', '>=', range[0]], ['expiry', '<', range[1]]], orderBy: ['expiry', 'asc'], limit: 600 } : dq ? { where: upperPrefix('plate', dq), orderBy: ['plate', 'asc'], limit: 20 * more } : { orderBy: ['expiry', 'asc'], limit: 20 * more });
+  // 上传完、加一辆完都重新数一次（不然要等一分钟才更新）
+  const [ver, setVer] = useState(0);
+  const total = useCount('inspFleet', undefined, ver);
   const cars = f === 'due' ? dueRows : f === 'flow' ? (flowPlates.length ? (flow1 && flow2 ? [...flow1, ...flow2] : null) : []) : allRows;
   const [edit, setEdit] = useState<FleetCar | 'new' | null>(null);
   const [wa, setWa] = useState<FleetCar | null>(null);
@@ -64,9 +67,12 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
     { k: 'notified', l: '最近通知', v: (c) => (c.notified?.length ? c.notified[c.notified.length - 1].at : ''), dir: 'desc' },
   ]);
   const sortedList = sorter.apply(list);
-  const { shown: paged, pager, reset } = usePaged(sortedList, 30);
-  const shown = f === 'all' && !range ? sortedList : paged;
-  const canMore = f === 'all' && !range && (allRows?.length || 0) >= 30 * more;
+  const { shown: paged, pager, reset: resetPaged } = usePaged(sortedList, 20);
+  const reset = () => { resetPaged(); setMore(1); };
+  const loadMode = f === 'all' && !range;
+  const shown = loadMode ? sortedList.slice((more - 1) * 20, more * 20) : paged;
+  // 名单数目一分钟才更新一次（刚导入完可能还是旧数字）：这一页读满了就一定还有下一页
+  const loadPages = Math.max(more, (allRows?.length || 0) >= 20 * more ? more + 1 : more, dq ? 1 : Math.ceil((total || 0) / 20));
   // whoever handles inspections (admins and clerks by default) sends the WhatsApp
   const isAdmin = can('inspection.edit');
   const [sel, setSel] = useState<string | null>(null);
@@ -103,7 +109,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
         {sorter.pill}
         {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setUpload(true)}><Icon name="plus" size={16} />上传 Excel</button>}
         {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setEdit('new')}>加一辆</button>}
-        {(f !== 'all' || range) && pager}
+        {loadMode ? <Pager page={more - 1} pages={loadPages} onChange={(p) => setMore(p + 1)} /> : pager}
       </>}>
       {!cars ? <Loading /> : shown.length === 0 ? (
         <p className="kd" style={{ margin: 0 }}>{total === 0 ? '名单还是空的。按「上传 Excel」导入车牌和验车到期日。' : range ? '这段时间没有到期的车辆' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>
@@ -120,7 +126,6 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
             { h: '状态', w: 'minmax(140px, 1.2fr)', cls: 'k', c: (c) => <span className="col" style={{ gap: 2 }}><span>{statusText(c)}</span>{c.note && <span className="small" style={{ opacity: 0.75 }}>{c.note}</span>}</span> },
           ]} />
       )}
-      {canMore && <button className="btn ghost" type="button" style={{ alignSelf: 'center', marginTop: 16, color: '#F1F4F9', borderColor: 'rgba(255,255,255,0.25)' }} onClick={() => setMore(more + 1)}>显示更多</button>}
       </DarkZone>
       {selCar && (() => {
         const c = selCar;
@@ -151,7 +156,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
         );
       })()}
       {upload && <UploadDialog onClose={() => setUpload(false)} onTemplate={template} />}
-      {edit && <EditCar car={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+      {edit && <EditCar car={edit === 'new' ? null : edit} onClose={() => { setEdit(null); setVer((n) => n + 1); }} />}
       {wa && <WhatsAppDialog i={{ id: '', plate: wa.plate, customer: wa.customer, model: wa.model, phone: wa.phone, expiry: wa.expiry, result: 'unbooked', stage: 'notify', attempt: 1, createdAt: '' }} kind="expiry" onSent={sent(wa)} onClose={() => setWa(null)} />}
     </>
   );

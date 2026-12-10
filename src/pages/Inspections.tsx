@@ -241,7 +241,7 @@ export default function Inspections() {
     { k: 'stage', l: '阶段', v: (x) => stageIdx(stageOf(x)) },
     { k: 'created', l: '登记日期', v: (x) => x.createdAt, dir: 'desc' },
   ]);
-  const { shown, pager, reset } = usePaged(sorter.apply(list), 12);
+  const { shown, pager, reset } = usePaged(sorter.apply(list), 20);
   // latest worksheet made for this inspection
   // a linked worksheet that is not among the open ones has been closed, so its work is done
   const wsOf = (i: Inspection) => (wss || []).find((w) => w.id === i.worksheetId) || (wss || []).find((w) => w.source?.kind === 'inspection' && w.source.id === i.id)
