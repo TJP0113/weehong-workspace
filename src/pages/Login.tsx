@@ -12,6 +12,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       <section className="card" style={{ width: '100%', maxWidth: 460, padding: '40px 36px', gap: 24, border: '1px solid var(--line2)' }}>
         <div className="brand"><img className="logo-dark" src="/logo-white.png" alt="WEE HONG" style={{ height: 72 }} /><img className="logo-light" src="/logo-color.png" alt="WEE HONG" style={{ height: 72 }} /></div>
         {children}
+        <a className="small muted" href="/privacy.html" style={{ alignSelf: 'center' }}>隐私权政策</a>
       </section>
     </div>
   );

@@ -1132,5 +1132,6 @@
   "预计恢复时刻": ["Expected back at (time)", "Masa dijangka pulih"],
   "已存到 Drive": ["In Drive", "Dalam Drive"],
   "这张照片已存到 Google Drive": ["This photo is kept in Google Drive", "Foto ini disimpan dalam Google Drive"],
-  "复制到 Drive 满 3 个月后，系统里的那份会自动删掉，只留 Drive。": ["3 months after copying to Drive, the copy in this system is deleted automatically; only Drive keeps it.", "3 bulan selepas disalin ke Drive, salinan dalam sistem ini dipadam secara automatik; hanya Drive menyimpannya."]
+  "复制到 Drive 满 3 个月后，系统里的那份会自动删掉，只留 Drive。": ["3 months after copying to Drive, the copy in this system is deleted automatically; only Drive keeps it.", "3 bulan selepas disalin ke Drive, salinan dalam sistem ini dipadam secara automatik; hanya Drive menyimpannya."],
+  "隐私权政策": ["Privacy policy", "Dasar privasi"]
 }
