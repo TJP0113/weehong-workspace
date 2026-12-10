@@ -971,6 +971,8 @@ body:has(.actionbar):has(.updbar) .toasts { bottom: calc(var(--abh, 72px) + 28px
   /* 我的工作 on a phone: today's numbers, then straight to the to-do list */
   .homehero h1 { font-size: 2.4rem; }
   .homehero h1 br { display: none; }
+  /* 英文 / 马来文要留空格：Today's work，不是 Today'swork */
+  .shell:is([data-lang='en'], [data-lang='ms']) .homehero h1 br { display: inline; }
   .homehero .hero-col { gap: 12px; }
 }
 /* detail pages on a phone: no picture, smaller plate, so the flow and the parts are on the first screen */
