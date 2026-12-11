@@ -47,10 +47,15 @@ export default function PrintWorksheet() {
   const [scale, setScale] = useState(calc);
   useEffect(() => { const on = () => setScale(calc()); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    // 打印页用白纸样式；离开时换回原来的主题（现在打印页在同一个分页打开，不还原的话回到系统会变成浅色）
+    const prev = document.documentElement.dataset.theme;
     document.documentElement.dataset.theme = 'light';
     const fit = () => { if (root.current) fitPages(root.current); };
     window.addEventListener('beforeprint', fit);
-    return () => window.removeEventListener('beforeprint', fit);
+    return () => {
+      window.removeEventListener('beforeprint', fit);
+      if (prev) document.documentElement.dataset.theme = prev; else delete document.documentElement.dataset.theme;
+    };
   }, []);
   // 打开时先预览，不直接跳出打印机；员工看过再按「打印 / 存成 PDF」
   useEffect(() => {

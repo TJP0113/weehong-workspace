@@ -1267,5 +1267,15 @@
   "上一张": ["Previous photo", "Foto sebelum"],
   "下一张": ["Next photo", "Foto seterusnya"],
   "照片 {0} / {1}": ["Photo {0} / {1}", "Foto {0} / {1}"],
-  "返回工作表": ["Back to job sheet", "Kembali ke helaian kerja"]
+  "返回工作表": ["Back to job sheet", "Kembali ke helaian kerja"],
+  "修改零件 {0}": ["Edit part {0}", "Ubah alat ganti {0}"],
+  "改错了可以再改；每次修改都会写进变更记录。": ["You can edit again anytime; every change is written to the change log.", "Boleh ubah lagi bila-bila masa; setiap perubahan direkod dalam log perubahan."],
+  "零件名称不能空白": ["Part name cannot be empty", "Nama alat ganti tidak boleh kosong"],
+  "数量要大于 0": ["Quantity must be more than 0", "Kuantiti mesti lebih daripada 0"],
+  "编号（选填）": ["Code (optional)", "Kod (pilihan)"],
+  "位置（选填）": ["Position (optional)", "Kedudukan (pilihan)"],
+  "例如：前左、后轮": ["e.g. front left, rear wheel", "cth. depan kiri, roda belakang"],
+  "例如：PC、SET、L": ["e.g. PC, SET, L", "cth. PC, SET, L"],
+  "型号 / 序号 · 备注（选填）": ["Model / serial · remarks (optional)", "Model / siri · catatan (pilihan)"],
+  "已保存零件": ["Part saved", "Alat ganti disimpan"]
 }

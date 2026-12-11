@@ -40,6 +40,7 @@ import { HOLD_STATES, nextStepOf } from '../lib/defaults';
 import { store, useCollection, useDoc } from '../lib/store';
 import { notifyReady, notifyShort } from '../lib/partsNotify';
 import { PhotoViewer, type ViewerPhoto } from '../components/PhotoViewer';
+import { EditPartDialog } from '../components/EditPartDialog';
 import { locationLabel, needsSite, siteHref, siteLabel, WS_TYPES, wsTypeLabel, type WorksheetType, type WsLocation, roleLabel, wsTypesLabel, wsTypesOf, type Inspection, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
 import { addMonths, daysSince, fmtDate, fmtMD, fmtTime, initial, now, statusOf, inShopDays, today } from '../lib/utils';
 
@@ -92,6 +93,7 @@ export default function WorksheetDetail() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const [editPhotos, setEditPhotos] = useState<EntryPhoto[]>([]);
+  const [editPart, setEditPart] = useState<WsPart | null>(null);
   const [viewer, setViewer] = useState<{ photos: ViewerPhoto[]; start: number } | null>(null);
 
   if (ws === undefined) return <Loading />;
@@ -424,7 +426,7 @@ export default function WorksheetDetail() {
                   {!closed && canCollect && !can('ws.parts') && p.state === 'ready' && <div className="chips"><button className="btn sm" type="button" onClick={() => setPartState([p], 'issued')}><Icon name="check" />我已领取</button></div>}
                   {can('ws.parts') && !closed && (
                     <div className="chips">
-                      <button className="btn ghost sm" type="button" onClick={async () => { const q = prompt('数量', String(p.qty)); if (q && Number(q) > 0 && Number(q) !== p.qty) { await store.update(`worksheets/${ws.id}/parts/${p.id}`, { qty: Number(q) }); await logChange(ws.id, staff!, `${p.name} 数量 ${p.qty} → ${Number(q)}${p.unit || ''}`); } }}>修改数量</button>
+                      <button className="btn ghost sm" type="button" onClick={() => setEditPart(p)}><Icon name="edit" />修改零件</button>
                       {p.state === 'waiting' && <button className="btn sm" type="button" onClick={() => setPartState([p], 'ready')}>已备好，通知领取</button>}
                       {p.state === 'ready' && <button className="btn ghost sm" type="button" onClick={() => setPartState([p], 'issued')}>维修员已领取</button>}
                       {p.state !== 'waiting' && <button className="btn ghost sm" type="button" onClick={() => setPartState([p], 'waiting')}>改回待料</button>}
@@ -619,6 +621,7 @@ export default function WorksheetDetail() {
           <button className="btn" type="button" disabled={busy || blocked} onClick={doNext}>{inspClerk ? '开单，交管理员检查' : next![1]}<Icon name="right" /></button>
         </div>
       )}
+      {editPart && <EditPartDialog wsId={ws.id} p={editPart} staff={staff!} onClose={() => setEditPart(null)} />}
       {viewer && <PhotoViewer photos={viewer.photos} start={viewer.start} onClose={() => setViewer(null)} />}
       {assigning && <AssignDialog w={ws} onClose={() => setAssigning(false)} />}
       {picking && <VehicleDialog value={ws.vehicleType || vehicle?.k || ''} onClose={() => setPicking(false)} onSave={async (k) => { await store.update(`worksheets/${ws.id}`, { vehicleType: k }); await logChange(ws.id, staff!, `车辆图片改为${vehicleDef(k)?.label || '自动'}`); toast(k ? '已更换车辆图片' : '已改回自动图片'); }} />}
