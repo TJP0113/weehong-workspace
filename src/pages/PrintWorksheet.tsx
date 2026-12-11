@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 // A4 去掉上下 14mm 边距后，每页可用高度
 const PAGE_MM = 269;
@@ -41,6 +41,11 @@ export default function PrintWorksheet() {
   const catalog = parts && cat1 && cat2 ? [...cat1, ...cat2] : null;
   const ready = ws && parts && entries && catalog;
   const root = useRef<HTMLDivElement>(null);
+  // 手机也看 A4 版面：整张按屏幕宽度缩小（两指可以放大看细节），和打出来的一模一样
+  const A4_PX = 210 * PX_PER_MM;
+  const calc = () => Math.min(1, (window.innerWidth - 16) / A4_PX);
+  const [scale, setScale] = useState(calc);
+  useEffect(() => { const on = () => setScale(calc()); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     document.documentElement.dataset.theme = 'light';
     const fit = () => { if (root.current) fitPages(root.current); };
@@ -69,10 +74,11 @@ export default function PrintWorksheet() {
   const KV = ({ k, v }: { k: string; v: string }) => <div className="jsp-kv"><span>{k}</span><b>{v}</b></div>;
 
   return (
+    <div className={`jsp-view ${scale < 1 ? 'scaled' : ''}`} style={{ ['--pz' as string]: scale }}>
+    <div className="noprint jsp-bar"><button className="btn ghost jsp-back" type="button" onClick={back}><Icon name="left" />返回工作表</button><span className="jsp-prev">打印预览 · 确认内容没问题再打印</span><button className="btn" type="button" onClick={() => { if (root.current) fitPages(root.current); window.print(); }}>打印 / 存成 PDF</button></div>
     <div className="print-page jsp" ref={root}>
       {/* 机械蓝图底纹：白纸上 10% 深色线条，打印时每页都有 */}
       <img className="jsp-bg" src="/jobsheet-bg.webp" alt="" aria-hidden="true" />
-      <div className="noprint jsp-bar"><button className="btn ghost jsp-back" type="button" onClick={back}><Icon name="left" />返回工作表</button><span className="jsp-prev">打印预览 · 确认内容没问题再打印</span><button className="btn" type="button" onClick={() => { if (root.current) fitPages(root.current); window.print(); }}>打印 / 存成 PDF</button></div>
 
       <div className="jsp-box-all">
         <header className="jsp-top">
@@ -151,6 +157,7 @@ export default function PrintWorksheet() {
         </footer>
       </div>
       <div className="jsp-end"><span>由维修工作表系统产生　{fmtDate(today())}</span><span>{ws.no}</span></div>
+    </div>
     </div>
   );
 }
