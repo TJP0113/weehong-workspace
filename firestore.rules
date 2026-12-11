@@ -134,11 +134,11 @@ service cloud.firestore {
       allow update: if staff();
       allow delete: if isAdmin();
     }
-    // 验车顾客名单（Excel 导入）；删除只限管理员
     // 不在 AutoCount 名单的顾客：本系统自己存的 WhatsApp 电话（编号是小写的顾客名称）
     match /walkins/{id} {
       allow read, create, update, delete: if staff();
     }
+    // 验车顾客名单（Excel 导入）；删除只限管理员
     match /inspFleet/{id} {
       allow read, create, update: if staff();
       allow delete: if isAdmin();
