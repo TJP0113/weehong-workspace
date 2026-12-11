@@ -17,7 +17,8 @@ function fitPages(el: HTMLElement) {
   if (pages > 1 && h + 40 * (pages - 1) > pages * page) pages += 1;
   el.style.setProperty('--jsp-h', `${pages * PAGE_MM - 3}mm`);
 }
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Icon } from '../components/Icon';
 import { useApp } from '../lib/app';
 import { useCollection, useDoc } from '../lib/store';
 import { locationLabel, needsSite, wsTypesLabel, type Part, type Worksheet, type WsEntry, type WsPart } from '../lib/types';
@@ -25,6 +26,10 @@ import { fmtDate, today } from '../lib/utils';
 
 export default function PrintWorksheet() {
   const { id } = useParams();
+  const nav = useNavigate();
+  // 从工作表点进来就退回去；直接打开这个网址（没有上一页）就回到那张工作表
+  useEffect(() => { window.scrollTo(0, 0); }, []);
+  const back = () => { if ((window.history.state as { idx?: number } | null)?.idx) nav(-1); else nav(`/worksheets/${id}`, { replace: true }); };
   const { general, fields } = useApp();
   const ws = useDoc<Worksheet>(`worksheets/${id}`);
   const parts = useCollection<WsPart>(`worksheets/${id}/parts`);
@@ -67,7 +72,7 @@ export default function PrintWorksheet() {
     <div className="print-page jsp" ref={root}>
       {/* 机械蓝图底纹：白纸上 10% 深色线条，打印时每页都有 */}
       <img className="jsp-bg" src="/jobsheet-bg.webp" alt="" aria-hidden="true" />
-      <div className="noprint jsp-bar"><span className="jsp-prev">打印预览 · 确认内容没问题再打印</span><button className="btn" type="button" onClick={() => { if (root.current) fitPages(root.current); window.print(); }}>打印 / 存成 PDF</button></div>
+      <div className="noprint jsp-bar"><button className="btn ghost jsp-back" type="button" onClick={back}><Icon name="left" />返回工作表</button><span className="jsp-prev">打印预览 · 确认内容没问题再打印</span><button className="btn" type="button" onClick={() => { if (root.current) fitPages(root.current); window.print(); }}>打印 / 存成 PDF</button></div>
 
       <div className="jsp-box-all">
         <header className="jsp-top">

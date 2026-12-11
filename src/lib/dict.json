@@ -1266,5 +1266,6 @@
   "打开原图": ["Open original", "Buka asal"],
   "上一张": ["Previous photo", "Foto sebelum"],
   "下一张": ["Next photo", "Foto seterusnya"],
-  "照片 {0} / {1}": ["Photo {0} / {1}", "Foto {0} / {1}"]
+  "照片 {0} / {1}": ["Photo {0} / {1}", "Foto {0} / {1}"],
+  "返回工作表": ["Back to job sheet", "Kembali ke helaian kerja"]
 }

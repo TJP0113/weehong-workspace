@@ -560,6 +560,7 @@ html, body { overflow-x: clip; }
 .jsp { position: relative; isolation: isolate; }
 .jsp > .jsp-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: 0.1; z-index: -1; pointer-events: none; user-select: none; }
 .jsp .jsp-bar { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-bottom: 8px; }
+.jsp .jsp-bar .btn.jsp-back { margin-right: auto; background: #fff; color: #111; border: 1px solid #ccc; box-shadow: none; }
 .jsp .jsp-prev { color: #555; font-size: 0.85rem; }
 .jsp .jsp-bar .btn { background: var(--navy); color: #fff; border-color: var(--navy); box-shadow: none; font-family: inherit; }
 html:has(.jsp), html:has(.jsp) body, html:has(.jsp) #root { background: #fff !important; background-image: none !important; }
@@ -620,7 +621,12 @@ html:has(.jsp) body::before, html:has(.jsp) body::after { display: none !importa
 @media screen and (min-width: 860px) { .jsp { margin: 24px auto; outline: 1px solid #E0E0E0; } }
 /* 手机上看：上下排列（打印仍是 A4 版面） */
 @media screen and (max-width: 640px) {
-  .jsp:not(.measuring) { width: auto; min-height: 0; padding: 16px; }
+  .jsp:not(.measuring) { width: auto; min-height: 0; padding: calc(16px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); }
+  /* 手机：返回和打印固定在底部，不会被顶部状态栏挡住 */
+  .jsp .jsp-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, 0.96); border-top: 1px solid #ddd; box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.08); }
+  .jsp .jsp-bar .jsp-prev { display: none; }
+  .jsp .jsp-bar .btn { min-height: 48px; flex: 1; justify-content: center; }
+  .jsp .jsp-bar .jsp-back { flex: 0 0 auto; margin-right: 0; }
   .jsp:not(.measuring) .jsp-top { grid-template-columns: 1fr 1fr; }
   .jsp:not(.measuring) .jsp-top > :nth-child(3) { border-left: 0; }
   .jsp:not(.measuring) .jsp-top > :nth-child(n+3) { border-top: 1px solid var(--line); }

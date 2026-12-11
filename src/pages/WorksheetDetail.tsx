@@ -16,7 +16,7 @@ function useBarSpace() {
 }
 import { customerCodeOf } from '../lib/customers';
 import { CustomerLink } from '../components/CustomerLink';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AddPartDialog, type NewLine } from '../components/AddPartDialog';
 import type { TplService } from '../components/PartTemplatePanel';
 import { checkEntriesFor, TPL_GROUPS, tplGroupsFor } from '../lib/partTemplates';
@@ -66,6 +66,7 @@ export default function WorksheetDetail() {
   const entries = useCollection<WsEntry>(`worksheets/${id}/entries`, { orderBy: ['at', 'asc'] });
   // 变更记录：先显示最新 5 项，每按一次「显示更早的」多显示 15 项（只向服务器要要显示的那几项）
   const [logShown, setLogShown] = useState(5);
+  const nav = useNavigate();
   const logs = useCollection<WsLog>(`worksheets/${id}/logs`, { orderBy: ['at', 'desc'], limit: logShown + 15 });
   const { staff, role, can, statuses, fields } = useApp();
   const { toast, confirm } = useUi();
@@ -356,13 +357,13 @@ export default function WorksheetDetail() {
           <summary className="iconbtn" aria-label="更多操作"><Icon name="more" stroke={3.4} size={20} /></summary>
           <div className="menu" onClick={(e) => { (e.currentTarget.parentElement as HTMLDetailsElement).open = false; }}>
             <UrgentButton w={ws} />
-            <a className="btn ghost sm" href={`/worksheets/${ws.id}/print`} target="_blank" rel="noreferrer"><Icon name="print" />打印 / PDF</a>
+            <a className="btn ghost sm" href={`/worksheets/${ws.id}/print`} onClick={(e) => { e.preventDefault(); nav(`/worksheets/${ws.id}/print`); }}><Icon name="print" />打印 / PDF</a>
             {ws.driveUrl && <a className="btn ghost sm" href={ws.driveUrl} target="_blank" rel="noreferrer"><Icon name="folder" />Google Drive 文件夹</a>}
           </div>
         </details>
         <span className="wsacts" style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
           <UrgentButton w={ws} className="gbtn" />
-          <a className="iconbtn" href={`/worksheets/${ws.id}/print`} target="_blank" rel="noreferrer" aria-label="打印 / PDF" title="打印 / PDF"><Icon name="print" /></a>
+          <a className="iconbtn" href={`/worksheets/${ws.id}/print`} onClick={(e) => { e.preventDefault(); nav(`/worksheets/${ws.id}/print`); }} aria-label="打印 / PDF" title="打印 / PDF"><Icon name="print" /></a>
           {ws.driveUrl && <a className="iconbtn" href={ws.driveUrl} target="_blank" rel="noreferrer" aria-label="Google Drive 文件夹" title="Google Drive 文件夹"><Icon name="folder" /></a>}
         </span>
       </div>
@@ -582,7 +583,7 @@ export default function WorksheetDetail() {
               {!editInfo && enabled.some((f) => canEditField(f.id)) && <button className="btn ghost sm" type="button" onClick={() => setEditInfo(true)}><Icon name="edit" />修改资料</button>}
               {/* 手机版顶部不显示车辆图片，所以在这里放更换按钮 */}
               {canPick && <button className="btn ghost sm onlyphone" type="button" onClick={() => setPicking(true)}><Icon name="camera" />更换车辆图片</button>}
-              <a className="btn ghost sm" href={`/worksheets/${ws.id}/print`} target="_blank" rel="noreferrer"><Icon name="print" />打印 / PDF</a>
+              <a className="btn ghost sm" href={`/worksheets/${ws.id}/print`} onClick={(e) => { e.preventDefault(); nav(`/worksheets/${ws.id}/print`); }}><Icon name="print" />打印 / PDF</a>
               {ws.plate && <Link className="btn ghost sm" to={`/search?q=${encodeURIComponent(ws.plate)}`}><Icon name="clock" />历史维修</Link>}
             </div>
           </section>
