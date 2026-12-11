@@ -20,6 +20,8 @@ import { useSort } from '../lib/useSort';
 import type { Customer, Inspection, RentalOrder, Tone, Worksheet } from '../lib/types';
 import { fmtDate, now } from '../lib/utils';
 import { ORDER_STEPS } from './Rentals';
+import { WalkinEditDialog, walkinId, type Walkin } from '../components/WalkinEdit';
+import { customerHref } from '../components/CustomerLink';
 
 const PAGE = 20;
 type Tab = 'ws' | 'cars' | 'insp' | 'rent';
@@ -41,6 +43,9 @@ export default function CustomerDetail() {
   const liveDoc = useDoc<Customer>(found ? `customers/${found.id}` : null);
   const cust = found ? liveDoc || found : found;
   const [tab, setTab] = useBackState<Tab>('cust.tab', 'ws');
+  // 不在 AutoCount 的顾客：本系统自己存的电话
+  const walkin = useDoc<Walkin>(found === null && name ? `walkins/${walkinId(name)}` : null);
+  const [editing, setEditing] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [name]);
 
@@ -106,13 +111,15 @@ export default function CustomerDetail() {
   ]);
 
   if (!name) return <Empty title="没有指定顾客" action={<Link className="btn ghost sm" to="/customers">回到顾客</Link>} />;
-  const phone = customerPhone(cust);
+  const phone = customerPhone(cust) || (cust === null ? (walkin?.phone || '').trim() : '');
   const activeInsp = (insp || []).filter((i) => stageOf(i) !== 'done').length;
   const sorter = tab === 'ws' ? wsSort : tab === 'cars' ? carSort : tab === 'insp' ? inspSort : rentSort;
   const hasMore = !!ws && wsTotal !== null && ws.length < wsTotal;
 
   return (
     <>
+      {editing && <WalkinEditDialog name={name} names={names} walkin={walkin || null} onClose={() => setEditing(false)}
+        onRenamed={(to) => { setEditing(false); nav(customerHref(to), { replace: true }); }} />}
       <div className="wshead">
         <BackButton fallback="/customers" />
         <span className="gchip">顾客</span>
@@ -123,10 +130,13 @@ export default function CustomerDetail() {
         <div className="hero-col">
           <h1 className="cphero" style={{ fontSize: 'clamp(2rem, 6vw, 3.4rem)', lineHeight: 1.05, wordBreak: 'break-word' }}><CopyBtn text={name} what="顾客名称" />{name}</h1>
           <div className="chips">
-            <div className="infochip"><span>AutoCount 电话</span><b className="num">{cust?.phone || '—'}<CopyBtn text={cust?.phone} what="电话" /></b></div>
+            {cust === null
+              ? <div className="infochip"><span>WhatsApp（本系统）</span><b className="num">{walkin?.phone || '—'}<CopyBtn text={walkin?.phone} what="电话" /></b></div>
+              : <div className="infochip"><span>AutoCount 电话</span><b className="num">{cust?.phone || '—'}<CopyBtn text={cust?.phone} what="电话" /></b></div>}
             {cust?.phoneOwn && <div className="infochip"><span>WhatsApp（本系统）</span><b className="num">{cust.phoneOwn}<CopyBtn text={cust.phoneOwn} what="电话" /></b></div>}
             {phone && <a className="btn sm" href={waLink(phone, '')} target="_blank" rel="noreferrer"><Icon name="bell" />WhatsApp</a>}
             {cust && <PhoneButton c={cust} />}
+            {cust === null && can('ws.review') && <button className="btn ghost sm" type="button" onClick={() => setEditing(true)}><Icon name="edit" />修改顾客资料</button>}
           </div>
         </div>
         <div className="hero-col right">

@@ -1277,5 +1277,16 @@
   "例如：前左、后轮": ["e.g. front left, rear wheel", "cth. depan kiri, roda belakang"],
   "例如：PC、SET、L": ["e.g. PC, SET, L", "cth. PC, SET, L"],
   "型号 / 序号 · 备注（选填）": ["Model / serial · remarks (optional)", "Model / siri · catatan (pilihan)"],
-  "已保存零件": ["Part saved", "Alat ganti disimpan"]
+  "已保存零件": ["Part saved", "Alat ganti disimpan"],
+  "修改顾客资料": ["Edit customer details", "Ubah maklumat pelanggan"],
+  "这个顾客不在 AutoCount 名单，资料只存在本系统。": ["This customer is not in the AutoCount list; the details are kept in this system only.", "Pelanggan ini tiada dalam senarai AutoCount; maklumat disimpan dalam sistem ini sahaja."],
+  "打错字或名字被截断都可以在这里改。选到 AutoCount 里的顾客，就会和那个顾客合并。": ["Fix typos or a cut-off name here. Picking a customer from AutoCount merges this customer into it.", "Betulkan salah ejaan atau nama terpotong di sini. Memilih pelanggan AutoCount akan menggabungkan pelanggan ini."],
+  "WhatsApp 电话（选填）": ["WhatsApp phone (optional)", "Telefon WhatsApp (pilihan)"],
+  "顾客名称不能空白": ["Customer name cannot be empty", "Nama pelanggan tidak boleh kosong"],
+  "电话号码看起来不完整": ["The phone number looks incomplete", "Nombor telefon nampak tidak lengkap"],
+  "改名并保存": ["Rename and save", "Tukar nama dan simpan"],
+  "改名": ["Rename", "Tukar nama"],
+  "已保存电话": ["Phone saved", "Telefon disimpan"],
+  "正在找这个顾客的资料…": ["Finding this customer's records…", "Mencari rekod pelanggan ini…"],
+  "正在保存…": ["Saving…", "Menyimpan…"]
 }
