@@ -1234,5 +1234,20 @@
   "顾客名单从 AutoCount 导出的 Excel 导入。搜索名字或编号，点进去看这个顾客的维修历史、车辆、验车和租赁。": ["The customer list is imported from AutoCount's Excel export. Search by name or code, then open a customer to see repairs, vehicles, inspections and rentals.", "Senarai pelanggan diimport dari Excel AutoCount. Cari nama atau kod, kemudian buka pelanggan untuk lihat pembaikan, kenderaan, pemeriksaan dan sewaan."],
   "所在地点": ["Location", "Lokasi"],
   "还没有结案记录": ["No closed sheets yet", "Belum ada helaian ditutup"],
-  "手机导航": ["Mobile navigation", "Navigasi telefon"]
+  "手机导航": ["Mobile navigation", "Navigasi telefon"],
+  "从 Excel 导入旧租赁表": ["Import old rental sheet from Excel", "Import jadual sewaan lama dari Excel"],
+  "从 Excel 导入旧租赁表（一次性）": ["Import old rental sheet from Excel (one-time)", "Import jadual sewaan lama dari Excel (sekali)"],
+  "从 Excel 导入验车名单": ["Import inspection list from Excel", "Import senarai pemeriksaan dari Excel"],
+  "名单还是空的。按上方「从 Excel 导入验车名单」导入车牌和验车到期日。": ["The list is empty. Use “Import inspection list from Excel” above to add plates and due dates.", "Senarai kosong. Guna “Import senarai pemeriksaan dari Excel” di atas untuk tambah plat dan tarikh tamat."],
+  "在 Google Drive 查看": ["View in Google Drive", "Lihat di Google Drive"],
+  "打开出租前检查工作表": ["Open pre-rental check job sheet", "Buka helaian pemeriksaan pra-sewa"],
+  "打开工作表 {0}": ["Open job sheet {0}", "Buka helaian {0}"],
+  "出租、续租、换机或收回之后，会记在这里。": ["Rentals, renewals, swaps and returns will be listed here.", "Sewaan, sambungan, tukar mesin dan pemulangan akan disenaraikan di sini."],
+  "还没有照片。按相机拍照或上传，修好前后的样子都可以记下来。": ["No photos yet. Tap the camera to take or upload one; before and after shots both help.", "Belum ada foto. Tekan kamera untuk ambil atau muat naik; foto sebelum dan selepas sama-sama berguna."],
+  "{0}：{1} 张": ["{0}: {1} sheets", "{0}: {1} helaian"],
+  "在出租 {0} 台": ["Rented out {0}", "Disewa {0}"],
+  "在闲置 {0} 台": ["Idle {0}", "Terbiar {0}"],
+  "在维修 {0} 台": ["In repair {0}", "Dibaiki {0}"],
+  "过去 12 个月每月结案": ["Closed per month, last 12 months", "Ditutup setiap bulan, 12 bulan lalu"],
+  "本周每天结案": ["Closed per day this week", "Ditutup setiap hari minggu ini"]
 }

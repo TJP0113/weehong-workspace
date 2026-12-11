@@ -342,7 +342,7 @@ export default function WorksheetDetail() {
           ? <button type="button" className={`gchip loc ${needsSite(ws.location) ? 'onsite' : ''}`} onClick={switchLocation} title="按一下改维修地点"><Icon name={needsSite(ws.location) ? 'route' : 'wrench'} size={14} />{locationLabel(ws.location)}</button>
           : <span className={`gchip loc ${needsSite(ws.location) ? 'onsite' : ''}`}><Icon name={needsSite(ws.location) ? 'route' : 'wrench'} size={14} />{locationLabel(ws.location)}</span>}
         {ws.source && (ws.source.kind === 'inspection' || can('rent.view')
-          ? <Link className="gchip" to={ws.source.kind === 'inspection' ? `/inspections/${ws.source.id}` : `/rentals/${ws.machineCode || ''}`}><Icon name={ws.source.kind === 'inspection' ? 'insp' : 'rent'} size={14} />{ws.source.label} ›</Link>
+          ? <Link className="gchip" to={ws.source.kind === 'inspection' ? `/inspections/${ws.source.id}` : `/rentals/${ws.machineCode || ''}`}><Icon name={ws.source.kind === 'inspection' ? 'insp' : 'rent'} size={14} />{ws.source.label}</Link>
           : <span className="gchip"><Icon name="rent" size={14} />{ws.source.label}</span>)}
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
           <UrgentButton w={ws} className="gbtn" />
@@ -572,7 +572,7 @@ export default function WorksheetDetail() {
             <div className="col" style={{ gap: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h3>维修照片 <span className="muted" style={{ fontWeight: 400 }}>({ws.photos?.length || 0})</span></h3>
-                {ws.driveUrl && <a className="small" href={ws.driveUrl} target="_blank" rel="noreferrer">在 Google Drive 查看 ›</a>}
+                {ws.driveUrl && <a className="small" href={ws.driveUrl} target="_blank" rel="noreferrer">在 Google Drive 查看</a>}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
                 {(ws.photos || []).map((p) => (
@@ -583,6 +583,7 @@ export default function WorksheetDetail() {
                 ))}
                 {!closed && <button type="button" aria-label="拍照或上传照片" onClick={() => pickPhoto('gallery')} style={{ aspectRatio: '4 / 3', borderRadius: 10, border: '1px dashed var(--line)', background: 'transparent', color: 'var(--ink3)', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><Icon name="camera" size={20} /></button>}
               </div>
+              {!closed && !(ws.photos || []).length && <span className="small muted">还没有照片。按相机拍照或上传，修好前后的样子都可以记下来。</span>}
               <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { onPhotos(Array.from(e.target.files || [])); e.target.value = ''; }} />
             </div>
           </section>

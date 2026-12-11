@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../lib/i18n';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
@@ -61,8 +62,7 @@ export default function Transport() {
   return (
     <>
       <PageHero label="交通运输"
-        kicker={<span className="datechip">{fmtMD(t0)} · {fmtWeekday(t0)}</span>}
-        title={<>交通<br />运输</>}
+        title={<span translate="no">{t('运输')}</span>}
         sub="安排员工去多个地点取货、送货、交机或现场保养，按顺序用 Google Maps 导航"
         side={<GlassStat title={tab === 'done' ? '已完成行程' : tab === 'today' ? '今天' : '这一周'} items={[
           { n: list.length, unit: '趟', label: '行程' },

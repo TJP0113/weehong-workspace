@@ -81,7 +81,7 @@ export function LegacyRentalImport({ machines, onClose }: { machines: Machine[];
 
   const list = tab === 'rented' ? rented : idle;
   return (
-    <Modal title="导入旧租赁表（一次性）" sub="读取「WEE HONG」机械清单和「ALL」租约。导入后，续租、换机、收回都在系统里做。" onClose={onClose} wide>
+    <Modal title="从 Excel 导入旧租赁表（一次性）" sub="读取「WEE HONG」机械清单和「ALL」租约。导入后，续租、换机、收回都在系统里做。" onClose={onClose} wide>
       <p className="small muted" style={{ margin: 0 }}>换机写成「旧 ➤ 新」的，以最后一台为现在的机械，之前的记成换机记录。RETURN 以下（已收回）的不导入。</p>
       <div className="chips">
         <button className="btn ghost" type="button" disabled={!!busy} onClick={() => ref.current?.click()}><Icon name="folder" />{file ? '换一个文件' : '选择 Excel 文件'}</button>

@@ -110,7 +110,7 @@ export default function InspectionDetail() {
                   {x.note && <span className="small" style={{ color: x.k === 'fail' ? 'var(--red-ink)' : 'var(--muted)' }}>{x.note}</span>}
                   {x.when && <span className="small muted num">{x.when}</span>}
                   {x.files && x.files.length > 0 && <div className="entryline">{x.files.map((f) => <a key={f.path} className="filechip" href={f.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />{f.name}</a>)}</div>}
-                  {x.ws && <Link className="small" to={`/worksheets/${x.ws.id}`}>打开工作表 {x.ws.no} ›</Link>}
+                  {x.ws && <Link className="small" to={`/worksheets/${x.ws.id}`}>打开工作表 {x.ws.no}</Link>}
                   {x.k === 'cur' && x.ws && READY.includes(x.ws.status) && <span className="small" style={{ color: 'var(--green-ink)' }}>工作表已完成，可以准备验车</span>}
                 </div>
               </li>

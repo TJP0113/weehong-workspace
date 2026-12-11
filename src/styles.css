@@ -395,7 +395,9 @@ html, body { overflow-x: clip; }
 .meter { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.55); overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--ink); border-radius: 4px; }
 .spark { display: flex; align-items: flex-end; gap: 4px; height: 36px; }
-.spark i { flex: 1; border-radius: 2px; background: rgba(11, 26, 48, 0.28); }
+.spark i { flex: 1; border-radius: 4px 4px 0 0; background: rgba(11, 26, 48, 0.28); position: relative; }
+.spark i b { position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); font-size: 0.7rem; font-weight: 700; color: var(--ink); }
+.spark { margin-top: 14px; }
 .darkzone { flex: 1 0 auto; margin: 10px calc(50% - 50vw) -120px; padding: 26px max(16px, calc(50vw - 50% + 0px)) 60px; background: linear-gradient(180deg, #0A1F3D 0%, #071628 100%); color: #F1F4F9; display: flex; flex-direction: column; gap: 20px; }
 .shell:has(.darkzone) { padding-bottom: 0; }
 .shell:has(.darkzone) > .main { flex: 1 0 auto; }
@@ -438,8 +440,12 @@ html, body { overflow-x: clip; }
 .bignums .bn.on { border-bottom-color: var(--ink); }
 .bignums .bn:hover b { opacity: 0.75; }
 .bignums .green b { color: var(--green-ink); }
-.fleetbar { display: flex; gap: 3px; height: 12px; border-radius: 6px; overflow: hidden; }
-.fleetbar i { display: block; }
+/* 车队横条：2px 间隔分段，每段圆角；颜色由 dataviz 检查脚本验证过（浅色背景 / 深色背景各一套） */
+:root, [data-theme='light'], [data-theme='glass'] { --fl-rented: #2747B8; --fl-idle: #0E8A72; --fl-repair: #9C5C00; }
+[data-theme='dark'] { --fl-rented: #5B7FF0; --fl-idle: #1FAE8F; --fl-repair: #D28E05; }
+.fleetbar { display: flex; gap: 2px; height: 12px; }
+.fleetbar i { display: block; border-radius: 4px; min-width: 6px; }
+.bignums .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
 .ring.light { width: 86px; height: 86px; }
 .ring.light > span { width: 66px; height: 66px; border-radius: 50%; background: rgba(238, 243, 252, 0.95); color: #0B1A30; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .ring.light b { font-size: 1.4rem; font-weight: 600; line-height: 1; }
@@ -1201,6 +1207,9 @@ span.needbtn { cursor: default; }
 @keyframes breathe-bar { 0%, 100% { box-shadow: 0 0 0 0 rgba(210, 244, 92, 0); opacity: 0.75; } 50% { box-shadow: 0 0 12px 2px rgba(210, 244, 92, 0.75); opacity: 1; } }
 .urgtag, .gchip.urgent, .dchip.urgent { animation: breathe-red 2.4s ease-in-out infinite; }
 @keyframes breathe-red { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 90, 95, 0); } 50% { box-shadow: 0 0 12px 2px rgba(255, 90, 95, 0.6); } }
+/* 列表里一行一个状态点，全部一起动会太吵：列表的状态点不动，动效只留在单张工作表顶部的状态标签、流程目前步骤和「紧急」标签 */
+.xrow .xdot > i, .xrow .xdot > i::after { animation: none !important; }
+.xrow .xdot > i::after { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .gchip i::after, .xrow .xdot > i::after, .gchip i, .xrow .xdot > i, .flow li.cur i, .urgtag, .gchip.urgent, .dchip.urgent { animation: none; }
 }

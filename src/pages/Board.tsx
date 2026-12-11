@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../lib/i18n';
 import { UrgentTag } from '../components/WsAssign';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -47,8 +48,7 @@ export default function Board() {
   return (
     <>
       <PageHero label="工作表看板"
-        kicker={<span className="datechip">{all.length} 张进行中</span>}
-        title={<>工作表<br />看板</>}
+        title={<span translate="no">{t('看板')}</span>}
         sub="点卡片查看详情并推进；也可以把卡片拖到亮起的一栏"
         side={<GlassStat title="各阶段" items={[
           { n: n(['pending']), label: '待维修' },

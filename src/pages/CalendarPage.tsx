@@ -55,8 +55,7 @@ export default function CalendarPage() {
   return (
     <>
       <PageHero label="日历" photo={false}
-        kicker={<span className="datechip">保养、验车、租期、交机、运输都在这里，并同步到 Google 日历</span>}
-        title={<>{month.getFullYear()} 年<br /><b>{month.getMonth() + 1} 月</b></>}
+        title={<>{month.getFullYear()} 年<br />{month.getMonth() + 1} 月</>}
         actions={<>
           <button className="iconbtn" type="button" aria-label="上个月" onClick={() => shift(-1)}><Icon name="left" /></button>
           <button className="iconbtn" type="button" aria-label="下个月" onClick={() => shift(1)}><Icon name="right" /></button>
@@ -96,7 +95,7 @@ export default function CalendarPage() {
               <span className="tag" style={{ alignSelf: 'flex-start', background: COLORS[e.kind][0], color: COLORS[e.kind][1], fontWeight: 600 }}>{e.kind}</span>
               <b>{e.title}</b>
               <span className="small" style={{ color: 'var(--ink3)', lineHeight: 1.5 }}>{e.detail}</span>
-              {(can('rent.view') || !e.href.startsWith('/rentals')) && <Link className="small" to={e.href}>打开 ›</Link>}
+              {(can('rent.view') || !e.href.startsWith('/rentals')) && <Link className="small" to={e.href}>打开</Link>}
             </article>
           ))}
         </section>

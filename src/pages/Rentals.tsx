@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t } from '../lib/i18n';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
@@ -65,12 +66,11 @@ export default function Rentals() {
   return (
     <>
       <PageHero label="机械租赁"
-        kicker={<span className="datechip">共 {all.length} 台机械</span>}
-        title={<>租出<br /><b>{n('rented')}</b> 台</>}
+        title={<span translate="no">{t('租赁')}</span>}
         actions={<>
           {can('rent.order') && <button className="btn ghost" type="button" onClick={() => setNewMachine(true)}><Icon name="plus" />新增机械</button>}
-          {role === 'admin' && <button className="btn ghost" type="button" onClick={() => setImporting(true)}><Icon name="folder" />从 Excel 导入</button>}
-          {role === 'admin' && imports !== undefined && !imports?.legacyRental && <button className="btn ghost" type="button" onClick={() => setLegacy(true)}><Icon name="folder" />导入旧租赁表</button>}
+          {role === 'admin' && <button className="btn ghost" type="button" onClick={() => setImporting(true)}><Icon name="folder" />从 Excel 导入机械</button>}
+          {role === 'admin' && imports !== undefined && !imports?.legacyRental && <button className="btn ghost" type="button" onClick={() => setLegacy(true)}><Icon name="folder" />从 Excel 导入旧租赁表</button>}
           {role === 'admin' && <ImportUndoButton kind="machines" />}
         </>}
         left={<>
@@ -88,11 +88,12 @@ export default function Rentals() {
             ))}
           </section>
           <GlassStat title="机队状况" items={[
-            { n: n('rented'), unit: '台', label: '在出租', onClick: () => { setView('machines'); setTab('rented'); reset(); }, on: tab === 'rented' },
-            { n: n('idle'), unit: '台', label: '在闲置', onClick: () => { setView('machines'); setTab('idle'); reset(); }, on: tab === 'idle' },
-            { n: n('repair'), unit: '台', label: '在维修', tone: n('repair') ? 'amber' : undefined, onClick: () => { setView('machines'); setTab('repair'); reset(); }, on: tab === 'repair' },
+            { n: n('rented'), unit: '台', label: '在出租', swatch: 'var(--fl-rented)', onClick: () => { setView('machines'); setTab('rented'); reset(); }, on: tab === 'rented' },
+            { n: n('idle'), unit: '台', label: '在闲置', swatch: 'var(--fl-idle)', onClick: () => { setView('machines'); setTab('idle'); reset(); }, on: tab === 'idle' },
+            { n: n('repair'), unit: '台', label: '在维修', swatch: 'var(--fl-repair)', tone: n('repair') ? 'amber' : undefined, onClick: () => { setView('machines'); setTab('repair'); reset(); }, on: tab === 'repair' },
           ]}>
-            <div className="fleetbar" aria-hidden="true">{[['rented', '#0B1A30'], ['idle', '#D2F45C'], ['repair', '#F0A43A']].map(([k, c]) => <i key={k} style={{ flex: n(k) || 0.0001, background: c }} />)}</div>
+            {/* 颜色经过 dataviz 检查脚本（浅色、深色各一套），上面的数字前有同色圆点当图例 */}
+            <div className="fleetbar" role="img" aria-label={`在出租 ${n('rented')} 台，在闲置 ${n('idle')} 台，在维修 ${n('repair')} 台`}>{([['rented', '在出租'], ['idle', '在闲置'], ['repair', '在维修']] as const).filter(([k]) => n(k) > 0).map(([k, l]) => <i key={k} title={`${l} ${n(k)} 台`} style={{ flex: n(k), background: `var(--fl-${k})` }} />)}</div>
           </GlassStat>
         </>}
       />

@@ -50,7 +50,7 @@ function UnitText({ unit, n }: { unit: string; n: ReactNode }) {
   const one = n === 1 && getPrefs().lang === 'en' && SINGULAR[unit];
   return one ? <small translate="no" style={{ fontSize: '0.85rem', fontWeight: 600, marginLeft: 3 }}>{one}</small> : <small style={{ fontSize: '0.85rem', fontWeight: 600, marginLeft: 3 }}>{unit}</small>;
 }
-export interface StatItem { n: ReactNode; unit?: string; label: string; tone?: 'amber' | 'red' | 'green'; href?: string; onClick?: () => void; on?: boolean }
+export interface StatItem { n: ReactNode; unit?: string; label: string; /** 图表里对应的颜色（当图例用） */ swatch?: string; tone?: 'amber' | 'red' | 'green'; href?: string; onClick?: () => void; on?: boolean }
 export function GlassStat({ title, items, children, label }: { title: string; items: StatItem[]; children?: ReactNode; label?: string }) {
   return (
     <section className="card" aria-label={label || title}>
@@ -58,7 +58,7 @@ export function GlassStat({ title, items, children, label }: { title: string; it
       {/* the wrapper measures the card, so the numbers go two per row whenever the card is narrow (not only on phones) */}
       <div className="bnwrap"><div className="bignums">
         {items.map((x) => {
-          const inner = <><b className="num">{x.n}{x.unit && <UnitText unit={x.unit} n={x.n} />}</b><span>{x.label}</span></>;
+          const inner = <><b className="num">{x.n}{x.unit && <UnitText unit={x.unit} n={x.n} />}</b><span>{x.swatch && <i className="swatch" style={{ background: x.swatch }} aria-hidden="true" />}{x.label}</span></>;
           const cls = `${x.tone || ''} ${x.on ? 'on' : ''}`;
           if (x.href) return <Link key={x.label} to={x.href} className={cls}>{inner}</Link>;
           if (x.onClick) return <button key={x.label} type="button" className={`bn ${cls}`} aria-pressed={!!x.on} onClick={x.onClick}>{inner}</button>;

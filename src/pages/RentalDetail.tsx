@@ -101,7 +101,7 @@ export default function RentalDetail() {
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><b style={{ fontSize: '1.05rem', color: st ? undefined : 'var(--muted)' }}>{l}</b><Pill tone={st === 'done' ? 'green' : st === 'cur' ? 'blue' : 'grey'}>{st === 'done' ? '已完成' : st === 'cur' ? '进行中' : '未开始'}</Pill></div>
                         <span className="small" style={{ color: 'var(--ink3)' }}>{i === 1 && active.mechanicName ? `维修员 · ${active.mechanicName}；货仓管理员开工作表` : stepWho[i]}</span>
                         {lg && <span className="small muted">{fmtTime(lg.at)} · {lg.byName}{lg.note ? ` · ${lg.note}` : ''}</span>}
-                        {i === 1 && (active.worksheetId ? <Link className="small" to={`/worksheets/${active.worksheetId}`}>打开出租前检查工作表 ›</Link> : st === 'cur' && can('ws.create') && <Link className="btn ghost sm" style={{ alignSelf: 'flex-start' }} to={`/worksheets/new?rental=${active.id}`}>开出租前检查工作表</Link>)}
+                        {i === 1 && (active.worksheetId ? <Link className="small" to={`/worksheets/${active.worksheetId}`}>打开出租前检查工作表</Link> : st === 'cur' && can('ws.create') && <Link className="btn ghost sm" style={{ alignSelf: 'flex-start' }} to={`/worksheets/new?rental=${active.id}`}>开出租前检查工作表</Link>)}
                         {i === 2 && st === 'cur' && can('transport.edit') && <Link className="btn ghost sm" style={{ alignSelf: 'flex-start' }} to={`/transport?new=交机&place=${encodeURIComponent(active.client)}&address=${encodeURIComponent(active.location)}&task=${encodeURIComponent(`${m.code} 交给 ${active.client}（${active.no}）`)}`}>安排运输行程</Link>}
                         {i === 2 && st === 'cur' && canAdvance && <div className="field" style={{ maxWidth: 320 }}><label htmlFor="o-inv">开单号码</label><input id="o-inv" className="input" value={orderInvoice} onChange={(e) => setOrderInvoice(e.target.value)} placeholder="例如：INV-2026-0123" /></div>}
                         {i === 2 && active.invoiceNo && <span className="small">开单号码 <b className="num">{active.invoiceNo}</b></span>}
@@ -148,7 +148,7 @@ export default function RentalDetail() {
           </section>
           <section className="card">
             <h2>租赁与续租记录</h2>
-            {(swaps || []).map((x) => <div key={x.id} className="sub small col" style={{ gap: 2 }}><b>换机 · {x.from} → {x.to}</b><span className="muted"><span className="num">{fmtDate(x.date)}</span> · {x.client} · {x.reason} · {x.by}</span>{x.from === m.code && <Link to={`/rentals/${x.to}`}>查看替换的 {x.to} ›</Link>}{x.to === m.code && <Link to={`/rentals/${x.from}`}>查看换下的 {x.from} ›</Link>}</div>)}
+            {(swaps || []).map((x) => <div key={x.id} className="sub small col" style={{ gap: 2 }}><b>换机 · {x.from} → {x.to}</b><span className="muted"><span className="num">{fmtDate(x.date)}</span> · {x.client} · {x.reason} · {x.by}</span>{x.from === m.code && <Link to={`/rentals/${x.to}`}>查看替换的 {x.to}</Link>}{x.to === m.code && <Link to={`/rentals/${x.from}`}>查看换下的 {x.from}</Link>}</div>)}
             {(returns || []).map((x) => <div key={x.id} className="sub small" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><span className="col" style={{ gap: 2, flex: 1, minWidth: 160 }}><b>结束租赁 · {x.client}</b><span className="muted num">{x.start ? `${fmtDate(x.start)} → ` : ''}收回 {fmtDate(x.returnedOn)} · {x.by}</span></span><span className="tag green">{/^DO/i.test(x.doNo) ? '' : 'DO '}<b className="num">{x.doNo}</b></span></div>)}
             {(renewals || []).map((r) => (
               <div key={r.id} className="sub small" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -157,7 +157,7 @@ export default function RentalDetail() {
               </div>
             ))}
             {past.map((o) => <div key={o.id} className="sub small col" style={{ gap: 2 }}><b>{o.client} · 按{RATE_LABEL[o.rate]}</b><span className="muted num">{o.no} · {fmtDate(o.start)} → {fmtDate(o.end)}{o.invoiceNo ? ` · 开单 ${o.invoiceNo}` : ''}</span></div>)}
-            {!renewals?.length && !past.length && !swaps?.length && !returns?.length && <p className="muted small">还没有记录</p>}
+            {!renewals?.length && !past.length && !swaps?.length && !returns?.length && <p className="muted small">出租、续租、换机或收回之后，会记在这里。</p>}
           </section>
         </div>
       </div>

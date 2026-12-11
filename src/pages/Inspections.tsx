@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '../lib/i18n';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useOpenWorksheets } from '../components/Layout';
 import { qFleetDue, qInspActive, qInspDone } from '../lib/queries';
@@ -252,8 +253,8 @@ export default function Inspections() {
     <>
       <PageHero label="验车服务"
         kicker={<span className="datechip">通知顾客 → PUSPAKOM 预约 → 车送到厂 → 维修保养 → 验车 → 开单</span>}
-        title={<>验车<br />服务</>}
-        actions={can('inspection.edit') && <button className="btn ghost" type="button" onClick={() => setParams({ view: 'fleet', upload: '1' }, { replace: true })}><Icon name="folder" />从 Excel 导入名单</button>}
+        title={<span translate="no">{t('验车')}</span>}
+        actions={can('inspection.edit') && <button className="btn ghost" type="button" onClick={() => setParams({ view: 'fleet', upload: '1' }, { replace: true })}><Icon name="folder" />从 Excel 导入验车名单</button>}
         side={<GlassStat title="验车概况" items={[
           { n: n('today'), unit: '辆', label: '今天验车', tone: n('today') ? 'amber' : undefined, onClick: () => { setView('flow'); pick('today'); }, on: view === 'flow' && tab === 'today' },
           { n: n('book'), unit: '辆', label: '待预约', onClick: () => pick('book'), on: tab === 'book' },

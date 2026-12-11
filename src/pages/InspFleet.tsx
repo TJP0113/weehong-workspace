@@ -111,7 +111,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
         {loadMode ? <Pager page={more - 1} pages={loadPages} onChange={(p) => setMore(p + 1)} /> : pager}
       </>}>
       {!cars ? <Loading /> : shown.length === 0 ? (
-        <p className="kd" style={{ margin: 0 }}>{total === 0 ? '名单还是空的。按上方「从 Excel 导入名单」导入车牌和验车到期日。' : range ? '这段时间没有到期的车辆' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>
+        <p className="kd" style={{ margin: 0 }}>{total === 0 ? '名单还是空的。按上方「从 Excel 导入验车名单」导入车牌和验车到期日。' : range ? '这段时间没有到期的车辆' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>
       ) : (
         <Rows rows={shown} label="验车顾客名单" onOpen={(c) => setSel(c.id)} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} rowLabel={(c) => `${c.plate} ${c.customer || ''}，查看资料`}
           tone={(c) => { const left = daysBetween(t0, c.expiry); return activeOf(c) ? '' : left < 0 ? 'late' : left <= NOTIFY_DAYS ? 'warn' : ''; }}
@@ -214,7 +214,7 @@ function UploadDialog({ onClose, onTemplate }: { onClose: () => void; onTemplate
     onClose();
   };
   return (
-    <Modal title="上传验车顾客名单" sub="Excel（.xlsx）或 CSV。同一车牌再上传会更新到期日，不会重复。" onClose={onClose} wide>
+    <Modal title="从 Excel 导入验车名单" sub="Excel（.xlsx）或 CSV。同一车牌再上传会更新到期日，不会重复。" onClose={onClose} wide>
       <div className="sub small col" style={{ gap: 6, padding: 14 }}>
         <b>表头要有：车牌、验车到期日</b>
         <span className="muted">可以另外加：顾客公司、WhatsApp 电话、车型、CONTACT、REMARKS。日期可以写 2026-12-15 或 15/12/2026。</span>
