@@ -1468,3 +1468,20 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
   .dzbar > .dzfilt { order: 1; } .dzbar > :is(label.fpill:has(select), .sortpill, button.fpill:not(.dzfilt)) { order: 2; } .dzbar > :is(.limebtn, .dbtn) { order: 3; } .dzbar > .pager { order: 4; }
 }
 @media (max-width: 760px) { .dzbar:not(:has(> :is(label.fpill:has(select), .sortpill))) > .dzfilt { display: none !important; } }
+
+/* 顶栏搜索：电脑版照旧是一条搜索栏（放大镜按了会把光标放进去）；
+   手机版收成一个圆形按钮，按下后往左展开成搜索栏，标志同时让位；清空后离开就收回 */
+.searchbox .sbtoggle { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: inherit; cursor: text; }
+@media (max-width: 760px) {
+  .tools .searchbox { flex: 0 1 40px; height: 40px; min-width: 40px; padding: 0; gap: 0; overflow: hidden;
+    transition: flex-grow 0.34s cubic-bezier(0.2, 0.8, 0.2, 1), padding 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .tools .searchbox .sbtoggle { width: 38px; height: 38px; cursor: pointer; border-radius: 50%; }
+  .tools .searchbox input { flex: 1 1 0; width: 0; min-width: 0; opacity: 0; transition: opacity 0.16s ease; }
+  .tools .searchbox.open { flex-grow: 1; padding: 0 14px 0 2px; }
+  .tools .searchbox.open input { opacity: 1; transition: opacity 0.2s ease 0.12s; }
+  .topnav .brand { max-width: 140px; overflow: hidden; transition: max-width 0.34s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease, margin 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .topnav.searching .brand { max-width: 0; opacity: 0; margin-right: -14px; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .tools .searchbox, .tools .searchbox input, .tools .searchbox.open input, .topnav .brand { transition: none; }
+}

@@ -93,12 +93,14 @@ export function Layout({ children }: { children: ReactNode }) {
   const extraOn = extra.some((it) => loc.pathname.startsWith(it.to));
   const extraN = extra.reduce((n, it) => n + (it.n || 0), 0);
   const [more, setMore] = useState(false);
+  const [sOpen, setSOpen] = useState(false);
+  const qRef = useRef<HTMLInputElement>(null);
   useEffect(() => setMore(false), [loc.pathname]);
 
   return (
     <div className="shell" data-lang={prefs.lang}>
       <div className="bgphoto" aria-hidden="true" />
-      <header className="topnav noprint">
+      <header className={`topnav noprint ${sOpen ? 'searching' : ''}`}>
         <Link to="/" className="brand" aria-label={`${general.companyName} · 我的工作`}>
           <img className="logo-dark" src="/logo-white.png" alt="WEE HONG" />
           <img className="logo-light" src="/logo-color.png" alt="WEE HONG" />
@@ -113,18 +115,20 @@ export function Layout({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="tools">
-          <form className="searchbox" role="search" onSubmit={(e) => { e.preventDefault(); nav(`/search?q=${encodeURIComponent(q)}`); }}>
-            <Icon name="search" />
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索车牌、工作表号、顾客" aria-label={t('搜索')} />
+          <form className={`searchbox ${sOpen ? 'open' : ''}`} role="search" onSubmit={(e) => { e.preventDefault(); nav(`/search?q=${encodeURIComponent(q)}`); }}>
+            <button type="button" className="sbtoggle" aria-label={t('搜索')} aria-expanded={sOpen} onClick={() => { setSOpen(true); qRef.current?.focus(); }}><Icon name="search" /></button>
+            <input ref={qRef} type="search" value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setSOpen(true)}
+              onBlur={() => { if (!q.trim()) setSOpen(false); }} onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); setSOpen(false); qRef.current?.blur(); } }}
+              placeholder="搜索车牌、工作表号、顾客" aria-label={t('搜索')} />
           </form>
           <Link className="iconbtn" to="/#notifications" aria-label={`通知，${unread.length} 项未读`}>
             <Icon name="bell" />{unread.length > 0 && <span className="badge">{unread.length}</span>}
           </Link>
-          <NavLink className={({ isActive }) => `iconbtn ${isActive ? 'on' : ''}`} to="/settings" aria-label={t('设置')}><Icon name="set" /></NavLink>
           <details className="usermenu" ref={menuRef}>
             <summary aria-label={`${staff?.name || ''} · 账号`}><span className="avatar notranslate sm me-avatar">{initial(staff?.name)}</span></summary>
             <div className="menu">
               <div className="two"><b className="ell">{staff?.name}</b><span>{t(roleLabel(role || ''))}{DEMO ? ' · 示范' : ''}</span></div>
+              <Link className="btn ghost sm" to="/settings"><Icon name="set" />{t('设置')}</Link>
               <Link className="btn ghost sm" to="/settings/display"><Icon name="moon" />{t('显示与语言')}</Link>
               <button className="btn ghost sm" type="button" onClick={() => signOut()}><Icon name="logout" />{t('退出登录')}</button>
             </div>
