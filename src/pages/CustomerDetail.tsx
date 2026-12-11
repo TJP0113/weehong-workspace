@@ -29,6 +29,9 @@ interface Car { id: string; plate: string; model: string; last: string; n: numbe
 export default function CustomerDetail() {
   const [params] = useSearchParams();
   const name = (params.get('n') || '').trim();
+  // 同一个顾客名的几种写法（前后多了空格的旧资料）一起找
+  const raw = params.get('raw') || '';
+  const names = [...new Set([name, raw, `${name} `, ` ${name}`].filter((x) => x.trim()))];
   const nav = useNavigate();
   const { statuses, can } = useApp();
   // the AutoCount record, if this name is in the index (walk-in customers are not)
@@ -48,7 +51,7 @@ export default function CustomerDetail() {
   const eq = (f: string, v: string) => [[f, '==', v]] as [string, '==', string][];
   const nByCode = useCount(ready && code ? 'worksheets' : null, { where: eq('customerCode', code) });
   const wsKey: [string, string] | null = !ready || (code && nByCode === null) ? null : code && nByCode ? ['customerCode', code] : ['customer', name];
-  const wsWhere = wsKey ? eq(wsKey[0], wsKey[1]) : [];
+  const wsWhere: [string, any, any][] = !wsKey ? [] : wsKey[0] === 'customer' ? [['customer', 'in', names]] : eq(wsKey[0], wsKey[1]);
   const ws = useCollection<Worksheet>(wsKey ? 'worksheets' : null, { where: wsWhere, orderBy: ['createdAt', 'desc'], limit });
   const wsTotal = useCount(wsKey ? 'worksheets' : null, { where: wsWhere });
   const open = statuses.filter((s) => s.key !== 'closed').map((s) => s.key).slice(0, 30);
@@ -56,13 +59,13 @@ export default function CustomerDetail() {
   // the shorter lists: both ways, merged
   const both = <T extends { id: string }>(a: T[] | null, b: T[] | null) => (a && (b || !code) ? [...new Map([...a, ...(b || [])].map((x) => [x.id, x])).values()] : null);
   const newest = <T extends { createdAt?: string }>(l: T[] | null) => l && [...l].sort((x, y) => ((x.createdAt || '') < (y.createdAt || '') ? 1 : -1));
-  const inspN = useCollection<Inspection>(name ? 'inspections' : null, { where: eq('customer', name), orderBy: ['createdAt', 'desc'], limit: 50 });
+  const inspN = useCollection<Inspection>(name ? 'inspections' : null, { where: [['customer', 'in', names]], orderBy: ['createdAt', 'desc'], limit: 50 });
   const inspC = useCollection<Inspection>(code ? 'inspections' : null, { where: eq('customerCode', code), orderBy: ['createdAt', 'desc'], limit: 50 });
   const insp = newest(both(inspN, inspC));
-  const fleetN = useCollection<FleetCar>(name ? 'inspFleet' : null, { where: eq('customer', name), limit: 200 });
+  const fleetN = useCollection<FleetCar>(name ? 'inspFleet' : null, { where: [['customer', 'in', names]], limit: 200 });
   const fleetC = useCollection<FleetCar>(code ? 'inspFleet' : null, { where: eq('customerCode', code), limit: 200 });
   const fleet = both(fleetN, fleetC);
-  const rentN = useCollection<RentalOrder>(name ? 'rentalOrders' : null, { where: eq('client', name), orderBy: ['createdAt', 'desc'], limit: 50 });
+  const rentN = useCollection<RentalOrder>(name ? 'rentalOrders' : null, { where: [['client', 'in', names]], orderBy: ['createdAt', 'desc'], limit: 50 });
   const rentC = useCollection<RentalOrder>(code ? 'rentalOrders' : null, { where: eq('customerCode', code), orderBy: ['createdAt', 'desc'], limit: 50 });
   const rent = newest(both(rentN, rentC));
 

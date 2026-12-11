@@ -16,7 +16,7 @@ import { useCollection, useCount, useDoc } from '../lib/store';
 import type { Customer, Worksheet } from '../lib/types';
 import { fmtDate } from '../lib/utils';
 
-interface Recent { id: string; name: string; plate: string; last: string; n: number }
+interface Recent { id: string; name: string; raw?: string; plate: string; last: string; n: number }
 
 export default function Customers() {
   const nav = useNavigate();
@@ -34,7 +34,7 @@ export default function Customers() {
       const n = (w.customer || '').trim();
       if (!n || n === '本公司') return;
       const r = m.get(n);
-      if (r) r.n += 1; else m.set(n, { id: n, name: n, plate: w.plate || w.machineCode || '', last: w.createdAt, n: 1 });
+      if (r) r.n += 1; else m.set(n, { id: n, name: n, raw: w.customer || n, plate: w.plate || w.machineCode || '', last: w.createdAt, n: 1 });
     });
     return [...m.values()];
   }, [latest]);
@@ -64,7 +64,7 @@ export default function Customers() {
           !latest ? <Loading /> : recent.length === 0 ? <p className="kd" style={{ margin: 0 }}>还没有工作表</p> : (
             <>
               <p className="kd small" style={{ margin: 0 }}>最近进厂的顾客（最近 60 张工作表）</p>
-              <Rows rows={recent} label="最近进厂的顾客" onOpen={(r) => nav(customerHref(r.name))} rowLabel={(r) => `${r.name}，查看顾客资料`}
+              <Rows rows={recent} label="最近进厂的顾客" onOpen={(r) => nav(customerHref(r.raw || r.name))} rowLabel={(r) => `${r.name}，查看顾客资料`}
                 cols={[
                   { h: '顾客', w: 'minmax(180px, 2fr)', m: 'main', cls: 'b', c: (r) => r.name },
                   { h: '最近车辆', w: 'minmax(110px, 1fr)', c: (r) => (r.plate ? <span className="dplate">{r.plate}</span> : '—') },

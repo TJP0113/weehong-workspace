@@ -215,7 +215,7 @@ export default function WorksheetDetail() {
   const saveInfo = async () => {
     const merged = { ...ws.fields, ...vals };
     const diff = fields.filter((f) => (ws.fields?.[f.id] || '') !== (merged[f.id] || '')).map((f) => `${f.label}：${ws.fields?.[f.id] || '—'} → ${merged[f.id] || '—'}`);
-    const byRole = (r: string) => { const f = fields.find((x) => x.role === r); return f ? merged[f.id] || '' : ''; };
+    const byRole = (r: string) => { const f = fields.find((x) => x.role === r); return f ? (merged[f.id] || '').trim() : ''; };
     await store.update(`worksheets/${ws.id}`, { fields: merged, plate: byRole('plate'), customer: byRole('customer'), customerLower: byRole('customer').toLowerCase(), customerCode: await customerCodeOf(byRole('customer')), model: byRole('model'), serial: byRole('serial'), mileage: byRole('mileage'), updatedAt: new Date().toISOString() });
     if (diff.length) await logChange(ws.id, staff!, `修改资料 · ${diff.join('；')}`);
     setEditInfo(false);

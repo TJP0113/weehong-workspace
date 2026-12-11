@@ -22,7 +22,8 @@ export async function nextNo(prefix: 'JS' | 'RO' | 'T' | 'PO') {
 
 const byRole = (fields: FieldDef[], values: Record<string, string>, role: string) => {
   const f = fields.find((x) => x.role === role);
-  return f ? values[f.id] || '' : '';
+  // 去掉前后空格：顾客名多一个空格，顾客页就找不到这张工作表
+  return f ? (values[f.id] || '').trim() : '';
 };
 
 export async function createWorksheet(opts: {
