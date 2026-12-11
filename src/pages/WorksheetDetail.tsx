@@ -39,6 +39,7 @@ import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
 import { store, useCollection, useDoc } from '../lib/store';
 import { notifyReady, notifyShort } from '../lib/partsNotify';
+import { PhotoViewer, type ViewerPhoto } from '../components/PhotoViewer';
 import { locationLabel, needsSite, siteHref, siteLabel, WS_TYPES, wsTypeLabel, type WorksheetType, type WsLocation, roleLabel, wsTypesLabel, wsTypesOf, type Inspection, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
 import { addMonths, daysSince, fmtDate, fmtMD, fmtTime, initial, now, statusOf, inShopDays, today } from '../lib/utils';
 
@@ -90,6 +91,7 @@ export default function WorksheetDetail() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const [editPhotos, setEditPhotos] = useState<EntryPhoto[]>([]);
+  const [viewer, setViewer] = useState<{ photos: ViewerPhoto[]; start: number } | null>(null);
 
   if (ws === undefined) return <Loading />;
   if (ws === null) return <Empty title="找不到这张工作表" action={<Link className="btn ghost sm" to="/worksheets">回到工作表</Link>} />;
@@ -293,9 +295,14 @@ export default function WorksheetDetail() {
       <Icon name="folder" size={16} /><span>{label}</span>
     </a>
   );
+  // 点缩图：在本页全屏放大，可以左右滑看同一组的其他照片
+  const openViewer = (list: { url: string; path: string; at?: string }[], path: string) => {
+    const shown = list.filter((x) => !purged.has(x.path));
+    setViewer({ photos: shown.map((x) => ({ url: x.url, alt: '维修照片', caption: x.at ? fmtTime(x.at) : undefined })), start: Math.max(0, shown.findIndex((x) => x.path === path)) });
+  };
   const thumbs = (list: EntryPhoto[], onRemove?: (p: EntryPhoto) => void) => list.map((p) => (
     <span key={p.path} className="ethumb">
-      {purged.has(p.path) ? inDrive('Drive') : <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="维修照片" /></a>}
+      {purged.has(p.path) ? inDrive('Drive') : <button type="button" className="thumbbtn" aria-label="放大查看照片" onClick={() => openViewer(list, p.path)}><img src={p.url} alt="维修照片" /></button>}
       {onRemove && <button type="button" aria-label="移除这张照片" onClick={() => onRemove(p)}><Icon name="x" size={12} stroke={2.6} /></button>}
     </span>
   ));
@@ -587,7 +594,7 @@ export default function WorksheetDetail() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
               {(ws.photos || []).map((p) => (
                 <span key={p.path} className="gphoto">
-                  {p.purged ? <span className="indrive-tile">{inDrive('已存到 Drive')}</span> : <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={`维修照片 ${fmtTime(p.at)}`} /></a>}
+                  {p.purged ? <span className="indrive-tile">{inDrive('已存到 Drive')}</span> : <button type="button" className="thumbbtn" aria-label={`放大查看维修照片 ${fmtTime(p.at)}`} onClick={() => openViewer(ws.photos || [], p.path)}><img src={p.url} alt={`维修照片 ${fmtTime(p.at)}`} /></button>}
                   {canDelPhoto(p) && <button type="button" aria-label="删除这张照片" title="删除这张照片" onClick={() => delPhoto(p)}><Icon name="x" size={13} stroke={2.6} /></button>}
                 </span>
               ))}
@@ -611,6 +618,7 @@ export default function WorksheetDetail() {
           <button className="btn" type="button" disabled={busy || blocked} onClick={doNext}>{inspClerk ? '开单，交管理员检查' : next![1]}<Icon name="right" /></button>
         </div>
       )}
+      {viewer && <PhotoViewer photos={viewer.photos} start={viewer.start} onClose={() => setViewer(null)} />}
       {assigning && <AssignDialog w={ws} onClose={() => setAssigning(false)} />}
       {picking && <VehicleDialog value={ws.vehicleType || vehicle?.k || ''} onClose={() => setPicking(false)} onSave={async (k) => { await store.update(`worksheets/${ws.id}`, { vehicleType: k }); await logChange(ws.id, staff!, `车辆图片改为${vehicleDef(k)?.label || '自动'}`); toast(k ? '已更换车辆图片' : '已改回自动图片'); }} />}
       {editTypes && <TypesDialog ws={ws} entries={entries || []} onClose={() => setEditTypes(false)} />}

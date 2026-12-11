@@ -762,12 +762,12 @@ button.dkcard { font: inherit; text-align: left; width: 100%; cursor: pointer; }
 .entryline p { margin: 0; flex: 1 1 200px; min-width: 0; line-height: 1.6; color: var(--ink2); white-space: pre-wrap; }
 .gphoto { position: relative; display: block; }
 .gphoto img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; display: block; }
-.gphoto button { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(11, 26, 48, 0.72); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; backdrop-filter: blur(6px); }
-.gphoto button:hover { background: #C8323A; }
-.gphoto button:focus-visible { outline: 2px solid #D2F45C; outline-offset: 2px; }
+.gphoto button:not(.thumbbtn) { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(11, 26, 48, 0.72); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; backdrop-filter: blur(6px); }
+.gphoto button:not(.thumbbtn):hover { background: #C8323A; }
+.gphoto button:not(.thumbbtn):focus-visible { outline: 2px solid #D2F45C; outline-offset: 2px; }
 .ethumb { position: relative; flex: none; width: 56px; height: 56px; }
 .ethumb img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; display: block; border: 1px solid var(--line); }
-.ethumb button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #0B1A30; color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.ethumb button:not(.thumbbtn) { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #0B1A30; color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
 .ethumb .indrive { width: 56px; height: 56px; border-radius: 10px; font-size: 11px; }
 /* 照片已存到 Drive（系统里那份已删）：虚线格，和「拍照」格同一个形状 */
 .indrive { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed var(--line); background: var(--bg2, rgba(0,0,0,.03)); color: var(--ink3); text-decoration: none; text-align: center; line-height: 1.2; }
@@ -1559,3 +1559,32 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
 }
 /* 表单在窄手机上排成一栏，提示字不被截断 */
 @media (max-width: 560px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* 缩图本身是按钮：点了在本页全屏看 */
+.thumbbtn { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 10px; }
+.thumbbtn:focus-visible { outline: 2px solid #D2F45C; outline-offset: 2px; }
+.ethumb .thumbbtn { width: 56px; height: 56px; }
+
+/* 照片全屏查看 */
+.pview { position: fixed; inset: 0; z-index: 200; background: #040A14; display: flex; flex-direction: column; color: #fff; animation: pvIn 0.18s ease-out both; touch-action: none; }
+@keyframes pvIn { from { opacity: 0; } to { opacity: 1; } }
+.pv-top { display: flex; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 8px 18px; position: relative; z-index: 2; }
+.pv-count { flex: 1; font-size: 0.95rem; color: rgba(255, 255, 255, 0.85); }
+.pv-btn { width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.1); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; text-decoration: none; flex: none; }
+.pv-btn:hover { background: rgba(255, 255, 255, 0.2); }
+.pv-btn:focus-visible { outline: 2px solid #D2F45C; outline-offset: 2px; }
+.pv-stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; cursor: zoom-in; user-select: none; -webkit-user-select: none; }
+.pv-stage img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform 0.2s ease; -webkit-user-drag: none; }
+.pv-stage.zoomed { overflow: auto; place-items: start; cursor: zoom-out; touch-action: pan-x pan-y; }
+.pv-stage.zoomed img { max-width: none; max-height: none; width: 200%; }
+.pv-cap { margin: 0; padding: 8px 18px calc(14px + env(safe-area-inset-bottom)); text-align: center; font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); }
+.pv-prev, .pv-next { position: absolute; top: 50%; margin-top: -24px; z-index: 2; }
+.pv-prev { left: 12px; } .pv-next { right: 12px; }
+.pview:has(.pv-stage.zoomed) { touch-action: auto; }
+@media (max-width: 760px) { .pv-prev, .pv-next { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); margin-top: 0; } }
+@media (prefers-reduced-motion: reduce) { .pview { animation: none; } .pv-stage img { transition: none; } }
+
+/* 工作表详情顶部：每个框一样高；单号里的复制按钮不撑高外框（点击范围另外加大） */
+.gchip .copybtn { width: 28px !important; height: 28px !important; margin: -4px 0 -4px -6px !important; position: relative; }
+.gchip .copybtn::after { content: ''; position: absolute; inset: -8px; }
+@media (max-width: 760px) { .wshead > .gchip, .wshead > a.gchip, .wshead > button.gchip { min-height: 44px; } }

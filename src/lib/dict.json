@@ -1260,5 +1260,11 @@
   "再显示 {0} 辆": ["Show {0} more", "Tunjuk {0} lagi"],
   "还有 {0} 辆": ["{0} vehicles left", "Tinggal {0} kenderaan"],
   "再显示 {0} 项": ["Show {0} more", "Tunjuk {0} lagi"],
-  "看哪一栏": ["Which column", "Lajur mana"]
+  "看哪一栏": ["Which column", "Lajur mana"],
+  "放大查看照片": ["View photo full screen", "Lihat foto skrin penuh"],
+  "放大查看维修照片 {0}": ["View repair photo {0} full screen", "Lihat foto pembaikan {0} skrin penuh"],
+  "打开原图": ["Open original", "Buka asal"],
+  "上一张": ["Previous photo", "Foto sebelum"],
+  "下一张": ["Next photo", "Foto seterusnya"],
+  "照片 {0} / {1}": ["Photo {0} / {1}", "Foto {0} / {1}"]
 }
