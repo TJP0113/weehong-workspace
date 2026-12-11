@@ -1,4 +1,6 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { useRef } from 'react';
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useEdgeFade } from '../../components/motion';
 import { useApp } from '../../lib/app';
 import { PageHero } from '../../components/glass';
 import Display from './Display';
@@ -18,11 +20,13 @@ const ITEMS = [
 export default function Settings() {
   const { can, role } = useApp();
   const admin = can('settings.edit') || can('users.edit');
+  const navRef = useRef<HTMLElement>(null);
+  useEdgeFade(navRef, useLocation().pathname, '.on');
   return (
     <>
       <PageHero label="设置" photo={false} title={<>系统<br />设置</>} sub="字段、零件位置、工作状态、人员权限、公司资料、显示与连接" />
       <div className="row">
-        <nav aria-label="设置分类" className="card setnav" style={{ flex: '1 1 200px', maxWidth: '100%', padding: 8, gap: 2, borderRadius: 20 }}>
+        <nav aria-label="设置分类" ref={navRef} className="card setnav" style={{ flex: '1 1 200px', maxWidth: '100%', padding: 8, gap: 2, borderRadius: 20 }}>
           {ITEMS.filter(([k]) => (k === 'maintenance' ? role === 'admin' : admin || k === 'display')).map(([k, l]) => (
             <NavLink key={k} to={`/settings/${k}`} className={({ isActive }) => `nav ${isActive ? 'on' : ''}`} style={{ minHeight: 44, padding: '0 12px' }}>{l}</NavLink>
           ))}

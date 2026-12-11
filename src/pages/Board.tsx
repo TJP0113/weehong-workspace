@@ -4,7 +4,7 @@ import { UrgentTag } from '../components/WsAssign';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { DarkZone, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glass';
+import { DarkZone, DSeg, GlassStat, LimeAdd, PageHero, useIsPhone } from '../components/glass';
 import { useOpenWorksheets } from '../components/Layout';
 import { Loading, useUi } from '../components/ui';
 import { useWsActions, WsSheet } from '../components/WsSheet';
@@ -22,12 +22,17 @@ export default function Board() {
   const [selId, setSelId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
+  // 手机：四五栏叠起来太长，改成一次看一栏，上方按状态切换
+  const phone = useIsPhone();
+  const [colKey, setColKey] = useState<string | null>(null);
   const cols = statuses.filter((s) => s.key !== 'closed' && !HOLD_STATES.includes(s.key));
   const colOf = (status: string) => (HOLD_STATES.includes(status) ? 'repairing' : status);
   const all = open || [];
   const rows = all.filter((w) => filter === 'all' || isAssignedTo(w, staff!.id) || w.createdBy === staff!.id);
   const n = (keys: string[]) => all.filter((w) => keys.includes(w.status)).length;
   const sel = all.find((w) => w.id === selId) || null;
+  // 默认打开第一栏有卡片的
+  const curCol = colKey || cols.find((c) => rows.some((w) => colOf(w.status) === c.key))?.key || cols[0]?.key;
   const dragged = all.find((w) => w.id === dragId) || null;
 
   // Same rule as the worksheet page: only the next workflow step, and only by the role that owns it.
@@ -62,8 +67,19 @@ export default function Board() {
         {can('ws.create') && <LimeAdd to="/worksheets/new" label="新建工作表" />}
       </>}>
         {!open ? <Loading /> : (
+          <>
+          {phone && (
+            <div className="bcolpick" role="tablist" aria-label="看哪一栏">
+              {cols.map((s) => {
+                const c = rows.filter((w) => colOf(w.status) === s.key).length;
+                const on = s.key === curCol;
+                return <button key={s.key} type="button" role="tab" aria-selected={on} className={on ? 'on' : ''} onClick={() => setColKey(s.key)}>
+                  <i style={{ background: TONES[s.tone].dot }} />{s.label}<span className="num">{c}</span></button>;
+              })}
+            </div>
+          )}
           <div className="dkanban">
-            {cols.map((s) => {
+            {cols.filter((s) => !phone || s.key === curCol).map((s) => {
               const inCol = rows.filter((w) => colOf(w.status) === s.key);
               // 维修中 also holds 等待零件 / 等待顾客确认 cards (they carry a tag); no sub-filter inside the column
               // urgent ones on top, then the longest waiting
@@ -101,6 +117,7 @@ export default function Board() {
               );
             })}
           </div>
+          </>
         )}
       </DarkZone>
       {sel && <WsSheet w={sel} onClose={() => setSelId(null)} />}

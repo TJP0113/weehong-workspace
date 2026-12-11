@@ -62,16 +62,16 @@ export default function Rentals() {
     { k: 'no', l: '单号', v: (o) => o.no, dir: 'desc' },
     { k: 'step', l: '步骤', v: (o) => o.step },
   ]);
-  const { shown, pager, reset } = usePaged(mSort.apply(list), 20);
+  const { shown, pager, more, reset } = usePaged(mSort.apply(list), 20, '台');
   return (
     <>
       <PageHero label="机械租赁"
         title={<span translate="no">{t('租赁')}</span>}
         actions={<>
           {can('rent.order') && <button className="btn ghost" type="button" onClick={() => setNewMachine(true)}><Icon name="plus" />新增机械</button>}
-          {role === 'admin' && <button className="btn ghost" type="button" onClick={() => setImporting(true)}><Icon name="folder" />从 Excel 导入机械</button>}
-          {role === 'admin' && imports !== undefined && !imports?.legacyRental && <button className="btn ghost" type="button" onClick={() => setLegacy(true)}><Icon name="folder" />从 Excel 导入旧租赁表</button>}
-          {role === 'admin' && <ImportUndoButton kind="machines" />}
+          {role === 'admin' && <button className="btn ghost hide-sm" type="button" onClick={() => setImporting(true)}><Icon name="folder" />从 Excel 导入机械</button>}
+          {role === 'admin' && imports !== undefined && !imports?.legacyRental && <button className="btn ghost hide-sm" type="button" onClick={() => setLegacy(true)}><Icon name="folder" />从 Excel 导入旧租赁表</button>}
+          {role === 'admin' && <span className="hide-sm"><ImportUndoButton kind="machines" /></span>}
         </>}
         left={<>
           <AutoCountBanner />
@@ -111,7 +111,7 @@ export default function Rentals() {
       </>}>
         {!machines || !orders ? <Loading /> : view === 'machines' ? (
           shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的机械</p> : <>
-            <MachineRows rows={shown} sort={mSort.sort} onSort={(k) => { mSort.choose(k); reset(); }} />
+            <MachineRows rows={shown} sort={mSort.sort} onSort={(k) => { mSort.choose(k); reset(); }} />{more}
           </>
         ) : (
           orders.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有进行中的订单</p> : (

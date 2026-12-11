@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { GlassStat, PageHero } from '../components/glass';
+import { GlassStat, PageHero, useIsPhone } from '../components/glass';
 import { Loading } from '../components/ui';
 import { useApp } from '../lib/app';
 import { useCollection, useDoc } from '../lib/store';
@@ -43,6 +43,10 @@ export default function CalendarPage() {
   const google = useDoc<{ google?: { connected?: boolean; calendarUrl?: string } }>('settings/integrations');
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [sel, setSel] = useState(today());
+  // 手机：月历下面就是当天安排，点日子后滑到那里
+  const phone = useIsPhone();
+  const agendaRef = useRef<HTMLElement>(null);
+  const pick = (d: string) => { setSel(d); if (phone) requestAnimationFrame(() => agendaRef.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })); };
   const [off, setOff] = useState<Kind[]>([]);
   if (!events) return <Loading />;
   const shown = events.filter((e) => !off.includes(e.kind));
@@ -78,17 +82,18 @@ export default function CalendarPage() {
               const evs = shown.filter((e) => e.date === d);
               const out = d.slice(0, 7) !== localDate(month).slice(0, 7);
               return (
-                <button key={d} type="button" aria-pressed={d === sel} aria-label={`${d}，${evs.length} 项安排`} onClick={() => setSel(d)} className={`calcell ${out ? 'out' : ''} ${d === sel ? 'sel' : ''} ${d === t0 ? 'today' : ''}`}>
+                <button key={d} type="button" aria-pressed={d === sel} aria-label={`${d}，${evs.length} 项安排`} onClick={() => pick(d)} className={`calcell ${out ? 'out' : ''} ${d === sel ? 'sel' : ''} ${d === t0 ? 'today' : ''}`}>
                   <span className="d">{Number(d.slice(8))}</span>
                   {evs.slice(0, 3).map((e, i) => <span key={i} className="ev" style={{ background: COLORS[e.kind][0], color: COLORS[e.kind][1] }}>{e.title}</span>)}
-                  {evs.length > 3 && <span className="small muted" style={{ paddingLeft: 4 }}>还有 {evs.length - 3} 项</span>}
+                  {evs.length > 3 && <span className="small muted calmore" style={{ paddingLeft: 4 }}>还有 {evs.length - 3} 项</span>}
                   <span className="dots">{evs.map((e, i) => <i key={i} style={{ background: COLORS[e.kind][1] }} />)}</span>
+                  {evs.length > 0 && <span className="cnum num" aria-hidden="true">{evs.length}</span>}
                 </button>
               );
             })}
           </div>
         </section>
-        <section className="card aside" aria-label="当日安排">
+        <section className="card aside" aria-label="当日安排" ref={agendaRef} style={{ scrollMarginTop: 12 }}>
           <div className="col" style={{ gap: 4 }}><h2>{fmtDate(sel)} <span>{fmtWeekday(sel)}</span>{sel === t0 ? <> · <span>今天</span></> : ''}</h2><span className="k">{agenda.length} 项安排</span></div>
           {agenda.length === 0 ? <p className="empty" style={{ margin: 0 }}>这一天没有安排</p> : agenda.map((e, i) => (
             <article key={i} className="sub col" style={{ gap: 8 }}>

@@ -140,7 +140,7 @@ export default function NewWorksheet() {
   if (!can('ws.create')) return <p className="muted">你的角色没有建立工作表的权限。</p>;
   return (
     <>
-      <div className="wshead"><BackButton fallback="/worksheets" /><span className="gchip">按步骤填写，右边会显示将建立的内容</span></div>
+      <div className="wshead"><BackButton fallback="/worksheets" /><span className="gchip"><span className="hide-sm">按步骤填写，右边会显示将建立的内容</span><span className="onlyphone">按步骤填写，最下面会显示将建立的内容</span></span></div>
       {/* the picture picked (or guessed) for this vehicle shows here straight away, like on the worksheet itself */}
       <PageHero label="新建工作表" title={<>新建<br />工作表</>}
         art={shownVehicle ? <HeroVehicle v={vehicleDef(shownVehicle)} onChange={() => setPicking(true)} /> : undefined} />
@@ -151,7 +151,7 @@ export default function NewWorksheet() {
             <form className="lookup" role="search" onSubmit={(e) => { e.preventDefault(); runLookup(); }}>
               <label className="searchbox">
                 <Icon name="search" size={18} />
-                <input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="输入车牌或机械代号，例如 JQT 5521 / EX-07" aria-label="车牌或机械代号" enterKeyHint="search" />
+                <input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="车牌或机械代号" aria-label="车牌或机械代号" enterKeyHint="search" />
               </label>
               <button className="btn" type="submit" disabled={lookup.trim().length < 2}><Icon name="search" />查找</button>
             </form>

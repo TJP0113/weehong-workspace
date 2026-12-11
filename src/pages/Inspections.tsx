@@ -242,7 +242,7 @@ export default function Inspections() {
     { k: 'stage', l: '阶段', v: (x) => stageIdx(stageOf(x)) },
     { k: 'created', l: '登记日期', v: (x) => x.createdAt, dir: 'desc' },
   ]);
-  const { shown, pager, reset } = usePaged(sorter.apply(list), 20);
+  const { shown, pager, more, reset } = usePaged(sorter.apply(list), 20, '辆');
   // latest worksheet made for this inspection
   // a linked worksheet that is not among the open ones has been closed, so its work is done
   const wsOf = (i: Inspection) => (wss || []).find((w) => w.id === i.worksheetId) || (wss || []).find((w) => w.source?.kind === 'inspection' && w.source.id === i.id)
@@ -254,7 +254,7 @@ export default function Inspections() {
       <PageHero label="验车服务"
         kicker={<span className="datechip">通知顾客 → PUSPAKOM 预约 → 车送到厂 → 维修保养 → 验车 → 开单</span>}
         title={<span translate="no">{t('验车')}</span>}
-        actions={can('inspection.edit') && <button className="btn ghost" type="button" onClick={() => setParams({ view: 'fleet', upload: '1' }, { replace: true })}><Icon name="folder" />从 Excel 导入验车名单</button>}
+        actions={can('inspection.edit') && <button className="btn ghost hide-sm" type="button" onClick={() => setParams({ view: 'fleet', upload: '1' }, { replace: true })}><Icon name="folder" />从 Excel 导入验车名单</button>}
         side={<GlassStat title="验车概况" items={[
           { n: n('today'), unit: '辆', label: '今天验车', tone: n('today') ? 'amber' : undefined, onClick: () => { setView('flow'); pick('today'); }, on: view === 'flow' && tab === 'today' },
           { n: n('book'), unit: '辆', label: '待预约', onClick: () => pick('book'), on: tab === 'book' },
@@ -276,7 +276,7 @@ export default function Inspections() {
         {pager}
       </>}>
         {!rows || !wss ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的车辆</p> : (
-          <InspRows rows={shown} wsOf={wsOf} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} />
+          <><InspRows rows={shown} wsOf={wsOf} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} />{more}</>
         )}
       </DarkZone>}
       {add && <AddInspection onClose={() => setAdd(false)} />}

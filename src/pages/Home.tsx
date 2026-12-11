@@ -9,6 +9,7 @@ import { Dot, Rows } from '../components/Rows';
 import { Sheet } from '../components/Sheet';
 import { useMyNotifications, useOpenWorksheets } from '../components/Layout';
 import { Empty, Loading, Pill, useUi } from '../components/ui';
+import { MoreButton, useIsPhone } from '../components/glass';
 import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { NOTIFY_DAYS, type FleetCar } from '../lib/fleet';
@@ -53,6 +54,7 @@ export default function Home() {
   const [whoF, setWhoF] = useState('');
   const [stF, setStF] = useState('');
   const [page, setPage] = useState(0);
+  const phone = useIsPhone();
   const wsSort = useWsSort('home-ws');
   const todoSort = useSort<Todo & { id: string }>('home-todo', [
     { k: 'tag', l: '类别', v: (t) => t.tag },
@@ -159,7 +161,9 @@ export default function Home() {
   const PER = 8;
   const pages = Math.max(1, Math.ceil(list.length / PER));
   const pg = Math.min(page, pages - 1);
-  const shown = wsSort.apply(urgentFirst(list)).slice(pg * PER, pg * PER + PER);
+  const sortedWs = wsSort.apply(urgentFirst(list));
+  // 手机不翻页：一路往下，底部按「再显示」
+  const shown = phone ? sortedWs.slice(0, (pg + 1) * PER) : sortedWs.slice(pg * PER, pg * PER + PER);
   const types = [...new Set(ws.flatMap((w) => wsTypesOf(w)))];
 
   return (
@@ -243,7 +247,7 @@ export default function Home() {
           {curTab === 'todo' && todoSort.pill}
           {curTab === 'notes' && noteSort.pill}
           {curTab === 'notes' && unread.length > 0 && <button className="fpill" type="button" onClick={markAll}>全部标为已读</button>}
-          {curTab === 'ws' && pages > 1 && (
+          {curTab === 'ws' && pages > 1 && !phone && (
             <div className="pager">
               <span className="pgno num">{String(pg + 1).padStart(2, '0')}</span><span className="kd num">/ {String(pages).padStart(2, '0')}</span>
               <button className="dbtn" type="button" aria-label="上一页" disabled={pg === 0} onClick={() => setPage(pg - 1)}><Icon name="left" /></button>
@@ -264,7 +268,7 @@ export default function Home() {
         ))}
 
         {curTab === 'ws' && (!open ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的工作表</p> : (
-          <WsRows rows={shown} sort={wsSort.sort} onSort={(k) => { wsSort.choose(k); setPage(0); }} />
+          <><WsRows rows={shown} sort={wsSort.sort} onSort={(k) => { wsSort.choose(k); setPage(0); }} />{phone && <MoreButton left={sortedWs.length - shown.length} per={PER} unit="张" onMore={() => setPage(pg + 1)} />}</>
         ))}
 
         {curTab === 'notes' && (

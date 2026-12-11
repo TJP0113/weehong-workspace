@@ -48,7 +48,7 @@ export default function Customers() {
         title={<span translate="no">{t('顾客')}</span>}
         sub="顾客名单从 AutoCount 导出的 Excel 导入。搜索名字或编号，点进去看这个顾客的维修历史、车辆、验车和租赁。"
         kicker={imp?.customers && <span className="datechip">上次导入 {fmtDate(imp.customers.at)} · {imp.customers.by}</span>}
-        actions={role === 'admin' && <><button className="btn ghost" type="button" onClick={() => setImporting(true)}><Icon name="folder" />从 Excel 导入顾客</button><ImportUndoButton kind="customers" /></>}
+        actions={role === 'admin' && <><button className="btn ghost hide-sm" type="button" onClick={() => setImporting(true)}><Icon name="folder" />从 Excel 导入顾客</button><span className="hide-sm"><ImportUndoButton kind="customers" /></span></>}
         side={<GlassStat title="顾客" items={[{ n: total ?? '…', label: 'AutoCount 顾客' }, { n: recent.length, label: '近期来厂的顾客' }]} />} />
       <DarkZone label="顾客列表" bar={<DSearch value={q} onChange={setQ} placeholder="顾客名字或 AutoCount 编号" />}>
         {on ? (

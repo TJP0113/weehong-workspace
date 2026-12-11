@@ -1,6 +1,6 @@
 /* Building blocks for the liquid-glass page layout: a hero on the blue gradient, glass stat cards,
    and a dark work zone with filter pills, pager and expandable cards with progress rings. */
-import { cloneElement, Fragment, isValidElement, useState, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, Fragment, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { wsTypesLabel, type Worksheet } from '../lib/types';
@@ -121,11 +121,36 @@ export function LimeAdd({ to, onClick, label, text = true, alt }: { to?: string;
   return to ? <Link className={cls} to={to} aria-label={label} title={label}>{icon}</Link> : <button className={cls} type="button" onClick={onClick} aria-label={label} title={label}>{icon}</button>;
 }
 
-export function usePaged<T>(list: T[], per = 8) {
+/** 手机宽度（和 CSS 的 760px 断点一致），转屏或拉宽窗口会跟着变 */
+export function useIsPhone() {
+  const q = '(max-width: 760px)';
+  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const on = () => setM(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return m;
+}
+
+/** 列表底部的「再显示 N 张」：手机不用翻页，往下滑、按一下接着看 */
+export function MoreButton({ left, per, unit = '项', onMore }: { left: number; per: number; unit?: string; onMore: () => void }) {
+  if (left <= 0) return null;
+  return <button className="morebtn" type="button" onClick={onMore}><Icon name="down" /><span>{`再显示 ${Math.min(per, left)} ${unit}`}</span><span className="kd">{`还有 ${left} ${unit}`}</span></button>;
+}
+
+/** 电脑：上方页码翻页；手机：一路往下接着显示，列表底部放「再显示」按钮（more） */
+export function usePaged<T>(list: T[], per = 8, unit = '项') {
+  const phone = useIsPhone();
   const [page, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(list.length / per));
   const pg = Math.min(page, pages - 1);
-  return { shown: list.slice(pg * per, pg * per + per), pager: <Pager page={pg} pages={pages} onChange={setPage} />, reset: () => setPage(0) };
+  if (phone) {
+    const shown = list.slice(0, (pg + 1) * per);
+    return { shown, pager: null, more: <MoreButton left={list.length - shown.length} per={per} unit={unit} onMore={() => setPage(pg + 1)} />, reset: () => setPage(0) };
+  }
+  return { shown: list.slice(pg * per, pg * per + per), pager: <Pager page={pg} pages={pages} onChange={setPage} />, more: null, reset: () => setPage(0) };
 }
 export function Pager({ page, pages, onChange }: { page: number; pages: number; onChange: (p: number) => void }) {
   // 只有一页就不显示页码，省一行

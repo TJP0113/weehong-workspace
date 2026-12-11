@@ -344,7 +344,16 @@ export default function WorksheetDetail() {
         {ws.source && (ws.source.kind === 'inspection' || can('rent.view')
           ? <Link className="gchip" to={ws.source.kind === 'inspection' ? `/inspections/${ws.source.id}` : `/rentals/${ws.machineCode || ''}`}><Icon name={ws.source.kind === 'inspection' ? 'insp' : 'rent'} size={14} />{ws.source.label}</Link>
           : <span className="gchip"><Icon name="rent" size={14} />{ws.source.label}</span>)}
-        <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+        {/* 手机：紧急、打印、Drive 收进「⋯」，顶部只剩两行 */}
+        <details className="wsmore onlyphone-b">
+          <summary className="iconbtn" aria-label="更多操作"><Icon name="more" stroke={3.4} size={20} /></summary>
+          <div className="menu" onClick={(e) => { (e.currentTarget.parentElement as HTMLDetailsElement).open = false; }}>
+            <UrgentButton w={ws} />
+            <a className="btn ghost sm" href={`/worksheets/${ws.id}/print`} target="_blank" rel="noreferrer"><Icon name="print" />打印 / PDF</a>
+            {ws.driveUrl && <a className="btn ghost sm" href={ws.driveUrl} target="_blank" rel="noreferrer"><Icon name="folder" />Google Drive 文件夹</a>}
+          </div>
+        </details>
+        <span className="wsacts" style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
           <UrgentButton w={ws} className="gbtn" />
           <a className="iconbtn" href={`/worksheets/${ws.id}/print`} target="_blank" rel="noreferrer" aria-label="打印 / PDF" title="打印 / PDF"><Icon name="print" /></a>
           {ws.driveUrl && <a className="iconbtn" href={ws.driveUrl} target="_blank" rel="noreferrer" aria-label="Google Drive 文件夹" title="Google Drive 文件夹"><Icon name="folder" /></a>}
@@ -354,7 +363,7 @@ export default function WorksheetDetail() {
       <section className="hero" aria-label="工作表概要">
         <div className="hero-text">
           <span className="k">{ws.customer && <><CustomerLink name={ws.customer} />{' · '}</>}{[ws.model, `建立于 ${fmtDate(ws.createdAt)} · ${ws.createdByName || ''}`].filter(Boolean).join(' · ')}</span>
-          <h1 className={`plate-big ${ws.plate ? '' : 'noplate'}`}>{ws.plate ? ws.plate.split(/\s+/).map((x, i) => <span key={i} style={{ display: 'block' }}>{x}</span>) : (ws.model || ws.no)}</h1>
+          <h1 className={`plate-big ${ws.plate ? '' : 'noplate'}`}>{ws.plate ? ws.plate.split(/\s+/).map((x, i) => <span key={i} className="pl">{x}</span>) : (ws.model || ws.no)}</h1>
           <div className="chips">
             {can('ws.assign') && !closed
               ? <button type="button" className="infochip edit" onClick={() => setAssigning(true)} aria-label={`维修员：${ws.assigneeName || '未派工'}，更换维修员`}><span>维修员</span><b>{ws.assigneeName || '未派工'}<Icon name="edit" size={13} /></b></button>
@@ -379,14 +388,14 @@ export default function WorksheetDetail() {
         </ol>
       </section>
 
-      <div className="row">
-        <div className="col grow" style={{ gap: 20 }}>
+      <div className="row wsbody">
+        <div className="col grow wsmain" style={{ gap: 20 }}>
 
-          <section className="card tight" aria-labelledby="parts-h">
+          <section className="card tight o-parts" aria-labelledby="parts-h">
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 12px 10px' }}>
               <h2 id="parts-h" style={{ flex: 'none', margin: 0 }}>零件清单</h2>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                {partSort.pill}
+                {(parts?.length || 0) > 1 && partSort.pill}
                 {can('ws.parts') && !closed && waitingList.length > 0 && <button className="btn ghost sm" type="button" onClick={() => setPartState(waitingList, 'ready')}><Icon name="check" />全部已备好（{waitingList.length}）</button>}
                 {canCollect && readyList.length > 0 && <button className="btn sm" type="button" onClick={() => setPartState(readyList, 'issued')}><Icon name="check" />全部已领取（{readyList.length}）</button>}
                 {can('ws.parts') && !closed && <button className="btn ghost sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />加入零件</button>}
@@ -426,7 +435,7 @@ export default function WorksheetDetail() {
             )}
           </section>
 
-          <section className="card" aria-labelledby="log-h">
+          <section className="card o-entries" aria-labelledby="log-h">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><h2 id="log-h">维修事项</h2>{pendingConfirm > 0 && <span className="tag amber">{pendingConfirm} 项待顾客确认</span>}{undecided > 0 && <span className="tag">{undecided} 项还没判断要不要修</span>}</div>
             {can('ws.entry') && !closed && (
               <form className="entryform" onSubmit={(e) => { e.preventDefault(); send(); }}>
@@ -497,7 +506,7 @@ export default function WorksheetDetail() {
             {entries && checkGroupsOf(entries).map((g) => <CheckGroup key={g.key} name={g.name} items={g.items} canJudge={canJudge} onJudge={(e, v) => setNeed(ws, e, v, staff!)} />)}
           </section>
 
-          <section className="card" aria-labelledby="st-h">
+          <section className="card o-log" aria-labelledby="st-h">
             <h2 id="st-h">变更记录</h2>
             {/* 最新 5 项；更早的每次展开 15 项 */}
             <ul className="loglist">
@@ -525,9 +534,9 @@ export default function WorksheetDetail() {
           </section>
         </div>
 
-        <aside className="col aside" style={{ gap: 16 }}>
+        <aside className="col aside wsaside" style={{ gap: 16 }}>
           {needsSite(ws.location) && (
-            <section className="card sitecard" aria-labelledby="site-h">
+            <section className="card sitecard o-site" aria-labelledby="site-h">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
                 <h2 id="site-h">{siteLabel(ws.location)}</h2>
                 {canPick && !editSite && <button className="iconbtn sm" type="button" aria-label={`修改${siteLabel(ws.location)}`} title="修改" onClick={() => { setSiteVal(ws.site || ''); setEditSite(true); }}><Icon name="edit" /></button>}
@@ -546,7 +555,7 @@ export default function WorksheetDetail() {
               </> : <p className="muted" style={{ margin: 0 }}>还没填地址</p>}
             </section>
           )}
-          <section className="card" aria-labelledby="car-h">
+          <section className="card o-car" aria-labelledby="car-h">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <h2 id="car-h">车辆资料</h2>
               {ws.plate && <span className="plate">{ws.plate}</span>}
@@ -569,25 +578,25 @@ export default function WorksheetDetail() {
               <a className="btn ghost sm" href={`/worksheets/${ws.id}/print`} target="_blank" rel="noreferrer"><Icon name="print" />打印 / PDF</a>
               {ws.plate && <Link className="btn ghost sm" to={`/search?q=${encodeURIComponent(ws.plate)}`}><Icon name="clock" />历史维修</Link>}
             </div>
-            <div className="col" style={{ gap: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3>维修照片 <span className="muted" style={{ fontWeight: 400 }}>({ws.photos?.length || 0})</span></h3>
-                {ws.driveUrl && <a className="small" href={ws.driveUrl} target="_blank" rel="noreferrer">在 Google Drive 查看</a>}
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-                {(ws.photos || []).map((p) => (
-                  <span key={p.path} className="gphoto">
-                    {p.purged ? <span className="indrive-tile">{inDrive('已存到 Drive')}</span> : <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={`维修照片 ${fmtTime(p.at)}`} /></a>}
-                    {canDelPhoto(p) && <button type="button" aria-label="删除这张照片" title="删除这张照片" onClick={() => delPhoto(p)}><Icon name="x" size={13} stroke={2.6} /></button>}
-                  </span>
-                ))}
-                {!closed && <button type="button" aria-label="拍照或上传照片" onClick={() => pickPhoto('gallery')} style={{ aspectRatio: '4 / 3', borderRadius: 10, border: '1px dashed var(--line)', background: 'transparent', color: 'var(--ink3)', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><Icon name="camera" size={20} /></button>}
-              </div>
-              {!closed && !(ws.photos || []).length && <span className="small muted">还没有照片。按相机拍照或上传，修好前后的样子都可以记下来。</span>}
-              <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { onPhotos(Array.from(e.target.files || [])); e.target.value = ''; }} />
-            </div>
           </section>
-          {!canNext && nextBlock}
+            <section className="card o-photos" aria-labelledby="ph-h" style={{ gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 id="ph-h">维修照片 <span className="muted" style={{ fontWeight: 400 }}>({ws.photos?.length || 0})</span></h2>
+              {ws.driveUrl && <a className="small" href={ws.driveUrl} target="_blank" rel="noreferrer">在 Google Drive 查看</a>}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+              {(ws.photos || []).map((p) => (
+                <span key={p.path} className="gphoto">
+                  {p.purged ? <span className="indrive-tile">{inDrive('已存到 Drive')}</span> : <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={`维修照片 ${fmtTime(p.at)}`} /></a>}
+                  {canDelPhoto(p) && <button type="button" aria-label="删除这张照片" title="删除这张照片" onClick={() => delPhoto(p)}><Icon name="x" size={13} stroke={2.6} /></button>}
+                </span>
+              ))}
+              {!closed && <button type="button" aria-label="拍照或上传照片" onClick={() => pickPhoto('gallery')} style={{ aspectRatio: '4 / 3', borderRadius: 10, border: '1px dashed var(--line)', background: 'transparent', color: 'var(--ink3)', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><Icon name="camera" size={20} /></button>}
+            </div>
+            {!closed && !(ws.photos || []).length && <span className="small muted">还没有照片。按相机拍照或上传，修好前后的样子都可以记下来。</span>}
+            <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { onPhotos(Array.from(e.target.files || [])); e.target.value = ''; }} />
+          </section>
+          {!canNext && <div className="o-next">{nextBlock}</div>}
         </aside>
       </div>
       {/* 还不能交：只留一条细的提示，不挡内容；可以交了才出现大按钮 */}

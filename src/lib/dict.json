@@ -1249,5 +1249,16 @@
   "在闲置 {0} 台": ["Idle {0}", "Terbiar {0}"],
   "在维修 {0} 台": ["In repair {0}", "Dibaiki {0}"],
   "过去 12 个月每月结案": ["Closed per month, last 12 months", "Ditutup setiap bulan, 12 bulan lalu"],
-  "本周每天结案": ["Closed per day this week", "Ditutup setiap hari minggu ini"]
+  "本周每天结案": ["Closed per day this week", "Ditutup setiap hari minggu ini"],
+  "按步骤填写，最下面会显示将建立的内容": ["Fill in step by step; what will be created is shown at the bottom", "Isi langkah demi langkah; apa yang akan dibuat dipaparkan di bawah"],
+  "车牌或机械代号，例如 JQT 5521": ["Plate or machine code, e.g. JQT 5521", "Plat atau kod mesin, cth. JQT 5521"],
+  "更多操作": ["More actions", "Tindakan lain"],
+  "再显示 {0} 张": ["Show {0} more", "Tunjuk {0} lagi"],
+  "还有 {0} 张": ["{0} sheets left", "Tinggal {0} helaian"],
+  "再显示 {0} 台": ["Show {0} more", "Tunjuk {0} lagi"],
+  "还有 {0} 台": ["{0} machines left", "Tinggal {0} mesin"],
+  "再显示 {0} 辆": ["Show {0} more", "Tunjuk {0} lagi"],
+  "还有 {0} 辆": ["{0} vehicles left", "Tinggal {0} kenderaan"],
+  "再显示 {0} 项": ["Show {0} more", "Tunjuk {0} lagi"],
+  "看哪一栏": ["Which column", "Lajur mana"]
 }

@@ -27,7 +27,7 @@ export default function Worksheets() {
   // system order: urgent ones first
   const ordered = urgentFirst(list);
   const sorter = useWsSort('worksheets');
-  const { shown, pager, reset } = usePaged(sorter.apply(ordered), 20);
+  const { shown, pager, more: moreBtn, reset } = usePaged(sorter.apply(ordered), 20, '张');
   const month = today().slice(0, 7);
   const o = openRows || [];
   return (
@@ -50,7 +50,7 @@ export default function Worksheets() {
         {tab === 'closed' && (closedRows?.length || 0) >= 48 * more && <button className="dbtn wide" type="button" onClick={() => setMore(more + 1)}>读取更早的</button>}
       </>}>
         {!rows ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的工作表</p> : (
-          <WsRows rows={shown} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} />
+          <><WsRows rows={shown} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} />{moreBtn}</>
         )}
       </DarkZone>
     </>

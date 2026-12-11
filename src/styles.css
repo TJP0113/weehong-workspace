@@ -1487,3 +1487,75 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   .tools .searchbox, .tools .searchbox input, .tools .searchbox.open input, .topnav .brand { transition: none; }
 }
+
+/* 工作表详情：车牌桌面版上下两行大字；手机一行不断开 */
+.plate-big .pl { display: block; }
+.wsmore { display: none; position: relative; }
+.wshead:has(.wsmore[open]) { position: relative; z-index: 30; }
+.wsmore summary { list-style: none; }
+.wsmore summary::-webkit-details-marker { display: none; }
+.wsmore .menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 220px; padding: 10px; border-radius: 20px; display: flex; flex-direction: column; gap: 6px;
+  background: rgba(243, 246, 251, 0.97); border: 1px solid rgba(255, 255, 255, 0.8); box-shadow: 0 18px 50px rgba(4, 16, 40, 0.32); }
+.wsmore .menu { --ink: #0B1A30; --ink2: #14233A; --ink3: #1E2D45; color: #0B1A30; background: #F3F6FB; }
+.wsmore .menu .btn { justify-content: flex-start; min-height: 44px; color: #0B1A30; background: rgba(11, 26, 48, 0.05); border-color: rgba(11, 26, 48, 0.1); }
+.wsmore .menu .btn.urgbtn { color: #B42318; }
+@media (max-width: 760px) {
+  .plate-big { white-space: nowrap; font-size: clamp(2.2rem, 12vw, 3rem) !important; }
+  .plate-big .pl { display: inline; }
+  .plate-big .pl + .pl { margin-left: 0.25em; }
+  .wshead .wsacts { display: none !important; }
+  .wsmore { display: block; margin-left: auto; }
+  /* 手机上按使用频率排：出场地址 → 维修事项 → 零件 → 照片 → 车辆资料 → 下一步 → 变更记录 */
+  .wsbody { flex-direction: column; align-items: stretch; gap: 14px; }
+  .wsbody > .wsmain, .wsbody > .wsaside { display: contents; }
+  .wsbody .o-site { order: 0; } .wsbody .o-entries { order: 1; } .wsbody .o-parts { order: 2; } .wsbody .o-photos { order: 3; }
+  .wsbody .o-car { order: 4; } .wsbody .o-next { order: 5; } .wsbody .o-log { order: 6; }
+}
+
+/* 列表底部「再显示 N 张」（手机不翻页） */
+.morebtn { align-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; margin-top: 6px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: #F1F4F9; font: inherit; font-weight: 600; cursor: pointer; }
+.morebtn .kd { font-weight: 400; }
+.morebtn:active { background: rgba(255, 255, 255, 0.12); }
+/* 看板手机版：一次看一栏 */
+.bcolpick { display: flex; flex-wrap: wrap; gap: 8px; }
+.bcolpick button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.05); color: #F1F4F9; font: inherit; font-weight: 600; cursor: pointer; }
+.bcolpick button i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.bcolpick button .num { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: inline-grid; place-items: center; font-size: 0.8rem; background: rgba(255, 255, 255, 0.14); }
+.bcolpick button.on { background: #D2F45C; color: #0B1A30; border-color: transparent; }
+.bcolpick button.on .num { background: rgba(11, 26, 48, 0.15); }
+/* 日历格子里的事件数（手机才显示） */
+.calcell .cnum { display: none; }
+
+/* 横向可以滑的一排：藏着内容的那一边淡出 */
+.dseg[data-fr], .setnav[data-fr] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.dseg[data-fl], .setnav[data-fl] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
+.dseg[data-fl][data-fr], .setnav[data-fl][data-fr] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+
+@media (max-width: 760px) {
+  /* iPhone 遇到小于 16px 的输入框，一点进去就整页放大：手机上输入框一律 16px */
+  input:not([type='checkbox']):not([type='radio']), select, textarea, .input { font-size: 16px !important; }
+  /* 触控：手机上可以按的东西至少 44px */
+  .iconbtn:not(.sm) { width: 44px; height: 44px; }
+  .tools .searchbox { flex-basis: 44px; height: 44px; min-width: 44px; }
+  .tools .searchbox .sbtoggle { width: 42px; height: 42px; }
+  .me-avatar { width: 44px !important; height: 44px !important; }
+  .dseg button, .seg button, .fpill, .bignums .bn { min-height: 44px; }
+  .switch { position: relative; }
+  .switch::after { content: ''; position: absolute; inset: -8px -2px; }
+  .copybtn { width: 36px; height: 36px; margin: -10px 0 -10px -6px; }
+  .copybtn::after { content: ''; position: absolute; inset: -4px; }
+  .copybtn { position: relative; }
+  .f-ord .iconbtn { width: 44px !important; height: 44px !important; }
+  .setnav .nav { min-height: 44px !important; }
+  /* 字：小标签至少 12px */
+  .bignums span, .pagehero .bignums span { font-size: 0.82rem; }
+  .btn.sm, .frow .btn.sm { min-height: 44px; }
+  .dseg .num { font-size: 0.8rem; min-width: 22px; height: 22px; }
+  .bottomnav .bl { font-size: 0.77rem; }
+  .bottomnav .bi .count { font-size: 0.73rem; min-width: 16px; height: 16px; }
+  /* 日历：格子里显示有几项，颜色点保留；「还有 N 项」不显示（下面就是当天清单） */
+  .calcell .cnum { display: block; align-self: flex-end; margin-top: auto; font-size: 0.8rem; font-weight: 700; line-height: 1; }
+  .calcell .calmore { display: none; }
+}
+/* 表单在窄手机上排成一栏，提示字不被截断 */
+@media (max-width: 560px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }

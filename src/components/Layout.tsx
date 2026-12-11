@@ -90,7 +90,9 @@ export function Layout({ children }: { children: ReactNode }) {
   // 手机：底部放前 4 个，其余收进「更多」
   const primary = items.slice(0, 4);
   const extra = items.slice(4);
-  const extraOn = extra.some((it) => loc.pathname.startsWith(it.to));
+  // 设置、搜索结果、顾客详情这些不在导航里的页面，算在「更多」底下，免得底部导航一项都没亮
+  const primaryOn = primary.some((it) => (it.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(it.to)));
+  const extraOn = !primaryOn;
   const extraN = extra.reduce((n, it) => n + (it.n || 0), 0);
   const [more, setMore] = useState(false);
   const [sOpen, setSOpen] = useState(false);

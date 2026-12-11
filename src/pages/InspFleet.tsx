@@ -67,7 +67,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
     { k: 'notified', l: '最近通知', v: (c) => (c.notified?.length ? c.notified[c.notified.length - 1].at : ''), dir: 'desc' },
   ]);
   const sortedList = sorter.apply(list);
-  const { shown: paged, pager, reset: resetPaged } = usePaged(sortedList, 20);
+  const { shown: paged, pager, more: moreBtn, reset: resetPaged } = usePaged(sortedList, 20, '辆');
   const reset = () => { resetPaged(); setMore(1); };
   const loadMode = f === 'all' && !range;
   const shown = loadMode ? sortedList.slice((more - 1) * 20, more * 20) : paged;
@@ -125,6 +125,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
             { h: '状态', w: 'minmax(140px, 1.2fr)', cls: 'k', c: (c) => <span className="col" style={{ gap: 2 }}><span>{statusText(c)}</span>{c.note && <span className="small" style={{ opacity: 0.75 }}>{c.note}</span>}</span> },
           ]} />
       )}
+      {!loadMode && moreBtn}
       </DarkZone>
       {selCar && (() => {
         const c = selCar;
