@@ -504,10 +504,10 @@ function InspRows({ rows, wsOf, sort, onSort }: { rows: Inspection[]; wsOf: (i: 
         rowLabel={(i) => `${i.plate} ${i.customer}，查看验车流程`}
         cols={[
           { h: '车牌', w: '112px', m: 'main', sk: 'plate', c: (i) => <span className="dplate">{i.plate}</span> },
-          { h: '顾客', w: 'minmax(140px, 1.4fr)', m: 'main', cls: 'b', sk: 'customer', c: (i) => i.customer || '—' },
-          { h: '阶段', w: 'minmax(130px, 1.1fr)', sk: 'stage', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <Dot tone={f.tone}>{stageLabel(i)}{(i.attempt || 1) > 1 ? ` · 第 ${i.attempt} 次` : ''}</Dot>; } },
-          { h: '日期', w: 'minmax(150px, 1.3fr)', cls: 'k', sk: 'date', c: (i) => inspInfo(i, wsOf(i), statuses).when || '—' },
-          { h: '进度', w: 'minmax(170px, 1.5fr)', m: 'none', cls: 'k', c: (i) => inspInfo(i, wsOf(i), statuses).meta },
+          { h: '顾客', w: 'minmax(130px, 1.1fr)', m: 'main', cls: 'b', sk: 'customer', c: (i) => i.customer || '—' },
+          { h: '阶段', w: 'minmax(170px, 1.7fr)', sk: 'stage', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <Dot tone={f.tone}>{stageLabel(i)}{(i.attempt || 1) > 1 ? ` · 第 ${i.attempt} 次` : ''}</Dot>; } },
+          { h: '日期', w: 'minmax(140px, 1.1fr)', cls: 'k', sk: 'date', c: (i) => inspInfo(i, wsOf(i), statuses).when || '—' },
+          { h: '进度', w: 'minmax(150px, 1.2fr)', m: 'none', cls: 'k', c: (i) => inspInfo(i, wsOf(i), statuses).meta },
           { h: '流程', w: '56px', m: 'side', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <b className={`num ${f.red ? 'red' : ''}`}>{f.s === 'done' ? '完成' : `${f.idx + 1}/${steps.length}`}</b>; } },
         ]} />
       {cur && (() => {

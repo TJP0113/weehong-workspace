@@ -330,6 +330,10 @@ dl.kv .full { grid-column: 1 / -1; }
 .actionbar .hint.blockers b { color: #FFD27A; }
 .actionbar .btn:disabled { cursor: not-allowed; }
 .actionbar .btn:not(.ghost):disabled { background: rgba(255, 255, 255, 0.14); color: rgba(241, 244, 249, 0.55); }
+/* 还不能交时的细提示：一行、靠右下、不挡主要内容 */
+.actionbar.slim { width: auto; max-width: min(560px, calc(100vw - 24px)); left: auto; right: 16px; transform: none; padding: 7px 16px; border-radius: 14px; box-shadow: 0 10px 26px rgba(3, 10, 24, 0.35); }
+.actionbar.slim .hint { flex: 1 1 auto; font-size: 0.8rem; }
+@media (max-width: 640px) { .actionbar.slim { left: 12px; right: 12px; max-width: none; } }
 
 /* worksheet hero */
 .wshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -409,7 +413,7 @@ html, body { overflow-x: clip; }
 .limebtn.txt { width: auto; border-radius: 999px; padding: 0 18px 0 14px; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; text-decoration: none; }
 .limebtn.txt.alt { background: transparent; color: #D2F45C; box-shadow: inset 0 0 0 1.5px #D2F45C; }
 .pager { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-.pgno { font-size: 1.9rem; font-weight: 300; }
+.pgno { font-size: 1.4rem; font-weight: 300; }
 .dbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.07); color: #F1F4F9; flex: none; }
 .dbtn.sm { width: 36px; height: 36px; }
 .dbtn:disabled { opacity: 0.35; cursor: default; }
@@ -692,7 +696,7 @@ button.dkcard { font: inherit; text-align: left; width: 100%; cursor: pointer; }
 .xrow > .xc.r { text-align: right; }
 .xrow .xgo { color: rgba(241, 244, 249, 0.45); display: grid; place-items: center; }
 .xrow .xbr { display: none; }
-.xrow .xdot { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.xrow .xdot { display: inline-flex; align-items: center; gap: 10px; white-space: normal; line-height: 1.3; }
 .xrow .xdot > i { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-left: 7px; }
 /* 呼吸光圈会超出圆点约 7px，留出空间免得被格子裁掉 */
 .xrow .xdot { padding-block: 6px; }
@@ -1082,7 +1086,8 @@ button.infochip.edit { font: inherit; text-align: left; cursor: pointer; color: 
 button.infochip.edit b { display: inline-flex; align-items: center; gap: 6px; }
 button.infochip.edit:hover { border-color: rgba(11, 26, 48, 0.35); }
 button.infochip.edit svg { opacity: 0.55; }
-.linkbtn { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--lime); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linkbtn { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--blue-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.darkzone .linkbtn { color: #D2F45C; }
 @media (max-width: 760px) { .gbtn { min-height: 36px; padding: 0 12px; } }
 
 /* vehicle pictures */
@@ -1130,7 +1135,9 @@ h1, h2, h3 { overflow-wrap: break-word; }
 }
 /* 工作表字段 on a phone: the field type gets its own line so a long type name can't run into 必填 */
 @media (max-width: 760px) {
-  .frow { grid-template-areas: "name name edit" "type type type" "req on on" "ord ord ord" !important; }
+  /* 类型和上下移动放同一行，卡片矮一点 */
+  .frow { grid-template-areas: "name name edit" "type ord ord" "req on on" !important; }
+  .frow .f-ord { justify-self: end; }
   .frow .f-req { justify-self: start; }
   .frow .f-on { justify-self: end; }
 }
@@ -1398,3 +1405,40 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
 .dateinp-native { position: absolute; right: 0; bottom: 0; width: 40px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 .dateinp.bad > .input { border-color: var(--red, #D93636); }
 .dateinp-err { display: block; margin-top: 4px; font-size: 0.8rem; color: var(--red-ink, #B4232A); }
+
+/* 手机底部导航：前 4 个常用页面 + 「更多」。电脑版不显示，仍用上方的分页。 */
+.bottomnav { display: none; }
+@media (max-width: 760px) {
+  .topnav .tabs { display: none; }
+  .bottomnav { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 45; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 6px; border-radius: 22px;
+    background: linear-gradient(150deg, rgba(14, 30, 56, 0.86), rgba(8, 20, 40, 0.8)); border: 1px solid rgba(255, 255, 255, 0.16);
+    -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); box-shadow: 0 14px 34px rgba(3, 10, 24, 0.45); }
+  .bottomnav .bn { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px 6px; border-radius: 16px; color: rgba(241, 244, 249, 0.72); text-decoration: none; background: none; border: 0; font: inherit; cursor: pointer; min-width: 0; }
+  .bottomnav .bn.on { background: #D2F45C; color: #0B1A30; }
+  .bottomnav .bn:focus-visible { outline: 2px solid #D2F45C; outline-offset: 2px; }
+  .bottomnav .bi { position: relative; display: grid; place-items: center; }
+  .bottomnav .bi .count { position: absolute; top: -6px; left: 14px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; font-size: 0.66rem; display: grid; place-items: center; background: rgba(255, 255, 255, 0.22); color: #fff; }
+  .bottomnav .bi .count.red { background: #E5484D; }
+  .bottomnav .bl { font-size: 0.7rem; font-weight: 600; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bottomnav .bnmore { position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 200px; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 18px;
+    background: rgba(10, 24, 46, 0.96); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 18px 40px rgba(3, 10, 24, 0.5); }
+  .bottomnav .bnm { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: #F1F4F9; text-decoration: none; font-weight: 600; }
+  .bottomnav .bnm.on { background: #D2F45C; color: #0B1A30; }
+  .bottomnav .bnm .count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 0.72rem; display: grid; place-items: center; background: rgba(255, 255, 255, 0.18); }
+  /* 内容和底部的操作条让出底部导航的高度 */
+  .main { padding-bottom: 96px; }
+  .main:has(.actionbar) { padding-bottom: calc(var(--abh, 72px) + 110px); }
+  .actionbar { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .toasts, .updbar { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  body:has(.actionbar) .toasts, body:has(.actionbar) .updbar { bottom: calc(var(--abh, 72px) + 100px + env(safe-area-inset-bottom)); }
+}
+@media print { .bottomnav { display: none !important; } }
+
+/* 手机：列表上方的筛选、排序收进「筛选与排序」，先看到内容 */
+.dzfilt { display: none !important; }
+@media (max-width: 760px) {
+  .dzbar .dzfilt { display: inline-flex !important; align-items: center; gap: 8px; }
+  .dzbar:not(.open) > :is(label.fpill:has(select), .sortpill) { display: none; }
+  .dzbar > .dzfilt { order: 1; } .dzbar > :is(label.fpill:has(select), .sortpill, button.fpill:not(.dzfilt)) { order: 2; } .dzbar > :is(.limebtn, .dbtn) { order: 3; } .dzbar > .pager { order: 4; }
+}
+@media (max-width: 760px) { .dzbar:not(:has(> :is(label.fpill:has(select), .sortpill))) > .dzfilt { display: none !important; } }

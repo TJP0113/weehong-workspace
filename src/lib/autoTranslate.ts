@@ -49,7 +49,9 @@ export function tr(s: string, lang: Lang = getPrefs().lang as Lang, depth = 0): 
       out = segs.map((x, i) => (i % 2 ? sep[x] ?? (x.includes('·') ? x : x) : tr(x, lang, depth + 1))).join('');
     }
   }
-  const res = lead + (out ?? core) + trail;
+  let res = lead + (out ?? core) + trail;
+  // 英文单数：1 days → 1 day、1 sheets → 1 sheet（前面不是数字、小数点或斜线，免得改到 21 days、11/1 这种）
+  if (lang === 'en') res = res.replace(/(?<![\d.,/])1 (days|sheets|vehicles|trips|units|items|times|machines|parts|entries|stops|jobs|photos|customers)\b/g, (_m, w: string) => `1 ${w === 'entries' ? 'entry' : w.slice(0, -1)}`);
   if (c.size > 5000) c.clear();
   c.set(s, res);
   return res;

@@ -68,7 +68,7 @@ export default function Transport() {
           { n: list.length, unit: '趟', label: '行程' },
           { n: list.filter((x) => x.status === 'active').length, unit: '趟', label: '进行中' },
           { n: list.filter((x) => x.date === t0).length, unit: '趟', label: '今天' },
-          { n: list.reduce((a, x) => a + x.stops.length, 0), unit: '个', label: '地点' },
+          { n: list.reduce((a, x) => a + x.stops.length, 0), label: '要去的地点' },
         ]} />}
       />
       <DarkZone label="行程" bar={<>
@@ -79,7 +79,7 @@ export default function Transport() {
         {!trips ? <Loading /> : list.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有行程。按“新增行程”安排员工去取货或送货。</p> : (
           <Rows rows={sorter.apply(list)} label="行程" onOpen={(x) => setSel(x.id)} sort={sorter.sort} onSort={sorter.choose} tone={(x) => (x.status === 'done' ? 'dim' : '')} rowLabel={(x) => `${x.no} ${x.title}，查看路线`}
             cols={[
-              { h: '日期', w: '168px', m: 'side', cls: 'k', sk: 'date', c: (x) => `${fmtMD(x.date)} ${x.date === t0 ? '今天' : fmtWeekday(x.date)}${x.time ? ` ${x.time}` : ''}` },
+              { h: '日期', w: '168px', m: 'side', cls: 'k', sk: 'date', c: (x) => <>{fmtMD(x.date)} <span>{x.date === t0 ? '今天' : fmtWeekday(x.date)}</span>{x.time ? ` ${x.time}` : ''}</> },
               { h: '行程', w: 'minmax(180px, 1.8fr)', m: 'main', cls: 'b', sk: 'title', c: (x) => x.title },
               { h: '状态', w: 'minmax(90px, 0.7fr)', sk: 'status', c: (x) => <Dot tone={ST[x.status][1]}>{ST[x.status][0]}</Dot> },
               { h: '负责员工', w: 'minmax(90px, 0.8fr)', cls: 'k', sk: 'driver', c: (x) => x.driverName || '未指派' },
@@ -90,7 +90,7 @@ export default function Transport() {
       </DarkZone>
 
       {cur && (
-        <Sheet label={`行程 ${cur.no}`} badge={cur.no} title={cur.title} sub={`${fmtMD(cur.date)} ${fmtWeekday(cur.date)}${cur.time ? ` · ${cur.time} 出发` : ''}`} onClose={() => setSel(null)}
+        <Sheet label={`行程 ${cur.no}`} badge={cur.no} title={cur.title} sub={<>{fmtMD(cur.date)} <span>{fmtWeekday(cur.date)}</span>{cur.time ? <> · <span>{cur.time} 出发</span></> : ''}</>} onClose={() => setSel(null)}
           chips={<><span className="dchip">{ST[cur.status][0]}</span><span className="dchip">{cur.driverName || '未指派'}</span>{cur.vehicle && <span className="dchip">{cur.vehicle}</span>}</>}
           foot={<>
             <a className="btn" href={mapsDirUrl(general.depotAddress, cur.stops.filter((st) => !st.done).map((st) => st.address))} target="_blank" rel="noreferrer"><Icon name="ext" />Google Maps 路线</a>

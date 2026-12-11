@@ -75,18 +75,25 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [unread.length, noteRows === null]);
   useEffect(() => { listenForeground((title) => toast(title)); }, [toast]);
 
-  const items: { to: string; label: string; n?: number; red?: boolean }[] = [
-    { to: '/', label: '我的工作', n: counts.home, red: true },
+  const items: { to: string; label: string; n?: number; red?: boolean; icon: string }[] = [
+    { to: '/', label: '我的工作', n: counts.home, red: true, icon: 'home' },
     // the board is for the people who run the floor (default 管理员 and 文员; see 设置 · 人员与角色)
-    ...(can('board.view') ? [{ to: '/board', label: '看板', n: counts.board, red: true }] : []),
-    { to: '/worksheets', label: '工作表' },
-    { to: '/inspections', label: '验车', n: counts.insp },
-    ...(can('rent.view') ? [{ to: '/rentals', label: '租赁' }] : []),
-    { to: '/customers', label: '顾客' },
-    { to: '/transport', label: '运输', n: counts.route },
-    { to: '/calendar', label: '日历' },
-    { to: '/parts', label: '仓库' },
+    ...(can('board.view') ? [{ to: '/board', label: '看板', n: counts.board, red: true, icon: 'board' }] : []),
+    { to: '/worksheets', label: '工作表', icon: 'ws' },
+    { to: '/inspections', label: '验车', n: counts.insp, icon: 'insp' },
+    ...(can('rent.view') ? [{ to: '/rentals', label: '租赁', icon: 'rent' }] : []),
+    { to: '/customers', label: '顾客', icon: 'user' },
+    { to: '/transport', label: '运输', n: counts.route, icon: 'route' },
+    { to: '/calendar', label: '日历', icon: 'cal' },
+    { to: '/parts', label: '仓库', icon: 'parts' },
   ];
+  // 手机：底部放前 4 个，其余收进「更多」
+  const primary = items.slice(0, 4);
+  const extra = items.slice(4);
+  const extraOn = extra.some((it) => loc.pathname.startsWith(it.to));
+  const extraN = extra.reduce((n, it) => n + (it.n || 0), 0);
+  const [more, setMore] = useState(false);
+  useEffect(() => setMore(false), [loc.pathname]);
 
   return (
     <div className="shell" data-lang={prefs.lang}>
@@ -130,6 +137,27 @@ export function Layout({ children }: { children: ReactNode }) {
       <ReadErrorBar />
       <main className="main" key={loc.pathname}>{children}</main>
       <UpdateNotice />
+      <nav className="bottomnav noprint" aria-label="手机导航">
+        {primary.map((it) => (
+          <NavLink key={it.to} to={it.to} end={it.to === '/'} className={({ isActive }) => `bn ${isActive ? 'on' : ''}`}>
+            <span className="bi"><Icon name={it.icon as any} />{!!it.n && <span className={`count ${it.red ? 'red' : ''}`}>{it.n}</span>}</span>
+            <span className="bl">{t(it.label)}</span>
+          </NavLink>
+        ))}
+        <button type="button" className={`bn ${extraOn || more ? 'on' : ''}`} aria-expanded={more} aria-controls="bn-more" onClick={() => setMore(!more)}>
+          <span className="bi"><Icon name="menu" />{extraN > 0 && <span className="count">{extraN}</span>}</span>
+          <span className="bl">{t('更多')}</span>
+        </button>
+        {more && (
+          <div id="bn-more" className="bnmore" role="menu">
+            {extra.map((it) => (
+              <NavLink key={it.to} to={it.to} role="menuitem" className={({ isActive }) => `bnm ${isActive ? 'on' : ''}`}>
+                <Icon name={it.icon as any} /><span>{t(it.label)}</span>{!!it.n && <span className="count">{it.n}</span>}
+              </NavLink>
+            ))}
+          </div>
+        )}
+      </nav>
     </div>
   );
 }

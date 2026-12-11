@@ -72,12 +72,13 @@ export function useSort<T>(id: string, opts: SortOpt<T>[]) {
 }
 
 function SortPill<T>({ opts, sort, mine, isDefault, canSave, onSave, onPick, onFlip }: { opts: SortOpt<T>[]; sort: SortState | null; mine: SortState | null; isDefault: boolean; canSave: boolean; onSave: () => void; onPick: (k: string) => void; onFlip: () => void }) {
-  const tag = (k: string) => (mine?.k || '') === k ? '（我的默认）' : '';
+  // 「我的默认」用星号标在选项后面，选单不会因为字太长被截断
+  const tag = (k: string) => (mine?.k || '') === k ? ' ★' : '';
   return (
     <span className="sortpill">
       <label className="fpill"><Icon name="sort" size={15} /><span className="sr">排序方式</span>
         <select value={sort?.k || ''} onChange={(e) => onPick(e.target.value)} aria-label="排序方式">
-          <option value="">系统排序{tag('')}</option>
+          <option value="">默认排序{tag('')}</option>
           {opts.map((o) => <option key={o.k} value={o.k}>{o.l}{tag(o.k)}</option>)}
         </select>
         <Icon name="chev" size={14} />

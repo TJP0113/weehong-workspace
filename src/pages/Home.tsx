@@ -28,6 +28,7 @@ const toBook = (list: Inspection[]): Todo[] => list.filter((i) => stageOf(i) ===
 interface Todo { tone: Tone; tag: string; title: string; sub: string; cta: string; href: string; wsId?: string }
 
 export default function Home() {
+  const [filtOpen, setFiltOpen] = useState(false);
   const { staff, role, statuses, general, fields, can } = useApp();
   const { toast } = useUi();
   const open = useOpenWorksheets();
@@ -169,9 +170,10 @@ export default function Home() {
           </div>
           <h1 data-i18n-join="">今日<br />工作</h1>
           {(role === 'admin' || role === 'warehouse') && <Link className="btn" style={{ alignSelf: 'flex-start' }} to="/worksheets/new"><Icon name="plus" />新建工作表</Link>}
-          <section className="card hide-sm" aria-label="本周结案趋势" style={{ maxWidth: 380 }}>
+          {/* 本周还没有结案就不显示这张卡片，免得一大块空白 */}
+          {Math.max(...week) > 0 && <section className="card hide-sm" aria-label="本周结案趋势" style={{ maxWidth: 380 }}>
             <h2>本周结案趋势</h2>
-            {Math.max(...week) === 0 ? <p className="k" style={{ margin: 0, padding: '18px 0' }}>本周还没有结案的工作表，结案后会显示每天的数量。</p> : <svg viewBox="-6 -4 332 114" width="100%" role="img" aria-label={`本周每天结案数：${week.join('、')}`}>
+            {<svg viewBox="-6 -4 332 114" width="100%" role="img" aria-label={`本周每天结案数：${week.join('、')}`}>
               <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="7" fill="rgba(11,26,48,0.4)" /></pattern></defs>
               <path d={`${path} L320 110 L0 110Z`} fill="url(#hatch)" />
               <path d={path} fill="none" stroke="#0B1A30" strokeWidth="2" />
@@ -181,7 +183,7 @@ export default function Home() {
               <circle cx={pts[pk][0]} cy={pts[pk][1]} r="5" fill="#D2F45C" stroke="#0B1A30" strokeWidth="2" />
             </svg>}
             <div className="k" style={{ display: 'flex', justifyContent: 'space-between' }}>{['一', '二', '三', '四', '五', '六'].map((d, i) => <span key={d} style={i === pk ? { color: 'var(--ink)', fontWeight: 700 } : undefined}>{d}</span>)}</div>
-          </section>
+          </section>}
         </div>
 
         <div className="hero-col right">
@@ -207,14 +209,15 @@ export default function Home() {
             <section className="card" aria-label="本月结案">
               <h2>本月结案</h2>
               <b className="bigone num">{thisMonth}{lastMonth > 0 && <small style={{ color: thisMonth >= lastMonth ? 'var(--green-ink)' : 'var(--red-ink)' }}> {thisMonth >= lastMonth ? '+' : ''}{Math.round(((thisMonth - lastMonth) / lastMonth) * 100)}%</small>}</b>
-              <div className="spark" aria-hidden="true">{months.map((n, i) => <i key={i} style={{ height: `${Math.max(8, (n / Math.max(1, ...months)) * 100)}%`, background: i === 11 ? '#0B1A30' : undefined }} />)}</div>
+              {Math.max(...months) === 0 ? <span className="k">还没有结案记录</span> : <div className="spark" aria-hidden="true">{months.map((n, i) => <i key={i} style={{ height: `${Math.max(8, (n / Math.max(1, ...months)) * 100)}%`, background: i === 11 ? '#0B1A30' : undefined }} />)}</div>}
             </section>
           </div>
         </div>
       </section>
 
       <section className="darkzone" id="worklist" aria-label="工作列表">
-        <div className="dzbar">
+        <div className={`dzbar ${filtOpen ? 'open' : ''}`}>
+          <button className="fpill dzfilt" type="button" aria-expanded={filtOpen} onClick={() => setFiltOpen(!filtOpen)}><Icon name="sort" size={15} />{filtOpen ? '收起筛选' : '筛选与排序'}</button>
           <div className="dseg" role="tablist">
             <button type="button" role="tab" aria-selected={curTab === 'todo'} className={curTab === 'todo' ? 'on' : ''} onClick={() => setTab('todo')}>要处理 <span className="num">{todos.length}</span></button>
             <button type="button" role="tab" aria-selected={curTab === 'ws'} className={curTab === 'ws' ? 'on' : ''} onClick={() => setTab('ws')}>工作表 <span className="num">{list.length}</span></button>
@@ -229,8 +232,7 @@ export default function Home() {
           {curTab === 'todo' && todoSort.pill}
           {curTab === 'notes' && noteSort.pill}
           {curTab === 'notes' && unread.length > 0 && <button className="fpill" type="button" onClick={markAll}>全部标为已读</button>}
-          {(role === 'admin' || role === 'warehouse') && <Link className="limebtn" to="/worksheets/new" aria-label="新建工作表" title="新建工作表"><Icon name="plus" size={18} stroke={2.4} /></Link>}
-          {curTab === 'ws' && (
+          {curTab === 'ws' && pages > 1 && (
             <div className="pager">
               <span className="pgno num">{String(pg + 1).padStart(2, '0')}</span><span className="kd num">/ {String(pages).padStart(2, '0')}</span>
               <button className="dbtn" type="button" aria-label="上一页" disabled={pg === 0} onClick={() => setPage(pg - 1)}><Icon name="left" /></button>

@@ -589,10 +589,15 @@ export default function WorksheetDetail() {
           {!canNext && nextBlock}
         </aside>
       </div>
-      {canNext && !closed && (
+      {/* 还不能交：只留一条细的提示，不挡内容；可以交了才出现大按钮 */}
+      {canNext && !closed && blocked && (
+        <div className="actionbar slim noprint" role="status" aria-label="下一步" ref={barSpace}>
+          <span className="hint blockers"><span>{blockedTitle}</span>{blockers.map((b) => <b key={b}>{b}</b>)}</span>
+        </div>
+      )}
+      {canNext && !closed && !blocked && (
         <div className="actionbar noprint" role="region" aria-label="下一步" ref={barSpace}>
-          {blocked ? <span className="hint blockers"><span>{blockedTitle}</span>{blockers.map((b) => <b key={b}>{b}</b>)}</span>
-            : <span className="hint">{nextOwner ? `按下去会通知${roleLabel(nextOwner)}（手机和电脑弹窗）` : '下一步'}</span>}
+          {<span className="hint">{nextOwner ? `按下去会通知${roleLabel(nextOwner)}（手机和电脑弹窗）` : '下一步'}</span>}
           <button className="btn" type="button" disabled={busy || blocked} onClick={doNext}>{inspClerk ? '开单，交管理员检查' : next![1]}<Icon name="right" /></button>
         </div>
       )}

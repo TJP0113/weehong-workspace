@@ -90,7 +90,7 @@ export default function CalendarPage() {
           </div>
         </section>
         <section className="card aside" aria-label="当日安排">
-          <div className="col" style={{ gap: 4 }}><h2>{fmtDate(sel)} {fmtWeekday(sel)}{sel === t0 ? ' · 今天' : ''}</h2><span className="k">{agenda.length} 项安排</span></div>
+          <div className="col" style={{ gap: 4 }}><h2>{fmtDate(sel)} <span>{fmtWeekday(sel)}</span>{sel === t0 ? <> · <span>今天</span></> : ''}</h2><span className="k">{agenda.length} 项安排</span></div>
           {agenda.length === 0 ? <p className="empty" style={{ margin: 0 }}>这一天没有安排</p> : agenda.map((e, i) => (
             <article key={i} className="sub col" style={{ gap: 8 }}>
               <span className="tag" style={{ alignSelf: 'flex-start', background: COLORS[e.kind][0], color: COLORS[e.kind][1], fontWeight: 600 }}>{e.kind}</span>

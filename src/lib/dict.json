@@ -1222,5 +1222,17 @@
   "全部年份": ["All years", "Semua tahun"],
   "全部月份": ["All months", "Semua bulan"],
   "这段时间没有到期的车辆": ["No vehicles due in this period", "Tiada kenderaan tamat dalam tempoh ini"],
-  "名单还是空的。按上方「从 Excel 导入名单」导入车牌和验车到期日。": ["The list is empty. Use “Import list from Excel” above to add plates and due dates.", "Senarai kosong. Guna “Import senarai dari Excel” di atas untuk tambah plat dan tarikh tamat."]
+  "名单还是空的。按上方「从 Excel 导入名单」导入车牌和验车到期日。": ["The list is empty. Use “Import list from Excel” above to add plates and due dates.", "Senarai kosong. Guna “Import senarai dari Excel” di atas untuk tambah plat dan tarikh tamat."],
+  "检查车灯": ["Check lighting", "Periksa lampu"],
+  "轮胎刹车维修": ["Wheel & brake repair", "Baiki tayar & brek"],
+  "更多": ["More", "Lagi"],
+  "筛选与排序": ["Filter & sort", "Tapis & susun"],
+  "收起筛选": ["Hide filters", "Sembunyi tapisan"],
+  "默认排序": ["Default order", "Susunan asal"],
+  "要去的地点": ["Stops", "Hentian"],
+  "近期来厂的顾客": ["Recent customers", "Pelanggan terkini"],
+  "顾客名单从 AutoCount 导出的 Excel 导入。搜索名字或编号，点进去看这个顾客的维修历史、车辆、验车和租赁。": ["The customer list is imported from AutoCount's Excel export. Search by name or code, then open a customer to see repairs, vehicles, inspections and rentals.", "Senarai pelanggan diimport dari Excel AutoCount. Cari nama atau kod, kemudian buka pelanggan untuk lihat pembaikan, kenderaan, pemeriksaan dan sewaan."],
+  "所在地点": ["Location", "Lokasi"],
+  "还没有结案记录": ["No closed sheets yet", "Belum ada helaian ditutup"],
+  "手机导航": ["Mobile navigation", "Navigasi telefon"]
 }

@@ -74,8 +74,8 @@ export const WS_TYPES: { key: WorksheetType; label: string; hint: string }[] = [
   { key: 'inspection', label: '验车保养', hint: '保养后送去验车' },
   { key: 'prerental', label: '出租前检查', hint: '机械出租前检查' },
   { key: 'maintenance', label: '每月保养', hint: '租赁机械每月保养' },
-  { key: 'lighting', label: 'CHECK LIGHTING', hint: '检查所有灯，坏的更换' },
-  { key: 'wheelbrake', label: 'REPAIR WHEEL BRAKE', hint: '轮胎、刹车维修' },
+  { key: 'lighting', label: '检查车灯', hint: '检查所有灯，坏的更换' },
+  { key: 'wheelbrake', label: '轮胎刹车维修', hint: '轮胎、刹车维修' },
 ];
 export const wsTypeLabel = (t?: string) => WS_TYPES.find((x) => x.key === t)?.label ?? '';
 /** A worksheet can be assigned to several mechanics; older ones only have `assignee`. */

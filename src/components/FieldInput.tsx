@@ -6,7 +6,8 @@ export function FieldInput({ f, value, onChange, disabled }: { f: FieldDef; valu
   const id = `f-${f.id}`;
   return (
     <div className="field">
-      <label htmlFor={id}>{f.label}{f.required ? ' *' : ''}{f.unit ? `（${f.unit}）` : ''}</label>
+      {/* 名称单独一个 span，翻译才对得上整个名称（不然会变成「Machines 型号」） */}
+      <label htmlFor={id}><span>{f.label}</span>{f.required ? ' *' : ''}{f.unit ? <span>（{f.unit}）</span> : ''}</label>
       {f.type === 'select' ? (
         <select id={id} className="input" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
           <option value="">请选择</option>

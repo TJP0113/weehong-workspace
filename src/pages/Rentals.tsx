@@ -111,7 +111,6 @@ export default function Rentals() {
         {!machines || !orders ? <Loading /> : view === 'machines' ? (
           shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的机械</p> : <>
             <MachineRows rows={shown} sort={mSort.sort} onSort={(k) => { mSort.choose(k); reset(); }} />
-            <p className="kd" style={{ margin: 0 }}>机械代号、名称、种类、系列号码、提供方、租赁公司名来自 AutoCount（只读）；状态、地点、租期、性质和保养由本系统记录。</p>
           </>
         ) : (
           orders.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有进行中的订单</p> : (

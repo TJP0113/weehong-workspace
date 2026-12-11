@@ -72,9 +72,12 @@ export default function RentalDetail() {
           <span className="k">{[m.name, m.serial && `系列号 ${m.serial}`, m.location].filter(Boolean).join(' · ')}</span>
           <h1 className="plate-big">{m.code}</h1>
           <div className="chips">
-            <div className="infochip"><span>租赁公司</span><b>{m.client ? <CustomerLink name={m.client} /> : '—'}</b></div>
-            <div className="infochip"><span>租期至</span><b>{m.status === 'rented' ? fmtDate(m.rentEnd) : '—'}</b></div>
-            <div className="infochip"><span>性质</span><b>{m.rate ? `按${RATE_LABEL[m.rate]}` : '—'}</b></div>
+            {/* 没出租时不显示空的租赁格子，改显示所在地点 */}
+            {m.status === 'rented' ? <>
+              <div className="infochip"><span>租赁公司</span><b>{m.client ? <CustomerLink name={m.client} /> : '—'}</b></div>
+              <div className="infochip"><span>租期至</span><b>{fmtDate(m.rentEnd)}</b></div>
+              {m.rate && <div className="infochip"><span>性质</span><b>按{RATE_LABEL[m.rate]}</b></div>}
+            </> : <div className="infochip"><span>所在地点</span><b>{m.location || '公司场地'}</b></div>}
             <div className="infochip"><span>下次保养</span><b>{m.provider === 'own' ? fmtDate(m.nextMaintenance) : '供应商负责'}</b></div>
           </div>
         </div>

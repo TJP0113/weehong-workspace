@@ -64,7 +64,6 @@ export default function Parts() {
   return (
     <>
       <PageHero label="仓库" photo={false}
-        kicker={<span className="datechip">零件资料在本系统管理</span>}
         title={<>仓库</>}
         sub="零件在工作表里按「加入零件」添加；前后、左右等位置在加入时选择"
         actions={<>

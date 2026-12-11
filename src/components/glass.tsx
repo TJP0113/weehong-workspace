@@ -6,6 +6,7 @@ import { useApp } from '../lib/app';
 import { wsTypesLabel, type Worksheet } from '../lib/types';
 import { daysSince, fmtDate, statusOf, inShopDays } from '../lib/utils';
 import { Icon } from './Icon';
+import { getPrefs } from '../lib/prefs';
 import { useSlider } from './motion';
 
 
@@ -43,6 +44,12 @@ export function PageHero({ kicker, title, sub, actions, photo = false, art, left
   );
 }
 
+/** 英文只有 1 的时候用单数（1 vehicle，不是 1 vehicles）；其他语言、其他数字交给页面翻译 */
+const SINGULAR: Record<string, string> = { 辆: 'vehicle', 张: 'sheet', 趟: 'trip', 台: 'unit', 项: 'item', 件: 'item', 天: 'day', 次: 'time' };
+function UnitText({ unit, n }: { unit: string; n: ReactNode }) {
+  const one = n === 1 && getPrefs().lang === 'en' && SINGULAR[unit];
+  return one ? <small translate="no" style={{ fontSize: '0.85rem', fontWeight: 600, marginLeft: 3 }}>{one}</small> : <small style={{ fontSize: '0.85rem', fontWeight: 600, marginLeft: 3 }}>{unit}</small>;
+}
 export interface StatItem { n: ReactNode; unit?: string; label: string; tone?: 'amber' | 'red' | 'green'; href?: string; onClick?: () => void; on?: boolean }
 export function GlassStat({ title, items, children, label }: { title: string; items: StatItem[]; children?: ReactNode; label?: string }) {
   return (
@@ -51,7 +58,7 @@ export function GlassStat({ title, items, children, label }: { title: string; it
       {/* the wrapper measures the card, so the numbers go two per row whenever the card is narrow (not only on phones) */}
       <div className="bnwrap"><div className="bignums">
         {items.map((x) => {
-          const inner = <><b className="num">{x.n}{x.unit && <small style={{ fontSize: '0.85rem', fontWeight: 600, marginLeft: 3 }}>{x.unit}</small>}</b><span>{x.label}</span></>;
+          const inner = <><b className="num">{x.n}{x.unit && <UnitText unit={x.unit} n={x.n} />}</b><span>{x.label}</span></>;
           const cls = `${x.tone || ''} ${x.on ? 'on' : ''}`;
           if (x.href) return <Link key={x.label} to={x.href} className={cls}>{inner}</Link>;
           if (x.onClick) return <button key={x.label} type="button" className={`bn ${cls}`} aria-pressed={!!x.on} onClick={x.onClick}>{inner}</button>;
@@ -64,9 +71,14 @@ export function GlassStat({ title, items, children, label }: { title: string; it
 }
 
 export function DarkZone({ bar, children, id, label }: { bar?: ReactNode; children: ReactNode; id?: string; label?: string }) {
+  // 手机上筛选和排序先收起来，按「筛选与排序」才展开（电脑版不受影响）
+  const [open, setOpen] = useState(false);
   return (
     <section className="darkzone" id={id} aria-label={label}>
-      {bar && <div className="dzbar">{bar}</div>}
+      {bar && <div className={`dzbar ${open ? 'open' : ''}`}>
+        <button className="fpill dzfilt" type="button" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="sort" size={15} />{open ? '收起筛选' : '筛选与排序'}</button>
+        {bar}
+      </div>}
       {children}
     </section>
   );
@@ -103,7 +115,7 @@ export function DSearch({ value, onChange, placeholder }: { value: string; onCha
   );
 }
 
-export function LimeAdd({ to, onClick, label, text, alt }: { to?: string; onClick?: () => void; label: string; /** 显示文字（同一排有两个新增按钮时用，免得分不清） */ text?: boolean; alt?: boolean }) {
+export function LimeAdd({ to, onClick, label, text = true, alt }: { to?: string; onClick?: () => void; label: string; /** 显示文字（同一排有两个新增按钮时用，免得分不清） */ text?: boolean; alt?: boolean }) {
   const icon = <><Icon name="plus" size={18} stroke={2.4} />{text && <span>{label}</span>}</>;
   const cls = `limebtn ${text ? 'txt' : ''} ${alt ? 'alt' : ''}`;
   return to ? <Link className={cls} to={to} aria-label={label} title={label}>{icon}</Link> : <button className={cls} type="button" onClick={onClick} aria-label={label} title={label}>{icon}</button>;
@@ -116,6 +128,8 @@ export function usePaged<T>(list: T[], per = 8) {
   return { shown: list.slice(pg * per, pg * per + per), pager: <Pager page={pg} pages={pages} onChange={setPage} />, reset: () => setPage(0) };
 }
 export function Pager({ page, pages, onChange }: { page: number; pages: number; onChange: (p: number) => void }) {
+  // 只有一页就不显示页码，省一行
+  if (pages <= 1) return null;
   return (
     <div className="pager">
       <span className="pgno num">{String(page + 1).padStart(2, '0')}</span><span className="kd num">/ {String(pages).padStart(2, '0')}</span>

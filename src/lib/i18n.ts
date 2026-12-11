@@ -22,6 +22,8 @@ const DICT: Record<string, { en: string; ms: string }> = {
   设置: { en: 'Settings', ms: 'Tetapan' },
   退出登录: { en: 'Sign out', ms: 'Log keluar' },
   搜索: { en: 'Search', ms: 'Cari' },
+  更多: { en: 'More', ms: 'Lagi' },
+  顾客: { en: 'Customers', ms: 'Pelanggan' },
   新建工作表: { en: 'New job sheet', ms: 'Helaian baharu' },
   保存: { en: 'Save', ms: 'Simpan' },
   取消: { en: 'Cancel', ms: 'Batal' },
