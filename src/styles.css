@@ -333,6 +333,10 @@ dl.kv .full { grid-column: 1 / -1; }
 /* 还不能交时的细提示：一行、靠右下、不挡主要内容 */
 .actionbar.slim { width: auto; max-width: min(560px, calc(100vw - 24px)); left: auto; right: 16px; transform: none; padding: 7px 16px; border-radius: 14px; box-shadow: 0 10px 26px rgba(3, 10, 24, 0.35); }
 .actionbar.slim .hint { flex: 1 1 auto; font-size: 0.8rem; }
+/* 细提示改用浅色玻璃，不再是一块黑影 */
+.actionbar.slim { background: rgba(255, 247, 230, 0.86); border-color: rgba(255, 255, 255, 0.8); box-shadow: 0 6px 18px rgba(14, 48, 89, 0.14); color: #2A3B55; }
+.actionbar.slim .hint.blockers { color: #2A3B55; }
+.actionbar.slim .hint.blockers b { color: #8A5A00; }
 @media (max-width: 640px) { .actionbar.slim { left: 12px; right: 12px; max-width: none; } }
 
 /* worksheet hero */
@@ -1419,21 +1423,22 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
 .bottomnav { display: none; }
 @media (max-width: 760px) {
   .topnav .tabs { display: none; }
-  .bottomnav { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 45; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 6px; border-radius: 22px;
-    background: linear-gradient(150deg, rgba(14, 30, 56, 0.86), rgba(8, 20, 40, 0.8)); border: 1px solid rgba(255, 255, 255, 0.16);
-    -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); box-shadow: 0 14px 34px rgba(3, 10, 24, 0.45); }
-  .bottomnav .bn { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px 6px; border-radius: 16px; color: rgba(241, 244, 249, 0.72); text-decoration: none; background: none; border: 0; font: inherit; cursor: pointer; min-width: 0; }
-  .bottomnav .bn.on { background: #D2F45C; color: #0B1A30; }
-  .bottomnav .bn:focus-visible { outline: 2px solid #D2F45C; outline-offset: 2px; }
+  /* 浅色玻璃，和上方分页同一种质感；阴影很淡，不会在底部压出一条黑边 */
+  .bottomnav { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 45; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 5px; border-radius: 24px;
+    background: rgba(236, 241, 250, 0.72); border: 1px solid rgba(255, 255, 255, 0.7);
+    -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: 0 6px 20px rgba(14, 48, 89, 0.14); }
+  .bottomnav .bn { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px 6px; border-radius: 18px; color: #2A3B55; text-decoration: none; background: none; border: 0; font: inherit; cursor: pointer; min-width: 0; }
+  .bottomnav .bn.on { background: #0B1A30; color: #fff; }
+  .bottomnav .bn:focus-visible { outline: 2px solid #0B1A30; outline-offset: 2px; }
   .bottomnav .bi { position: relative; display: grid; place-items: center; }
-  .bottomnav .bi .count { position: absolute; top: -6px; left: 14px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; font-size: 0.66rem; display: grid; place-items: center; background: rgba(255, 255, 255, 0.22); color: #fff; }
+  .bottomnav .bi .count { position: absolute; top: -6px; left: 14px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; font-size: 0.66rem; display: grid; place-items: center; background: #5B6B84; color: #fff; }
   .bottomnav .bi .count.red { background: #E5484D; }
   .bottomnav .bl { font-size: 0.7rem; font-weight: 600; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bottomnav .bnmore { position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 200px; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 18px;
-    background: rgba(10, 24, 46, 0.96); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 18px 40px rgba(3, 10, 24, 0.5); }
-  .bottomnav .bnm { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: #F1F4F9; text-decoration: none; font-weight: 600; }
-  .bottomnav .bnm.on { background: #D2F45C; color: #0B1A30; }
-  .bottomnav .bnm .count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 0.72rem; display: grid; place-items: center; background: rgba(255, 255, 255, 0.18); }
+  .bottomnav .bnmore { position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 200px; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 20px;
+    background: rgba(240, 244, 251, 0.92); border: 1px solid rgba(255, 255, 255, 0.8); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 10px 28px rgba(14, 48, 89, 0.18); }
+  .bottomnav .bnm { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; color: #0B1A30; text-decoration: none; font-weight: 600; }
+  .bottomnav .bnm.on { background: #0B1A30; color: #fff; }
+  .bottomnav .bnm .count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 0.72rem; display: grid; place-items: center; background: rgba(11, 26, 48, 0.1); }
   /* 内容和底部的操作条让出底部导航的高度 */
   .main { padding-bottom: 96px; }
   .main:has(.actionbar) { padding-bottom: calc(var(--abh, 72px) + 110px); }
@@ -1442,6 +1447,12 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
   body:has(.actionbar) .toasts, body:has(.actionbar) .updbar { bottom: calc(var(--abh, 72px) + 100px + env(safe-area-inset-bottom)); }
 }
 @media print { .bottomnav { display: none !important; } }
+/* 手机顶部：Safari 用页面底色填状态栏那一条，改成和顶部渐层同一个蓝，看起来页面一直延伸到最顶；
+   加到主画面（状态栏透明）时，内容让出状态栏的高度 */
+@media (max-width: 760px) {
+  html[data-theme='glass'], [data-theme='glass'] body { background-color: #3F5D8B; }
+  .shell { padding-top: calc(12px + env(safe-area-inset-top)); }
+}
 
 /* 手机：列表上方的筛选、排序收进「筛选与排序」，先看到内容 */
 .dzfilt { display: none !important; }
