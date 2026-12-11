@@ -1446,8 +1446,10 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
   .bottomnav .bnm.on { background: #0B1A30; color: #fff; }
   .bottomnav .bnm .count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 0.72rem; display: grid; place-items: center; background: rgba(11, 26, 48, 0.1); }
   /* 内容和底部的操作条让出底部导航的高度 */
-  .main { padding-bottom: 96px; }
-  .main:has(.actionbar) { padding-bottom: calc(var(--abh, 72px) + 110px); }
+  .main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .main:has(.actionbar) { padding-bottom: calc(var(--abh, 72px) + 110px + env(safe-area-inset-bottom)); }
+  /* 深蓝区一直延伸到页面最底（下边距是负的），所以它自己要留出底部导航的高度，最后一项才不会被盖住 */
+  .darkzone { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
   .actionbar { bottom: calc(86px + env(safe-area-inset-bottom)); }
   .toasts, .updbar { bottom: calc(92px + env(safe-area-inset-bottom)); }
   body:has(.actionbar) .toasts, body:has(.actionbar) .updbar { bottom: calc(var(--abh, 72px) + 100px + env(safe-area-inset-bottom)); }
