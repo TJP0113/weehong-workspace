@@ -1590,3 +1590,10 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
 .gchip .copybtn { width: 28px !important; height: 28px !important; margin: -4px 0 -4px -6px !important; position: relative; }
 .gchip .copybtn::after { content: ''; position: absolute; inset: -8px; }
 @media (max-width: 760px) { .wshead > .gchip, .wshead > a.gchip, .wshead > button.gchip { min-height: 44px; } }
+
+/* 维修事项：内容在上（较醒目），右边是 ✓ ✗ 修改 删除；下面一行小字写谁、什么时候 */
+.jobtop { display: flex; align-items: flex-start; gap: 8px 12px; flex-wrap: wrap; }
+.jobtop .jobtext { flex: 1 1 220px; min-width: 0; padding-top: 6px; }
+.jobtop .jobtext p { color: var(--ink); font-weight: 500; font-size: 1.02rem; }
+.jobtop .jobacts { margin-left: auto; }
+.jobmeta { line-height: 1.5; }

@@ -459,10 +459,15 @@ export default function WorksheetDetail() {
             )}
             {!entries ? <Loading n={2} /> : entries.length === 0 ? <p className="muted">还没有维修事项</p> : entries.filter((e) => !e.tpl?.startsWith('check:')).map((e) => (
               <article key={e.id} className={`sub job ${e.need === 'no' ? 'notneeded' : e.need === 'yes' ? 'needed' : ''}`} style={{ display: 'flex', gap: 12 }}>
-                <div className="avatar notranslate sm">{initial(e.byName)}</div>
                 <div className="col" style={{ gap: 6, flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                    <b>{e.byName}</b><span className="small muted">{roleLabel(e.role)} · {fmtTime(e.at)}{e.editedAt ? ' · 已修改' : ''}</span>
+                  {/* 维修事项本身是重点，放最上面；谁写的、什么时候写的放在下面小字 */}
+                  <div className="jobtop">
+                    {editId !== e.id && (
+                      <div className="entryline jobtext">
+                        {e.text && <p>{e.text}</p>}
+                        {thumbs(e.photos || [])}
+                      </div>
+                    )}
                     {editId !== e.id && (canJudge || e.need || canEditEntry(e)) && (
                       // all of a job's buttons sit together top-right: ✓ / ✗ first, then edit and delete
                       <span className="jobacts" role="group" aria-label={`「${e.text.slice(0, 20)}」要不要维修`}>
@@ -477,7 +482,7 @@ export default function WorksheetDetail() {
                       </span>
                     )}
                   </div>
-                  {editId === e.id ? (
+                  {editId === e.id && (
                     <div className="col" style={{ gap: 8 }}>
                       <textarea className="input" rows={2} value={editText} onChange={(x) => setEditText(x.target.value)} aria-label="修改维修事项" autoFocus />
                       <div className="entryline">
@@ -490,16 +495,8 @@ export default function WorksheetDetail() {
                         <button className="btn sm" type="button" disabled={uploading > 0} onClick={saveEdit}>保存</button>
                       </div>
                     </div>
-                  ) : (
-                    // 判断记录（✓ 谁 · 时间）放在内容右边，省一行高度；窄屏才放到下面
-                    <div className="entryrow">
-                      <div className="entryline">
-                        {e.text && <p>{e.text}</p>}
-                        {thumbs(e.photos || [])}
-                      </div>
-                      {e.need && <span className="small muted needmeta">{e.need === 'yes' ? '✓' : '✗'} {e.needBy} · {fmtTime(e.needAt)}</span>}
-                    </div>
                   )}
+                  <span className="small muted jobmeta">{e.byName} · {roleLabel(e.role)} · {fmtTime(e.at)}{e.editedAt ? ' · 已修改' : ''}{e.need ? `　${e.need === 'yes' ? '✓' : '✗'} ${e.needBy} · ${fmtTime(e.needAt)}` : ''}</span>
                   {e.confirm && editId !== e.id && (
                     <div className="confirmrow">
                       <span className={`tag ${e.confirm === 'pending' ? 'amber' : e.confirm === 'yes' ? 'green' : 'red'}`}>{e.confirm === 'pending' ? '待顾客确认' : e.confirm === 'yes' ? '顾客已同意' : '顾客不同意'}</span>
