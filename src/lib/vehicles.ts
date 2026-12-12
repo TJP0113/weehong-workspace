@@ -27,6 +27,7 @@ export const VEHICLES: VehicleDef[] = [
   { k: 'forklift', label: '叉车（柴油）', group: '机械', w: 1400, h: 717, words: /叉车|forklift|\bFD\d/i },
   { k: 'forklift-gas', label: '叉车（燃气）', group: '机械', w: 1400, h: 762, words: /\bFG\d|LPG|燃气/i },
   { k: 'telehandler', label: '伸缩臂叉装机', group: '机械', w: 1400, h: 727, words: /伸缩臂|telehandler|manitou|\bMT\d/i },
+  { k: 'skidsteer', label: '滑移装载机', group: '机械', w: 1233, h: 900, words: /滑移|skid ?steer|bobcat/i },
   { k: 'generator', label: '发电机', group: '机械', w: 1397, h: 900, words: /发电|generator|genset|\bkva\b/i },
   { k: 'lighttower', label: '照明灯塔', group: '机械', w: 788, h: 900, words: /照明|light ?tower|floodlight/i },
 ];
@@ -36,7 +37,7 @@ export const vehicleImg = (k: string, small = false) => `/vehicles/${small ? 't/
 
 /** Best guess from the model / machine name (more specific kinds first, e.g. LPG forklift before forklift). */
 export function guessVehicle(text: string): string {
-  const order = ['forklift-gas', 'telehandler', 'reefer', 'crane', 'aerial', 'tipper', 'container', 'prime', 'curtain', 'kargo', 'flatbed', 'van', 'pickup', 'excavator', 'forklift', 'generator', 'lighttower'];
+  const order = ['forklift-gas', 'telehandler', 'reefer', 'crane', 'aerial', 'tipper', 'container', 'prime', 'curtain', 'kargo', 'flatbed', 'van', 'pickup', 'skidsteer', 'excavator', 'forklift', 'generator', 'lighttower'];
   for (const k of order) if (vehicleDef(k)?.words?.test(text)) return k;
   return '';
 }
