@@ -4,7 +4,7 @@ import { archiveClosed, deleteWsPhoto, purgeArchived } from './drive';
 import { nowIso, type Env } from './env';
 import { getDoc, patchDoc } from './firestore';
 import { authUrl, exchangeCode, verifyIdToken } from './google';
-import { dailyReminders, sendPending, testPush } from './push';
+import { dailyReminders, pushStatus, sendPending, testPush } from './push';
 
 const json = (env: Env, data: any, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...cors(env) } });
 const cors = (env: Env) => ({ 'access-control-allow-origin': env.APP_URL, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS' });
@@ -73,6 +73,10 @@ async function handle(req: Request, env: Env): Promise<Response> {
         const b: any = await req.json().catch(() => ({}));
         return json(env, await deleteWsPhoto(env, u, String(b.wsId || ''), String(b.path || '')));
       }
+      if (url.pathname === '/api/push/status' && req.method === 'POST') {
+        await staffOf(env, bearer, ['admin']);
+        return json(env, await pushStatus(env));
+      }
       if (url.pathname === '/api/push/test' && req.method === 'POST') {
         const u = await staffOf(env, bearer);
         return json(env, { sent: await testPush(env, u.id) });
@@ -108,6 +112,8 @@ async function handle(req: Request, env: Env): Promise<Response> {
 async function scheduledJobs(event: ScheduledController, env: Env, ctx: ExecutionContext) {
   {
     if (event.cron === '* * * * *') {
+      // 每小时记一次「排程有在跑」，KV 每天写入有上限，所以不每分钟写
+      if (new Date(event.scheduledTime).getUTCMinutes() === 0) ctx.waitUntil(env.KV.put('push:beat', nowIso()).catch(() => undefined));
       ctx.waitUntil(sendPending(env).catch((e) => console.error('push', e)));
     } else if (event.cron === '*/15 * * * *') {
       ctx.waitUntil((async () => {

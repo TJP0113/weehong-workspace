@@ -1288,5 +1288,13 @@
   "改名": ["Rename", "Tukar nama"],
   "已保存电话": ["Phone saved", "Telefon disimpan"],
   "正在找这个顾客的资料…": ["Finding this customer's records…", "Mencari rekod pelanggan ini…"],
-  "正在保存…": ["Saving…", "Menyimpan…"]
+  "正在保存…": ["Saving…", "Menyimpan…"],
+  "检查每个人的通知": ["Check everyone's notifications", "Semak notifikasi semua orang"],
+  "自动发送": ["Automatic sending", "Penghantaran automatik"],
+  "排程": ["Schedule", "Jadual"],
+  "还没有记录（更新后一小时内会出现）": ["No record yet (shows within an hour after the update)", "Belum ada rekod (muncul dalam sejam selepas kemas kini)"],
+  "没有开启": ["Not turned on", "Belum dihidupkan"],
+  "{0} 台设备已开启": ["On for {0} device(s)", "Hidup pada {0} peranti"],
+  "上次有通知没弹出，因为收件人没有在任何设备开启通知：": ["Last time some notifications did not pop up because the recipients have not turned them on on any device:", "Kali terakhir ada notifikasi tidak muncul kerana penerima belum menghidupkannya pada mana-mana peranti:"],
+  "「没有开启」的人收不到弹窗，只会在系统的通知列表看到。请他们在自己的手机打开系统 → 头像 → 显示与语言 → 开启弹窗通知。iPhone 要先「加到主画面」，从主画面打开系统再开启。": ["People marked \"Not turned on\" get no pop-ups; they only see notifications in the system list. Ask them to open the system on their phone → avatar → Display & language → turn on pop-up notifications. On iPhone, first \"Add to Home Screen\" and open the system from the home screen.", "Mereka yang \"Belum dihidupkan\" tidak menerima pop-up, hanya nampak dalam senarai notifikasi sistem. Minta mereka buka sistem di telefon → avatar → Paparan & bahasa → hidupkan notifikasi pop-up. Untuk iPhone, \"Tambah ke Skrin Utama\" dahulu dan buka sistem dari skrin utama."]
 }

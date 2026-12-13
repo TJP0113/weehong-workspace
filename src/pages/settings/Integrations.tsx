@@ -6,6 +6,11 @@ import { API_URL, DEMO } from '../../lib/firebase';
 import { apiRedirect, callApi } from '../../lib/notify';
 import { store, useDoc } from '../../lib/store';
 import { fmtTime } from '../../lib/utils';
+import { NOTIFY_KINDS } from '../../lib/prefs';
+
+interface PushPerson { id: string; name: string; role: string; devices: number; last: string; ios: boolean; off: string[] }
+interface PushStatus { people: PushPerson[]; last: { at: string; notes: number; sent: number; noDevice: string[]; errors: string[] } | null; beat: string | null; waiting: number }
+const ROLE_ZH: Record<string, string> = { admin: '管理员', warehouse: '仓库员', clerk: '文员', mechanic: '维修员', driver: '司机' };
 
 interface Integ {
   autocount?: { configured?: boolean; lastRun?: string; lastSuccess?: string; lastError?: string; counts?: Record<string, number> };
@@ -18,6 +23,12 @@ export default function Integrations() {
   const { toast } = useUi();
   const d = useDoc<Integ>('settings/integrations');
   const [busy, setBusy] = useState('');
+  const [ps, setPs] = useState<PushStatus | null>(null);
+  const check = async () => {
+    setBusy('pcheck');
+    try { setPs(await callApi('/api/push/status')); } catch (e: any) { toast(e.message); }
+    setBusy('');
+  };
   const edit = can('settings.edit');
   const ac = d?.autocount;
   const g = d?.google;
@@ -85,7 +96,36 @@ export default function Integrations() {
         </>)}
         {card('弹窗通知', '手机和电脑的推送通知', 'bell', <Pill tone="green">Firebase Cloud Messaging</Pill>, <>
           <span className="small muted">每个人在“显示与语言”页按“开启弹窗通知”，就会在那台设备收到通知。</span>
-          <div className="chips"><button className="btn ghost sm" type="button" disabled={busy === 'push'} onClick={() => run('push', '/api/push/test', '已发送测试通知，几秒内会弹出')}>发送测试通知给自己</button></div>
+          <div className="chips">
+            <button className="btn ghost sm" type="button" disabled={busy === 'push'} onClick={() => run('push', '/api/push/test', '已发送测试通知，几秒内会弹出')}>发送测试通知给自己</button>
+            {can('users.edit') && <button className="btn ghost sm" type="button" disabled={busy === 'pcheck'} onClick={check}><Icon name="check" />检查每个人的通知</button>}
+          </div>
+          {ps && (
+            <div className="col" style={{ gap: 10 }}>
+              {row('自动发送', ps.last ? `最近一次 ${fmtTime(ps.last.at)}：${ps.last.notes} 条通知，弹出 ${ps.last.sent} 次` : '还没有记录')}
+              {row('排程', ps.beat ? `正常（${fmtTime(ps.beat)} 还在跑）` : '还没有记录（更新后一小时内会出现）')}
+              {ps.waiting > 0 && <span className="small" style={{ color: 'var(--amber-ink)' }}>有 {ps.waiting} 条通知还没发出，排程可能没有在跑</span>}
+              {!!ps.last?.errors.length && <span className="small" style={{ color: 'var(--amber-ink)', overflowWrap: 'anywhere' }}>发送出错：{ps.last.errors.join('；')}</span>}
+              {!!ps.last?.noDevice.length && (
+                <div className="col" style={{ gap: 4 }}>
+                  <span className="small" style={{ color: 'var(--amber-ink)' }}>上次有通知没弹出，因为收件人没有在任何设备开启通知：</span>
+                  {ps.last.noDevice.map((x, i) => <span key={i} className="small muted">· {x}</span>)}
+                </div>
+              )}
+              <div className="pushpeople">
+                {ps.people.sort((a, b) => a.devices - b.devices).map((u) => (
+                  <div key={u.id} className="pprow">
+                    <b>{u.name}</b><span className="small muted">{ROLE_ZH[u.role] || u.role}</span>
+                    <span style={{ marginLeft: 'auto' }}>{u.devices
+                      ? <Pill tone="green">{u.devices} 台设备已开启</Pill>
+                      : <Pill tone="amber">没有开启</Pill>}</span>
+                    {u.off.length > 0 && <span className="small muted" style={{ flexBasis: '100%' }}>自己关掉了：{u.off.map((k) => NOTIFY_KINDS.find((n) => n.key === k)?.label || k).join('、')}</span>}
+                  </div>
+                ))}
+              </div>
+              <span className="small muted">「没有开启」的人收不到弹窗，只会在系统的通知列表看到。请他们在自己的手机打开系统 → 头像 → 显示与语言 → 开启弹窗通知。iPhone 要先「加到主画面」，从主画面打开系统再开启。</span>
+            </div>
+          )}
         </>)}
       </div>
     </>

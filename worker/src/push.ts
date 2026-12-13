@@ -10,13 +10,18 @@ export async function sendPending(env: Env) {
   const tokens = await query(env, 'pushTokens');
   const fcm = await serviceToken(env);
   let sent = 0;
+  const noDevice: string[] = [];
+  const errors: string[] = [];
   for (const n of pending) {
     await patchDoc(env, `notifications/${n.id}`, { pushed: true });
     const to: string = n.to || '';
     const kind = n.kind || 'mine';
     const recipients = (to.endsWith('@role') ? users.filter((u: any) => u.role === to.replace('@role', '')) : users.filter((u: any) => u.id === to))
       .filter((u: any) => !u.notify || u.notify[kind] !== false);
-    for (const t of tokens.filter((x: any) => recipients.some((u: any) => u.id === x.email))) {
+    const mine = tokens.filter((x: any) => recipients.some((u: any) => u.id === x.email));
+    // 收件人都没有在任何设备开启通知：只在系统的通知列表里看得到，不会弹出
+    if (!mine.length) noDevice.push(`${n.title} → ${to.endsWith('@role') ? to.replace('@role', '') : recipients[0]?.name || to}`);
+    for (const t of mine) {
       const link = `${env.APP_URL}${n.href || '/'}`;
       const r = await fetch(`https://fcm.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/messages:send`, {
         method: 'POST',
@@ -30,9 +35,28 @@ export async function sendPending(env: Env) {
       });
       if (r.ok) sent++;
       else if (r.status === 404 || r.status === 400) await deleteDoc(env, `pushTokens/${t.id}`); // token no longer valid
+      else errors.push(`${r.status} ${(await r.text()).slice(0, 120)}`);
     }
   }
+  // 最近一次发送的结果，给「系统整合」页的通知检查用（只在有通知要发时才写）
+  await env.KV.put('push:last', JSON.stringify({ at: nowIso(), notes: pending.length, sent, noDevice: noDevice.slice(0, 12), errors: errors.slice(0, 5) })).catch(() => undefined);
   return sent;
+}
+
+/** 通知检查：每个在职员工开了几台设备、最近一次自动发送的结果、排程是否在跑 */
+export async function pushStatus(env: Env) {
+  const users = await query(env, 'users', [['active', 'EQUAL', true]]);
+  const tokens = await query(env, 'pushTokens');
+  const people = users.map((u: any) => {
+    const mine = tokens.filter((t: any) => t.email === u.id);
+    const last = mine.map((t: any) => t.at || '').sort().pop() || '';
+    const ios = mine.some((t: any) => /iPhone|iPad/.test(t.ua || ''));
+    return { id: u.id, name: u.name || u.id, role: u.role, devices: mine.length, last, ios, off: u.notify ? Object.entries(u.notify).filter(([, v]) => v === false).map(([k]) => k) : [] };
+  });
+  const last = JSON.parse((await env.KV.get('push:last')) || 'null');
+  const beat = await env.KV.get('push:beat');
+  const waiting = (await query(env, 'notifications', [['pushed', 'EQUAL', false]], 50)).length;
+  return { people, last, beat, waiting };
 }
 
 export async function testPush(env: Env, email: string) {
