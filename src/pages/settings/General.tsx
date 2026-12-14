@@ -4,6 +4,7 @@ import { useApp } from '../../lib/app';
 import { store } from '../../lib/store';
 import type { GeneralSettings } from '../../lib/types';
 import { ReadOnlyNote } from './Settings';
+import { WaTemplatesCard } from './WaTemplatesCard';
 
 const list = (s: string) => s.split(/[\n,，]/).map((x) => x.trim()).filter(Boolean);
 
@@ -20,6 +21,7 @@ export default function General() {
     toast('已保存');
   };
   return (
+    <>
     <section className="card">
       <h2>公司与车辆</h2>
       {!edit && <ReadOnlyNote />}
@@ -35,5 +37,7 @@ export default function General() {
       </div>
       {edit && <button className="btn" style={{ alignSelf: 'flex-start' }} type="button" onClick={save}>保存</button>}
     </section>
+    <WaTemplatesCard />
+    </>
   );
 }

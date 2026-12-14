@@ -56,33 +56,47 @@ export const WA_KINDS: { k: WaKind; l: string }[] = [
 ];
 export type WaLang = 'zh' | 'en' | 'ms';
 export const WA_LANGS: { k: WaLang; l: string }[] = [{ k: 'zh', l: '中文' }, { k: 'en', l: 'English' }, { k: 'ms', l: 'Bahasa Melayu' }];
-/** The customer message, in the language the customer reads (not the staff member's screen language). */
-export function waText(i: Inspection, kind: WaKind, lang: WaLang = 'zh') {
+/* 讯息范本：管理员可在「设置 · 公司与车辆」修改；用标记代入资料。
+   {place} 和 {reason} 没资料时整段（连括号 / 标点）不出现。 */
+export const WA_TAGS: { k: string; l: string }[] = [
+  { k: 'customer', l: '顾客名称' }, { k: 'plate', l: '车牌' }, { k: 'expiry', l: '验车到期日' },
+  { k: 'date', l: '预约的验车日' }, { k: 'place', l: '验车地点' }, { k: 'reason', l: '不通过原因' },
+];
+export const WA_DEFAULTS: Record<WaLang, Record<WaKind, string>> = {
+  zh: {
+    expiry: '您好 {customer}，这里是 WEE HONG。您的车辆 {plate} 验车（PUSPAKOM）到期日是 {expiry}。请问您想约哪一天验车？验车前请先把车送到我们工厂做维修 / 保养，保养好后我们再送去验车。',
+    booked: '您好 {customer}，这里是 WEE HONG。{plate} 已在 PUSPAKOM 预约 {date} 验车{place}。请在验车前一两天把车送到我们工厂做维修 / 保养，保养好后我们再送去验车。',
+    pass: '您好 {customer}，这里是 WEE HONG。{plate} 验车已经通过。我们会通知您取车时间，谢谢！',
+    fail: '您好 {customer}，这里是 WEE HONG。{plate} 这次验车不通过{reason}。我们会先进一步维修，再帮您预约复验，日期确定后会通知您。',
+  },
+  en: {
+    expiry: 'Hello {customer}, this is WEE HONG. The PUSPAKOM inspection for your vehicle {plate} is due on {expiry}. Which day would you like to book? Please send the vehicle to our workshop for repair / service first; we will take it for inspection after the service.',
+    booked: 'Hello {customer}, this is WEE HONG. {plate} is booked for PUSPAKOM inspection on {date}{place}. Please send the vehicle to our workshop one or two days before for repair / service; we will take it for inspection after that.',
+    pass: 'Hello {customer}, this is WEE HONG. {plate} has passed the inspection. We will let you know when it is ready for collection. Thank you!',
+    fail: 'Hello {customer}, this is WEE HONG. {plate} did not pass the inspection this time{reason}. We will do further repairs and book a retest, and let you know the date once it is confirmed.',
+  },
+  ms: {
+    expiry: 'Hai {customer}, ini WEE HONG. Pemeriksaan PUSPAKOM untuk kenderaan {plate} tamat pada {expiry}. Hari apa anda mahu tempah? Sila hantar kenderaan ke bengkel kami untuk pembaikan / servis dahulu; selepas servis kami akan bawa untuk pemeriksaan.',
+    booked: 'Hai {customer}, ini WEE HONG. {plate} sudah ditempah untuk pemeriksaan PUSPAKOM pada {date}{place}. Sila hantar kenderaan ke bengkel kami sehari dua sebelum itu untuk pembaikan / servis; selepas itu kami akan bawa untuk pemeriksaan.',
+    pass: 'Hai {customer}, ini WEE HONG. {plate} telah lulus pemeriksaan. Kami akan maklumkan bila boleh diambil. Terima kasih!',
+    fail: 'Hai {customer}, ini WEE HONG. {plate} tidak lulus pemeriksaan kali ini{reason}. Kami akan buat pembaikan lanjut dan tempah pemeriksaan semula, dan maklumkan tarikhnya bila sudah sah.',
+  },
+};
+export type WaTemplates = Partial<Record<`${WaKind}.${WaLang}`, string>>;
+export const waTemplate = (kind: WaKind, lang: WaLang, t?: WaTemplates) => (t?.[`${kind}.${lang}`]?.trim() ? t[`${kind}.${lang}`]! : WA_DEFAULTS[lang][kind]);
+
+/** Puts the inspection's details into a template. */
+export function waFill(tpl: string, i: Pick<Inspection, 'customer' | 'plate' | 'expiry' | 'date' | 'place' | 'history'>, lang: WaLang) {
   const last = (i.history || [])[i.history ? i.history.length - 1 : 0];
-  const place = i.place ? ` (${i.place})` : '';
-  if (lang === 'en') {
-    const hi = `Hello ${i.customer}, this is WEE HONG. `;
-    switch (kind) {
-      case 'expiry': return `${hi}The PUSPAKOM inspection for your vehicle ${i.plate} is due on ${fmtDate(i.expiry)}. Which day would you like to book? Please send the vehicle to our workshop for repair / service first; we will take it for inspection after the service.`;
-      case 'booked': return `${hi}${i.plate} is booked for PUSPAKOM inspection on ${fmtDate(i.date)}${place}. Please send the vehicle to our workshop one or two days before for repair / service; we will take it for inspection after that.`;
-      case 'pass': return `${hi}${i.plate} has passed the inspection. We will let you know when it is ready for collection. Thank you!`;
-      case 'fail': return `${hi}${i.plate} did not pass the inspection this time${last?.note ? `. Reason: ${last.note}` : ''}. We will do further repairs and book a retest, and let you know the date once it is confirmed.`;
-    }
-  }
-  if (lang === 'ms') {
-    const hi = `Hai ${i.customer}, ini WEE HONG. `;
-    switch (kind) {
-      case 'expiry': return `${hi}Pemeriksaan PUSPAKOM untuk kenderaan ${i.plate} tamat pada ${fmtDate(i.expiry)}. Hari apa anda mahu tempah? Sila hantar kenderaan ke bengkel kami untuk pembaikan / servis dahulu; selepas servis kami akan bawa untuk pemeriksaan.`;
-      case 'booked': return `${hi}${i.plate} sudah ditempah untuk pemeriksaan PUSPAKOM pada ${fmtDate(i.date)}${place}. Sila hantar kenderaan ke bengkel kami sehari dua sebelum itu untuk pembaikan / servis; selepas itu kami akan bawa untuk pemeriksaan.`;
-      case 'pass': return `${hi}${i.plate} telah lulus pemeriksaan. Kami akan maklumkan bila boleh diambil. Terima kasih!`;
-      case 'fail': return `${hi}${i.plate} tidak lulus pemeriksaan kali ini${last?.note ? `. Sebab: ${last.note}` : ''}. Kami akan buat pembaikan lanjut dan tempah pemeriksaan semula, dan maklumkan tarikhnya bila sudah sah.`;
-    }
-  }
-  const hi = `您好 ${i.customer}，这里是 WEE HONG。`;
-  switch (kind) {
-    case 'expiry': return `${hi}您的车辆 ${i.plate} 验车（PUSPAKOM）到期日是 ${fmtDate(i.expiry)}。请问您想约哪一天验车？验车前请先把车送到我们工厂做维修 / 保养，保养好后我们再送去验车。`;
-    case 'booked': return `${hi}${i.plate} 已在 PUSPAKOM 预约 ${fmtDate(i.date)} 验车${i.place ? `（${i.place}）` : ''}。请在验车前一两天把车送到我们工厂做维修 / 保养，保养好后我们再送去验车。`;
-    case 'pass': return `${hi}${i.plate} 验车已经通过。我们会通知您取车时间，谢谢！`;
-    case 'fail': return `${hi}${i.plate} 这次验车不通过${last?.note ? `，原因：${last.note}` : ''}。我们会先进一步维修，再帮您预约复验，日期确定后会通知您。`;
-  }
+  const v: Record<string, string> = {
+    customer: i.customer || '', plate: i.plate || '', expiry: i.expiry ? fmtDate(i.expiry) : '', date: i.date ? fmtDate(i.date) : '',
+    place: i.place ? (lang === 'zh' ? `（${i.place}）` : ` (${i.place})`) : '',
+    reason: last?.note ? (lang === 'zh' ? `，原因：${last.note}` : lang === 'ms' ? `. Sebab: ${last.note}` : `. Reason: ${last.note}`) : '',
+  };
+  return tpl.replace(/\{(customer|plate|expiry|date|place|reason)\}/gi, (_, k: string) => v[k.toLowerCase()]);
+}
+
+/** The customer message, in the language the customer reads (not the staff member's screen language). */
+export function waText(i: Inspection, kind: WaKind, lang: WaLang = 'zh', t?: WaTemplates) {
+  return waFill(waTemplate(kind, lang, t), i, lang);
 }

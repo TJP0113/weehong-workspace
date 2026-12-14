@@ -405,6 +405,8 @@ export interface GeneralSettings {
   partCategories: string[];
   /** PUSPAKOM 预约网站（CLERK 在这里预约验车） */
   puspakomUrl?: string;
+  /** WhatsApp 讯息范本（kind.lang → 文字），空的用系统默认 */
+  waTemplates?: Partial<Record<string, string>>;
 }
 
 export type Perm =

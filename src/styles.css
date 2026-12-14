@@ -1613,3 +1613,5 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
 
 /* iPhone：快速点两下会把整页放大，放大后底部导航就像「移了位置」。关掉双击放大（两指放大照样可以） */
 html { touch-action: manipulation; }
+/* WhatsApp 讯息范本预览：像一则对话气泡 */
+.wapreview { white-space: pre-wrap; line-height: 1.55; padding: 12px 14px; border-radius: 16px 16px 16px 4px; background: rgba(255, 255, 255, 0.55); border: 1px solid var(--line2); font-size: 0.93rem; max-width: 560px; }
