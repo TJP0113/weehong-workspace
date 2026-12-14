@@ -143,7 +143,7 @@ export default function RentalDetail() {
           </section>
           <section className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}><h2>每月保养</h2><span className="small muted">{m.provider === 'own' ? `下次 ${fmtDate(m.nextMaintenance)}` : '供应商负责'}</span></div>
-            {m.provider === 'own' && <Link className="btn ghost sm" style={{ alignSelf: 'flex-start' }} to={`/worksheets/new?machine=${m.code}&type=maintenance`}>开保养工作表</Link>}
+            {m.provider === 'own' && can('ws.create') && <Link className="btn ghost sm" style={{ alignSelf: 'flex-start' }} to={`/worksheets/new?machine=${m.code}&type=maintenance`}>开保养工作表</Link>}
             {(maint || []).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).map((w) => <Link key={w.id} to={`/worksheets/${w.id}`} className="sub small" style={{ display: 'flex', justifyContent: 'space-between', textDecoration: 'none' }}><span>{fmtDate(w.createdAt)} · {wsTypesOf(w).includes('prerental') ? '出租前检查' : '保养'}</span><span className="muted">{w.no} ›</span></Link>)}
           </section>
           <section className="card">

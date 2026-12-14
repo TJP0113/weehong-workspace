@@ -218,7 +218,7 @@ function MachineRows({ rows, sort, onSort }: { rows: Machine[]; sort?: SortState
             </>}
             foot={<>
               <Link className="btn" to={`/rentals/${cur.code}`}>{cur.status === 'rented' && can('rent.renew') ? '续租 / 详情' : '查看详情'}</Link>
-              {cur.provider === 'own' && <Link className="btn ghost" to={`/worksheets/new?machine=${cur.code}&type=maintenance`}>开保养工作表</Link>}
+              {cur.provider === 'own' && can('ws.create') && <Link className="btn ghost" to={`/worksheets/new?machine=${cur.code}&type=maintenance`}>开保养工作表</Link>}
             </>}>
             <div>
               <SheetRow k="租给">{cur.client || '—'}</SheetRow>
