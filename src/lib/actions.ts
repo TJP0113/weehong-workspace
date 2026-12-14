@@ -134,6 +134,15 @@ export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: s
   }
 }
 
+/** 文员（或管理员）在「维修完成 / 文员处理中」发现还有问题：退回维修员继续修，原因必填。 */
+export async function returnToMechanic(ws: Worksheet, staff: Staff, note: string) {
+  const t = now();
+  await store.update(`worksheets/${ws.id}`, { status: 'repairing', statusSince: t, updatedAt: t });
+  await store.add(`worksheets/${ws.id}/logs`, { from: ws.status, to: 'repairing', by: staff.id, byName: staff.name, at: t, note: `退回维修员：${note}` });
+  const who: (string | { role: Role })[] = assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
+  await Promise.all(who.map((w) => notify(w, `${ws.no} 被退回`, note, `/worksheets/${ws.id}`, 'red')));
+}
+
 /** The fault / request text split into jobs: one per non-empty line, list markers (1. - •) dropped. */
 export const jobLines = (s: string) => s.split(/\r?\n/).map((l) => l.replace(/^\s*(?:\d+[.)、]|[-•*·])\s*/, '').trim()).filter(Boolean);
 

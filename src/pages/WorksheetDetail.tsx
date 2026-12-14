@@ -33,7 +33,7 @@ import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useInspectionActions } from './Inspections';
 import { stageLabel, stageOf } from '../lib/inspection';
-import { addEntry, addPhoto, changeStatus, deleteWorksheet, deleteWsPhoto, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
+import { addEntry, addPhoto, changeStatus, returnToMechanic, deleteWorksheet, deleteWsPhoto, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
@@ -82,6 +82,8 @@ export default function WorksheetDetail() {
   const siteCancel = useRef(false);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [reviewNote, setReviewNote] = useState('');
+  const [backOpen, setBackOpen] = useState(false);
+  const [backNote, setBackNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [invoicing, setInvoicing] = useState(false);
   const [editTypes, setEditTypes] = useState(false);
@@ -188,6 +190,17 @@ export default function WorksheetDetail() {
     : inspClerk && !inspPassed ? [insp ? `等验车完成（目前：${stageLabel(insp)}）` : '等验车完成'] : [];
   const blockedTitle = inspClerk ? '还不能开单：' : '还不能交给文员：';
   const blocked = blockers.length > 0;
+  // 文员在「维修完成 / 文员处理中」发现还有问题，可以退回维修员
+  const canBack = (ws.status === 'repaired' || ws.status === 'clerk') && (role === 'clerk' || role === 'admin') && can('ws.status');
+  const doBack = async () => {
+    if (!backNote.trim()) { toast('退回请写上原因'); return; }
+    setBusy(true);
+    try {
+      await returnToMechanic(ws, staff!, backNote.trim());
+      setBackOpen(false); setBackNote('');
+      toast('已退回给维修员');
+    } finally { setBusy(false); }
+  };
   const doReview = async (pass: boolean, back: 'mechanic' | 'clerk' = 'mechanic') => {
     if (pass && !(await confirm({ title: `确认结案 ${ws.no}？`, body: '结案后工作表不能再修改，PDF 会存到 Google Drive。', ok: '确认结案' }))) return;
     if (!pass && !reviewNote.trim()) { toast('退回请写上原因'); return; }
@@ -614,13 +627,27 @@ export default function WorksheetDetail() {
       {canNext && !closed && blocked && (
         <div className="actionbar slim noprint" role="status" aria-label="下一步" ref={barSpace}>
           <span className="hint blockers"><span>{blockedTitle}</span>{blockers.map((b) => <b key={b}>{b}</b>)}</span>
+          {canBack && <button className="btn ghost" type="button" disabled={busy} onClick={() => setBackOpen(true)}><Icon name="undo" />退回维修员</button>}
         </div>
       )}
       {canNext && !closed && !blocked && (
         <div className="actionbar noprint" role="region" aria-label="下一步" ref={barSpace}>
           {<span className="hint">{nextOwner ? `按下去会通知${roleLabel(nextOwner)}（手机和电脑弹窗）` : '下一步'}</span>}
+          {canBack && <button className="btn ghost" type="button" disabled={busy} onClick={() => setBackOpen(true)}><Icon name="undo" />退回维修员</button>}
           <button className="btn" type="button" disabled={busy || blocked} onClick={doNext}>{inspClerk ? '开单，交管理员检查' : next![1]}<Icon name="right" /></button>
         </div>
+      )}
+      {backOpen && (
+        <Modal title={`把 ${ws.no} 退回维修员？`} sub="会改回「维修中」，并通知维修员。" onClose={busy ? () => undefined : () => { setBackOpen(false); setBackNote(''); }}>
+          <div className="field">
+            <label htmlFor="back-note">退回原因（必填）</label>
+            <textarea id="back-note" className="input" rows={3} autoFocus value={backNote} onChange={(e) => setBackNote(e.target.value)} placeholder="例如：刹车还有声" />
+          </div>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            <button className="btn ghost" type="button" disabled={busy} onClick={() => { setBackOpen(false); setBackNote(''); }}>取消</button>
+            <button className="btn" type="button" disabled={busy || !backNote.trim()} onClick={doBack}>退回维修员</button>
+          </div>
+        </Modal>
       )}
       {editPart && <EditPartDialog wsId={ws.id} p={editPart} staff={staff!} onClose={() => setEditPart(null)} />}
       {viewer && <PhotoViewer photos={viewer.photos} start={viewer.start} onClose={() => setViewer(null)} />}
