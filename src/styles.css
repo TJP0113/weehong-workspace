@@ -124,8 +124,8 @@ h3 { font-size: 1.05rem; }
 .btn.ghost:hover { background: var(--card); color: var(--ink); }
 .btn.sm { min-height: 38px; padding: 0 12px; border-radius: 10px; font-size: 0.87rem; }
 .btn.danger { background: var(--red); color: #fff; }
-.seg { display: flex; flex-wrap: wrap; padding: 4px; border-radius: 14px; background: var(--input); border: 1px solid var(--line2); }
-.seg button { min-height: 36px; padding: 0 14px; border-radius: 10px; border: 0; background: transparent; color: var(--ink3); font-size: 0.9rem; cursor: pointer; }
+.seg { display: flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 4px; border-radius: 14px; background: var(--input); border: 1px solid var(--line2); }
+.seg button { flex: none; white-space: nowrap; min-height: 36px; padding: 0 14px; border-radius: 10px; border: 0; background: transparent; color: var(--ink3); font-size: 0.9rem; cursor: pointer; }
 .seg button.on { background: var(--nav-on-bg); color: var(--nav-on-ink); font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .choice { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; color: var(--ink2); font-size: 0.93rem; cursor: pointer; }
@@ -1529,9 +1529,11 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
 .calcell .cnum { display: none; }
 
 /* 横向可以滑的一排：藏着内容的那一边淡出 */
-.dseg[data-fr], .setnav[data-fr] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
-.dseg[data-fl], .setnav[data-fl] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
-.dseg[data-fl][data-fr], .setnav[data-fl][data-fr] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+.seg::-webkit-scrollbar { display: none; }
+@media (max-width: 520px) { .seg button { padding: 0 12px; } }
+.seg[data-fr], .dseg[data-fr], .setnav[data-fr] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.seg[data-fl], .dseg[data-fl], .setnav[data-fl] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
+.seg[data-fl][data-fr], .dseg[data-fl][data-fr], .setnav[data-fl][data-fr] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 
 @media (max-width: 760px) {
   /* iPhone 遇到小于 16px 的输入框，一点进去就整页放大：手机上输入框一律 16px */

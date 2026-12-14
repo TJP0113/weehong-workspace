@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useEdgeFade } from '../../components/motion';
 import { Icon } from '../../components/Icon';
 import { ExpandList, Loading, Pill, Two, useUi } from '../../components/ui';
 import { useSort } from '../../lib/useSort';
@@ -17,6 +18,8 @@ export default function Users() {
   const edit = can('users.edit');
   const users = useCollection<Staff>('users', { orderBy: ['name', 'asc'] });
   const [roleTab, setRoleTab] = useState<'all' | Role>('all');
+  const roleSegRef = useRef<HTMLDivElement>(null);
+  useEdgeFade(roleSegRef, roleTab);
   const [f, setF] = useState({ name: '', email: '', phone: '', role: 'mechanic' as Role });
   const [editing, setEditing] = useState<Staff | null>(null);
   const [moving, setMoving] = useState('');
@@ -82,7 +85,7 @@ export default function Users() {
         <section className="card tight">
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, padding: '12px 12px 14px' }}>
             <div className="col" style={{ gap: 6 }}><h2>人员名单</h2><p className="small muted" style={{ margin: 0 }}>{users.filter((u) => u.active).length} 人使用中 · {users.filter((u) => !u.active).length} 人已停用。停用后无法登录，但过去的记录会保留。</p></div>
-            <div className="seg" role="tablist">{([['all', '全部'], ...ROLES.map((r) => [r.key, r.label])] as [string, string][]).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={roleTab === k} className={roleTab === k ? 'on' : ''} onClick={() => setRoleTab(k as any)}>{l}</button>)}</div>
+            <div className="seg" role="tablist" ref={roleSegRef}>{([['all', '全部'], ...ROLES.map((r) => [r.key, r.label])] as [string, string][]).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={roleTab === k} className={roleTab === k ? 'on' : ''} onClick={() => setRoleTab(k as any)}>{l}</button>)}</div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 12px 10px' }}>{sorter.pill}</div>
           <ExpandList rows={list} cols="minmax(0,1.6fr) minmax(0,1fr) minmax(0,0.7fr)" head={['姓名', '角色', '状态']} sortKeys={['name', 'role', 'active']} sort={sorter.sort} onSort={sorter.choose}
