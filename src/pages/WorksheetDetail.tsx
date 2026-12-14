@@ -723,11 +723,11 @@ function TypesDialog({ ws, entries, onClose }: { ws: Worksheet; entries: WsEntry
     let added = 0;
     if (types.includes('inspection') && !before.includes('inspection')) {
       const have = new Set(entries.map((e) => e.tpl).filter(Boolean));
-      const extra = [{ text: '验车服务（PUSPAKOM）', tpl: 'inspection:SERVICE' }, ...checkEntriesFor(types)].filter((x) => !have.has(x.tpl));
+      const extra = checkEntriesFor(types).filter((x) => !have.has(x.tpl));
       await Promise.all(extra.map((x, i) => store.add(`worksheets/${ws.id}/entries`, { ...x, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: new Date(Date.parse(t) + i).toISOString() })));
       added = extra.length;
     }
-    toast(added ? `已改为${types.map(wsTypeLabel).join(' + ')}，并加入「验车服务」维修事项` : `已改为${types.map(wsTypeLabel).join(' + ')}`);
+    toast(added ? `已改为${types.map(wsTypeLabel).join(' + ')}，并加入 ${added} 条检查事项` : `已改为${types.map(wsTypeLabel).join(' + ')}`);
     onClose();
   };
   return (

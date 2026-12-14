@@ -48,8 +48,7 @@ export async function createWorksheet(opts: {
   // the fault / request box: one line = one job (维修事项); times a millisecond apart keep the typed order
   const jobs = jobLines(opts.description || '');
   for (let i = 0; i < jobs.length; i++) await store.add(`worksheets/${id}/entries`, { text: jobs[i], by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + i).toISOString() });
-  // 验车保养工作表：自动加一条「验车服务」（还没判断），和保养事项、更换零件一起列在工作表上
-  if (opts.types.includes('inspection')) await store.add(`worksheets/${id}/entries`, { text: '验车服务（PUSPAKOM）', by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + jobs.length).toISOString(), tpl: 'inspection:SERVICE' });
+  // 验车保养工作表不再自动加「验车服务（PUSPAKOM）」维修事项（验车流程在验车页跟进）
   // 验车保养：加一条「CHECK LIGHTING」维修事项，维修员检查所有灯（✓ 有坏的要换 / ✗ 全部正常）
   const checks = checkEntriesFor(opts.types);
   for (let i = 0; i < checks.length; i++) await store.add(`worksheets/${id}/entries`, { ...checks[i], by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + jobs.length + 1 + i).toISOString() });
