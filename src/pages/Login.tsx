@@ -43,15 +43,103 @@ export default function Login() {
     <Frame>
       <div className="col" style={{ gap: 8 }}>
         <h1 style={{ fontSize: '1.75rem' }}>登录维修工作表系统</h1>
-        <p className="muted" style={{ margin: 0 }}>使用公司发给你的 Google 账号登录。</p>
+        <p className="muted" style={{ margin: 0 }}>用 Google 账号，或用 email + 密码登录。</p>
       </div>
-      <button className="btn big" type="button" style={{ background: '#fff', color: '#1A1A1D' }} onClick={() => signIn().catch((e) => setErr(e.message))}>
+      <button className="btn big" type="button" style={{ background: '#fff', color: '#1A1A1D' }} onClick={() => signIn().catch((e) => setErr(authMsg(e)))}>
         <Icon name="user" size={20} /> 使用 Google 账号登录
       </button>
-      {err && <p style={{ color: 'var(--red-ink)', margin: 0 }}>{err}</p>}
+      {err && <p role="alert" style={{ color: 'var(--red-ink)', margin: 0 }}>{err}</p>}
+      <div className="logindiv" aria-hidden="true"><span>或用 email 登录</span></div>
+      <PasswordLogin />
       <div className="sub" style={{ display: 'flex', gap: 12 }}>
         <Icon name="lock" size={18} style={{ marginTop: 2, color: 'var(--muted)' }} />
-        <span className="small muted" style={{ lineHeight: 1.6 }}>只有管理员加入“人员名单”的 Google 账号才能登录。无法登录请联系管理员。</span>
+        <span className="small muted" style={{ lineHeight: 1.6 }}>只有管理员加入“人员名单”的 email 才能登录。无法登录请联系管理员。</span>
+      </div>
+    </Frame>
+  );
+}
+
+/** Firebase 登录错误换成员工看得懂的话 */
+function authMsg(e: any): string {
+  const c = e?.code || '';
+  if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found') return 'email 或密码不对。第一次用 email 登录，请先按「第一次使用 / 忘记密码」设定密码。';
+  if (c === 'auth/invalid-email') return 'email 格式不对，请检查一下';
+  if (c === 'auth/weak-password') return '密码太短，至少要 6 个字';
+  if (c === 'auth/too-many-requests') return '试太多次了，请过几分钟再试，或按「忘记密码」重设';
+  if (c === 'auth/network-request-failed') return '连不上网络，请检查网络后再试';
+  if (c === 'auth/operation-not-allowed') return '系统还没开启 email + 密码登录，请联系管理员';
+  if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return '';
+  return e?.message || '登录失败，请再试一次';
+}
+
+/** email + 密码：登录；第一次使用就设定密码（寄验证信）；忘记密码寄重设信 */
+function PasswordLogin() {
+  const { signInPassword, setupPassword, resetPassword } = useApp();
+  const [mode, setMode] = useState<'login' | 'setup' | 'reset'>('login');
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const go = (m: typeof mode) => { setMode(m); setErr(''); setMsg(''); setPw(''); setPw2(''); };
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    setErr(''); setMsg('');
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setErr('请输入正确的 email'); return; }
+    if (mode !== 'reset' && pw.length < 6) { setErr('密码至少要 6 个字'); return; }
+    if (mode === 'setup' && pw !== pw2) { setErr('两次输入的密码不一样'); return; }
+    setBusy(true);
+    try {
+      if (mode === 'login') await signInPassword(email, pw);
+      else if (mode === 'setup') setMsg(await setupPassword(email, pw));
+      else { await resetPassword(email); setMsg(`如果 ${email.trim()} 有账号，重设密码的信已经寄出，请打开邮箱按信里的链接。`); }
+    } catch (e) { setErr(authMsg(e)); }
+    setBusy(false);
+  };
+  return (
+    <form className="col" style={{ gap: 12 }} onSubmit={submit} noValidate>
+      {mode !== 'login' && <h2 style={{ fontSize: '1.1rem', margin: 0 }}>{mode === 'setup' ? '第一次使用：设定密码' : '忘记密码'}</h2>}
+      <div className="field"><label htmlFor="lg-e">Email</label>
+        <input id="lg-e" className="input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="例如：ali@gmail.com" /></div>
+      {mode !== 'reset' && <div className="field"><label htmlFor="lg-p">{mode === 'setup' ? '设定密码（至少 6 个字）' : '密码'}</label>
+        <input id="lg-p" className="input" type="password" autoComplete={mode === 'setup' ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} /></div>}
+      {mode === 'setup' && <div className="field"><label htmlFor="lg-p2">再输入一次密码</label>
+        <input id="lg-p2" className="input" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></div>}
+      {err && <p role="alert" style={{ color: 'var(--red-ink)', margin: 0 }}>{err}</p>}
+      {msg && <p role="status" className="sub small" style={{ margin: 0, lineHeight: 1.6 }}>{msg}</p>}
+      <button className="btn big" type="submit" disabled={busy}>
+        {busy ? '请稍候…' : mode === 'login' ? '登录' : mode === 'setup' ? '设定密码并寄验证信' : '寄重设密码的信'}
+      </button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        {mode === 'login'
+          ? <><button className="linkbtn lglink" type="button" onClick={() => go('setup')}>第一次使用</button><button className="linkbtn lglink" type="button" onClick={() => go('reset')}>忘记密码</button></>
+          : <button className="linkbtn lglink" type="button" onClick={() => go('login')}>返回登录</button>}
+      </div>
+    </form>
+  );
+}
+
+/** 用 email + 密码设了账号，但还没点验证信 */
+export function VerifyEmail() {
+  const { authUser, resendVerify, recheckVerify, signOut } = useApp();
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <Frame>
+      <div className="col" style={{ gap: 8 }}>
+        <h1 style={{ fontSize: '1.6rem' }}>请先验证你的 email</h1>
+        <p className="muted" style={{ margin: 0, lineHeight: 1.6 }}>验证信已经寄到 <b style={{ color: 'var(--ink)' }}>{authUser?.email}</b>。打开邮箱，点信里的链接，再回来按下面的按钮。找不到信的话，看一下垃圾邮件。</p>
+      </div>
+      <button className="btn big" type="button" disabled={busy} onClick={async () => {
+        setBusy(true); setMsg('');
+        try { if (!(await recheckVerify())) setMsg('还没有验证。请先点验证信里的链接，再按一次。'); } catch (e: any) { setMsg(e.message); }
+        setBusy(false);
+      }}>我已经验证了</button>
+      {msg && <p role="status" className="small" style={{ margin: 0, color: 'var(--amber-ink)' }}>{msg}</p>}
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <button className="btn ghost" type="button" onClick={async () => { try { await resendVerify(); setMsg('已再寄一次验证信'); } catch (e: any) { setMsg(authMsg(e) || e.message); } }}>再寄一次验证信</button>
+        <button className="btn ghost" type="button" onClick={() => signOut()}>换一个账号</button>
       </div>
     </Frame>
   );
@@ -63,7 +151,7 @@ export function NoAccess() {
     <Frame>
       <div className="col" style={{ gap: 8 }}>
         <h1 style={{ fontSize: '1.6rem' }}>这个账号还没有权限</h1>
-        <p className="muted" style={{ margin: 0, lineHeight: 1.6 }}><b style={{ color: 'var(--ink)' }}>{authUser?.email}</b> 不在人员名单里，或已被停用。请管理员到“设置 · 人员与角色”加入这个 Google 账号。</p>
+        <p className="muted" style={{ margin: 0, lineHeight: 1.6 }}><b style={{ color: 'var(--ink)' }}>{authUser?.email}</b> 不在人员名单里，或已被停用。请管理员到“设置 · 人员与角色”加入这个 email。</p>
       </div>
       <button className="btn ghost" type="button" onClick={() => signOut()}>换一个账号</button>
     </Frame>

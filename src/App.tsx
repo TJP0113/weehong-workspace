@@ -6,7 +6,7 @@ import MaintenancePage from './pages/MaintenancePage';
 import { Loading } from './components/ui';
 import { useApp } from './lib/app';
 import { lazyPage } from './lib/lazyPage';
-import Login, { NoAccess } from './pages/Login';
+import Login, { NoAccess, VerifyEmail } from './pages/Login';
 
 const Board = lazyPage(() => import('./pages/Board'));
 const CalendarPage = lazyPage(() => import('./pages/CalendarPage'));
@@ -32,6 +32,7 @@ export default function App() {
   const loc = useLocation();
   if (!ready) return <Loading page />;
   if (!authUser) return <Login />;
+  if (!authUser.verified) return <VerifyEmail />;
   if (!staff) return <NoAccess />;
   // 维护模式：管理员以外只看到维护页面（数据库规则也同样挡住读写）
   if (maintenance.on && staff.role !== 'admin') return <MaintenancePage />;

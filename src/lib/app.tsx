@@ -1,4 +1,4 @@
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut as fbSignOut, type User } from 'firebase/auth';
+import { createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut as fbSignOut, type User } from 'firebase/auth';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_FIELDS, DEFAULT_GENERAL, DEFAULT_PERMISSIONS, DEFAULT_POSITIONS, DEFAULT_STATUSES } from './defaults';
 import { DEMO, auth } from './firebase';
@@ -9,7 +9,8 @@ import { now } from './utils';
 
 interface AppCtx {
   ready: boolean;
-  authUser: { email: string; name: string } | null;
+  /** verified: email 已验证（Google 账号一定是；email + 密码要点过验证信） */
+  authUser: { email: string; name: string; verified: boolean } | null;
   staff: Staff | null; // null = signed in but not on the staff list
   role: Role | null;
   can: (p: Perm) => boolean;
@@ -24,6 +25,16 @@ interface AppCtx {
   maintenance: Maintenance;
   signIn: (demoEmail?: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** email + 密码登录 */
+  signInPassword: (email: string, password: string) => Promise<void>;
+  /** 第一次用 email 登录：设定密码并寄验证信；这个 email 已经有账号（例如用过 Google 登录）就改寄「设定密码」的信。回传要给用户看的说明 */
+  setupPassword: (email: string, password: string) => Promise<string>;
+  /** 忘记密码：寄重设密码的信 */
+  resetPassword: (email: string) => Promise<void>;
+  /** 再寄一次验证信 */
+  resendVerify: () => Promise<void>;
+  /** 点完验证信回来：重新读取账号状态 */
+  recheckVerify: () => Promise<boolean>;
 }
 const Ctx = createContext<AppCtx>(null as any);
 export const useApp = () => useContext(Ctx);
@@ -42,30 +53,32 @@ function withSystemStatuses(list: StatusDef[]) {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [authUser, setAuthUser] = useState<{ email: string; name: string } | null>(null);
+  const [authUser, setAuthUser] = useState<{ email: string; name: string; verified: boolean } | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
     if (DEMO) {
       const e = sessionStorage.getItem(DEMO_KEY);
-      setAuthUser(e ? { email: e, name: e } : null);
+      setAuthUser(e ? { email: e, name: e, verified: true } : null);
       setAuthReady(true);
       return;
     }
     return onAuthStateChanged(auth!, (u: User | null) => {
-      setAuthUser(u?.email ? { email: u.email.toLowerCase(), name: u.displayName || u.email } : null);
+      setAuthUser(u?.email ? { email: u.email.toLowerCase(), name: u.displayName || u.email, verified: u.emailVerified } : null);
       setAuthReady(true);
     });
   }, []);
 
-  const staffDoc = useDoc<Staff>(authUser ? `users/${authUser.email}` : null);
-  const sFields = useDoc<{ list: FieldDef[] }>(authUser ? 'settings/fields' : null);
-  const sStatuses = useDoc<{ list: StatusDef[] }>(authUser ? 'settings/statuses' : null);
-  const sPositions = useDoc<{ list: PositionGroup[] }>(authUser ? 'settings/positions' : null);
-  const sPerms = useDoc<Permissions>(authUser ? 'settings/permissions' : null);
-  const sGeneral = useDoc<GeneralSettings>(authUser ? 'settings/general' : null);
-  const sMaint = useDoc<Maintenance>(authUser ? 'settings/maintenance' : null);
-  const sUoms = useDoc<{ list: string[] }>(authUser ? 'settings/uoms' : null);
+  // email 还没验证：数据库一律不让读，先不读，免得一堆「没有权限」
+  const okUser = authUser?.verified ? authUser : null;
+  const staffDoc = useDoc<Staff>(okUser ? `users/${okUser.email}` : null);
+  const sFields = useDoc<{ list: FieldDef[] }>(okUser ? 'settings/fields' : null);
+  const sStatuses = useDoc<{ list: StatusDef[] }>(okUser ? 'settings/statuses' : null);
+  const sPositions = useDoc<{ list: PositionGroup[] }>(okUser ? 'settings/positions' : null);
+  const sPerms = useDoc<Permissions>(okUser ? 'settings/permissions' : null);
+  const sGeneral = useDoc<GeneralSettings>(okUser ? 'settings/general' : null);
+  const sMaint = useDoc<Maintenance>(okUser ? 'settings/maintenance' : null);
+  const sUoms = useDoc<{ list: string[] }>(okUser ? 'settings/uoms' : null);
   // 维护开关读不到（例如规则还没部署）就当作没开，不能让系统卡在载入
   const maintFailed = useReadErrors().some((e) => e.path === 'settings/maintenance');
   const maintOn = !!sMaint?.on;
@@ -96,7 +109,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const permissions = { ...DEFAULT_PERMISSIONS, ...(sPerms || {}) } as Permissions;
     const role = staff?.role ?? null;
     return {
-      ready: authReady && (!authUser || (staffDoc !== undefined && (sMaint !== undefined || maintFailed))),
+      ready: authReady && (!okUser || (staffDoc !== undefined && (sMaint !== undefined || maintFailed))),
       authUser,
       staff,
       role,
@@ -111,12 +124,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
       async signIn(demoEmail) {
         if (DEMO) {
           sessionStorage.setItem(DEMO_KEY, demoEmail!);
-          setAuthUser({ email: demoEmail!, name: demoEmail! });
+          setAuthUser({ email: demoEmail!, name: demoEmail!, verified: true });
           return;
         }
         const p = new GoogleAuthProvider();
         p.setCustomParameters({ prompt: 'select_account' });
         await signInWithPopup(auth!, p);
+      },
+      async signInPassword(email, password) {
+        await signInWithEmailAndPassword(auth!, email.trim(), password);
+      },
+      async setupPassword(email, password) {
+        const e = email.trim();
+        try {
+          const cred = await createUserWithEmailAndPassword(auth!, e, password);
+          await sendEmailVerification(cred.user, { url: window.location.origin });
+          return `已寄验证信到 ${e}，请打开邮箱点信里的链接，再回来按「我已经验证了」。`;
+        } catch (x: any) {
+          if (x?.code !== 'auth/email-already-in-use') throw x;
+          await sendPasswordResetEmail(auth!, e, { url: window.location.origin });
+          return `${e} 已经有账号（可能用过 Google 登录）。已寄「设定密码」的信，点信里的链接设定密码后，就能用 email + 密码登录。`;
+        }
+      },
+      async resetPassword(email) {
+        await sendPasswordResetEmail(auth!, email.trim(), { url: window.location.origin });
+      },
+      async resendVerify() {
+        if (auth?.currentUser) await sendEmailVerification(auth.currentUser, { url: window.location.origin });
+      },
+      async recheckVerify() {
+        const u = auth?.currentUser;
+        if (!u) return false;
+        await u.reload();
+        if (!u.emailVerified) return false;
+        await u.getIdToken(true); // 新的登录凭证才带着「已验证」，数据库规则才会放行
+        setAuthUser({ email: u.email!.toLowerCase(), name: u.displayName || u.email!, verified: true });
+        retryReads();
+        return true;
       },
       async signOut() {
         if (DEMO) { sessionStorage.removeItem(DEMO_KEY); setAuthUser(null); return; }

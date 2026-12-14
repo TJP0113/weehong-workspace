@@ -1603,3 +1603,8 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
 .pushpeople .pprow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 14px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line); }
 /* 仓库列表：最后修改的人和时间 */
 .lastmod { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+
+/* 登录页：Google 和 email 两种登录之间的分隔线 */
+.logindiv { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.85rem; }
+.logindiv::before, .logindiv::after { content: ''; flex: 1; height: 1px; background: var(--line2); }
+.linkbtn.lglink { margin-left: 0; min-height: 44px; font-size: 0.95rem; }
