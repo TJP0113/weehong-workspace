@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DONE_KEEP_DAYS } from '../lib/defaults';
 import { t } from '../lib/i18n';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
@@ -26,7 +27,7 @@ export default function Transport() {
   const [params, setParams] = useSearchParams();
   const t0 = today();
   const [tab, setTab] = useBackState<'week' | 'today' | 'done'>('trip.tab', 'week');
-  const trips = useCollection<Trip>('trips', tab === 'done' ? { where: [['status', '==', 'done']], orderBy: ['date', 'desc'], limit: 50 } : { where: [['date', '>=', tab === 'today' ? t0 : addDays(t0, -1)], ['date', '<=', tab === 'today' ? t0 : addDays(t0, 7)]] });
+  const trips = useCollection<Trip>('trips', tab === 'done' ? { where: [['status', '==', 'done'], ['date', '>=', addDays(t0, -DONE_KEEP_DAYS)]], orderBy: ['date', 'desc'] } : { where: [['date', '>=', tab === 'today' ? t0 : addDays(t0, -1)], ['date', '<=', tab === 'today' ? t0 : addDays(t0, 7)]] });
   const [sel, setSel] = useState<string | null>(null);
   const [newTrip, setNewTrip] = useState<TripStop | null | false>(false);
   const [addStop, setAddStop] = useState(false);
@@ -72,7 +73,7 @@ export default function Transport() {
         ]} />}
       />
       <DarkZone label="行程" bar={<>
-        <DSeg value={tab} onChange={(k) => { setTab(k); setSel(null); }} tabs={[{ k: 'week', l: '本周' }, { k: 'today', l: '今天' }, { k: 'done', l: '已完成' }]} />
+        <DSeg value={tab} onChange={(k) => { setTab(k); setSel(null); }} tabs={[{ k: 'week', l: '本周' }, { k: 'today', l: '今天' }, { k: 'done', l: `近 ${DONE_KEEP_DAYS} 天完成` }]} />
         {sorter.pill}
         {edit && <LimeAdd onClick={() => setNewTrip(null)} label="新增行程" />}
       </>}>

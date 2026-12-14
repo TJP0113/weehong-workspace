@@ -18,7 +18,7 @@ import { NOTIFY_DAYS, plateKey, type FleetCar } from '../lib/fleet';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
 import { changeStatus, logChange, shrink } from '../lib/actions';
-import { HOLD_STATES } from '../lib/defaults';
+import { DONE_KEEP_DAYS, HOLD_STATES } from '../lib/defaults';
 import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPhone } from '../lib/customers';
 import { CustomerInput } from '../components/CustomerInput';
 import { FleetView } from './InspFleet';
@@ -30,7 +30,7 @@ import { addMonths, daysBetween, fmtDate, fmtMD, includesAny, now, relDay, statu
 export const RESULT: Record<string, [string, Tone]> = { unbooked: ['未预约', 'grey'], booked: ['待验车', 'blue'], pass: ['通过', 'green'], fail: ['不通过', 'red'] };
 const READY = ['repaired', 'clerk', 'review', 'closed'];
 const SOON = 30;
-const DONE_DAYS = 3; // finished inspections drop off the list after this many days // days before 验车到期日 that a vehicle shows up as 即将到期
+const DONE_DAYS = DONE_KEEP_DAYS; // finished inspections drop off the list after this many days // days before 验车到期日 that a vehicle shows up as 即将到期
 
 export function useInspectionActions() {
   const { staff, statuses } = useApp();

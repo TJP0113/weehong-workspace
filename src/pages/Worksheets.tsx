@@ -10,7 +10,8 @@ import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { useCollection, useCount } from '../lib/store';
 import { WS_TYPES, wsTypesOf, type Worksheet } from '../lib/types';
-import { daysSince, includesAny, today } from '../lib/utils';
+import { addDays, daysSince, includesAny, today } from '../lib/utils';
+import { DONE_KEEP_DAYS } from '../lib/defaults';
 
 export default function Worksheets() {
   const { can, general } = useApp();
@@ -18,9 +19,8 @@ export default function Worksheets() {
   const [q, setQ] = useState('');
   const [typeF, setTypeF] = useState('');
   const openRows = useCollection<Worksheet>('worksheets', { where: [['status', '!=', 'closed']] });
-  // closed worksheets: only read when that tab is open, newest 48 first (older ones via 显示更多 or search)
-  const [more, setMore] = useState(1);
-  const closedRows = useCollection<Worksheet>(tab === 'closed' ? 'worksheets' : null, { where: [['status', '==', 'closed']], orderBy: ['updatedAt', 'desc'], limit: 48 * more });
+  // 已结案：只列近 3 天结案的（更早的用顶部搜索或顾客页找）
+  const closedRows = useCollection<Worksheet>(tab === 'closed' ? 'worksheets' : null, { where: [['status', '==', 'closed'], ['updatedAt', '>=', addDays(today(), -DONE_KEEP_DAYS)]], orderBy: ['updatedAt', 'desc'] });
   const monthClosed = useCount('worksheets', { where: [['status', '==', 'closed'], ['updatedAt', '>=', `${new Date().toISOString().slice(0, 7)}-01`]] });
   const rows = tab === 'open' ? openRows : closedRows;
   const list = (rows || []).filter((w) => (!typeF || wsTypesOf(w).includes(typeF as any)) && includesAny([w.no, w.plate, w.customer, w.model, w.serial], q)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
@@ -41,17 +41,17 @@ export default function Worksheets() {
         ]} />}
       />
       <DarkZone label="工作表列表" bar={<>
-        <DSeg value={tab} onChange={(k) => { setTab(k); reset(); }} tabs={[{ k: 'open', l: '进行中', n: o.length }, { k: 'closed', l: '已结案' }]} />
+        <DSeg value={tab} onChange={(k) => { setTab(k); reset(); }} tabs={[{ k: 'open', l: '进行中', n: o.length }, { k: 'closed', l: `近 ${DONE_KEEP_DAYS} 天结案` }]} />
         <FSelect label="类型" value={typeF} onChange={(v) => { setTypeF(v); reset(); }} all="全部类型" options={WS_TYPES.map((t) => ({ v: t.key, l: t.label }))} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="搜索车牌、顾客、工作表号" />
         {sorter.pill}
         {can('ws.create') && <LimeAdd to="/worksheets/new" label="新建工作表" />}
         {pager}
-        {tab === 'closed' && (closedRows?.length || 0) >= 48 * more && <button className="dbtn wide" type="button" onClick={() => setMore(more + 1)}>读取更早的</button>}
       </>}>
-        {!rows ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的工作表</p> : (
+        {!rows ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>{tab === 'closed' ? `近 ${DONE_KEEP_DAYS} 天没有结案的工作表` : '没有符合的工作表'}</p> : (
           <><WsRows rows={shown} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} />{moreBtn}</>
         )}
+        {tab === 'closed' && <p className="kd small" style={{ margin: '12px 0 0' }}>结案超过 {DONE_KEEP_DAYS} 天的工作表不在这里列出，资料都还在：用最上面的搜索（车牌、单号、顾客），或打开顾客页查看。</p>}
       </DarkZone>
     </>
   );

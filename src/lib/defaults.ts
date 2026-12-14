@@ -76,3 +76,6 @@ export const DEFAULT_PERMISSIONS: Permissions = {
   'settings.edit': ['admin'],
   'users.edit': ['admin'],
 };
+
+/** 完成的事项（结案工作表、完成的验车、行程）在列表里只留这么多天；资料不删，搜索和顾客页还找得到 */
+export const DONE_KEEP_DAYS = 3;

@@ -1509,5 +1509,9 @@
   "退回原因（必填）": ["Reason for returning (required)", "Sebab dikembalikan (wajib)"],
   "例如：刹车还有声": ["e.g. brakes still squeak", "cth. brek masih berbunyi"],
   "拿验车 QR Code": ["Get inspection QR code", "Dapatkan kod QR pemeriksaan"],
-  "验车 QR Code 网址（验车「拿验车 QR Code」按钮会开这个网址；空白就开上面的预约网站）": ["Inspection QR code address (the “Get inspection QR code” button opens this; empty = the booking site above)", "Alamat kod QR pemeriksaan (butang “Dapatkan kod QR pemeriksaan” membuka ini; kosong = laman tempahan di atas)"]
+  "验车 QR Code 网址（验车「拿验车 QR Code」按钮会开这个网址；空白就开上面的预约网站）": ["Inspection QR code address (the “Get inspection QR code” button opens this; empty = the booking site above)", "Alamat kod QR pemeriksaan (butang “Dapatkan kod QR pemeriksaan” membuka ini; kosong = laman tempahan di atas)"],
+  "近 {0} 天结案": ["Closed in last {0} days", "Ditutup {0} hari lalu"],
+  "近 {0} 天没有结案的工作表": ["No job sheets closed in the last {0} days", "Tiada helaian ditutup dalam {0} hari lalu"],
+  "结案超过 {0} 天的工作表不在这里列出，资料都还在：用最上面的搜索（车牌、单号、顾客），或打开顾客页查看。": ["Job sheets closed more than {0} days ago aren't listed here, but they're all kept: use the search at the top (plate, job no., customer) or open the customer's page.", "Helaian yang ditutup lebih {0} hari lalu tidak disenaraikan di sini, tetapi semuanya disimpan: guna carian di atas (plat, no. kerja, pelanggan) atau buka halaman pelanggan."],
+  "近 {0} 天完成": ["Done in last {0} days", "Selesai {0} hari lalu"]
 }
