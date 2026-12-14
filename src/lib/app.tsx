@@ -80,7 +80,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const sMaint = useDoc<Maintenance>(okUser ? 'settings/maintenance' : null);
   const sUoms = useDoc<{ list: string[] }>(okUser ? 'settings/uoms' : null);
   // 维护开关读不到（例如规则还没部署）就当作没开，不能让系统卡在载入
-  const maintFailed = useReadErrors().some((e) => e.path === 'settings/maintenance');
+  const readErrs = useReadErrors();
+  const maintFailed = readErrs.some((e) => e.path === 'settings/maintenance');
+  // 权限设定还没读到前不显示页面：不然会先用默认权限（例如文员没有「新建工作表」），慢的手机上按钮会时有时无
+  const permsFailed = readErrs.some((e) => e.path === 'settings/permissions');
   const maintOn = !!sMaint?.on;
   // 维护结束：刚才被拒绝的读取全部重试
   useEffect(() => { if (!maintOn) retryReads(); }, [maintOn]);
@@ -109,7 +112,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const permissions = { ...DEFAULT_PERMISSIONS, ...(sPerms || {}) } as Permissions;
     const role = staff?.role ?? null;
     return {
-      ready: authReady && (!okUser || (staffDoc !== undefined && (sMaint !== undefined || maintFailed))),
+      ready: authReady && (!okUser || (staffDoc !== undefined && (sMaint !== undefined || maintFailed) && (!staffDoc || sPerms !== undefined || permsFailed))),
       authUser,
       staff,
       role,
