@@ -21,7 +21,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { useApp } from '../lib/app';
 import { useCollection, useDoc } from '../lib/store';
-import { locationLabel, needsSite, wsTypesLabel, type Part, type Worksheet, type WsEntry, type WsPart } from '../lib/types';
+import { locationLabel, needsSite, wsTypesLabel, type Part, type Worksheet, type WsEntry, type WsLog, type WsPart, type Staff } from '../lib/types';
 import { fmtDate, today } from '../lib/utils';
 
 export default function PrintWorksheet() {
@@ -34,6 +34,20 @@ export default function PrintWorksheet() {
   const ws = useDoc<Worksheet>(`worksheets/${id}`);
   const parts = useCollection<WsPart>(`worksheets/${id}/parts`);
   const entries = useCollection<WsEntry>(`worksheets/${id}/entries`, { orderBy: ['at', 'asc'] });
+  // 维修员签名栏：写最后一个动过这张工作表的维修员（改状态、写 / 改维修事项、打勾打叉），没有就用派工的人
+  const logs = useCollection<WsLog>(`worksheets/${id}/logs`);
+  const mechanics = useCollection<Staff>('users', { where: [['role', '==', 'mechanic']] });
+  const lastMech = (() => {
+    const ids = new Set((mechanics || []).map((m) => m.id));
+    const names = new Set((mechanics || []).map((m) => m.name));
+    const hits: [string, string][] = [];
+    (logs || []).forEach((l) => { if (ids.has(l.by)) hits.push([l.at, l.byName]); });
+    (entries || []).forEach((e) => {
+      if (e.role === 'mechanic') hits.push([e.editedAt || e.at, e.byName]);
+      if (e.needBy && e.needAt && names.has(e.needBy)) hits.push([e.needAt, e.needBy]);
+    });
+    return hits.sort((a, b) => (a[0] < b[0] ? 1 : -1))[0]?.[1] || '';
+  })();
   // only the catalogue entries of the parts on this worksheet (for grouping by category)
   const codes = [...new Set((parts || []).map((p) => p.code).filter(Boolean))].sort();
   const cat1 = useCollection<Part>(parts ? (codes.length ? 'parts' : null) : null, { where: [['code', 'in', codes.slice(0, 30)]] });
@@ -150,7 +164,7 @@ export default function PrintWorksheet() {
           <section>
             <div className="jsp-band">签名 SIGNATURES</div>
             <div className="jsp-pad jsp-signs">
-              {[['维修员 Mechanic', ws.assigneeName || ''], ['文员 Clerk', ws.remark ? ws.remarkBy || '' : ''], ['检查 Checked by', '']].map(([k, v]) => (
+              {[['维修员 Mechanic', lastMech || ws.assigneeName || ''], ['文员 Clerk', ws.remark ? ws.remarkBy || '' : ''], ['检查 Checked by', '']].map(([k, v]) => (
                 <div key={k}><span className="line">{v}</span><span>{k}</span></div>
               ))}
             </div>
