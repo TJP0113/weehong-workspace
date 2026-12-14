@@ -1,3 +1,4 @@
+import { roleLabel } from '../../lib/types';
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { Banner, Pill, Switch, useUi } from '../../components/ui';
@@ -10,7 +11,6 @@ import { NOTIFY_KINDS } from '../../lib/prefs';
 
 interface PushPerson { id: string; name: string; role: string; devices: number; last: string; ios: boolean; off: string[] }
 interface PushStatus { people: PushPerson[]; last: { at: string; notes: number; sent: number; noDevice: string[]; errors: string[] } | null; beat: string | null; waiting: number }
-const ROLE_ZH: Record<string, string> = { admin: '管理员', warehouse: '仓库员', clerk: '文员', mechanic: '维修员', driver: '司机' };
 
 interface Integ {
   autocount?: { configured?: boolean; lastRun?: string; lastSuccess?: string; lastError?: string; counts?: Record<string, number> };
@@ -41,9 +41,9 @@ export default function Integrations() {
   };
   const card = (title: string, sub: string, icon: string, status: React.ReactNode, children: React.ReactNode) => (
     <section className="card">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px 14px', flexWrap: 'wrap' }}>
         <span style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--card)', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name={icon} size={20} /></span>
-        <div className="col" style={{ gap: 3, flex: 1 }}><h2 style={{ fontSize: '1.05rem' }}>{title}</h2><span className="k">{sub}</span></div>
+        <div className="col" style={{ gap: 3, flex: '1 1 160px', minWidth: 0 }}><h2 style={{ fontSize: '1.05rem' }}>{title}</h2><span className="k">{sub}</span></div>
         {status}
       </div>
       {children}
@@ -115,7 +115,7 @@ export default function Integrations() {
               <div className="pushpeople">
                 {ps.people.sort((a, b) => a.devices - b.devices).map((u) => (
                   <div key={u.id} className="pprow">
-                    <b>{u.name}</b><span className="small muted">{ROLE_ZH[u.role] || u.role}</span>
+                    <b>{u.name}</b><span className="small muted">{roleLabel(u.role)}</span>
                     <span style={{ marginLeft: 'auto' }}>{u.devices
                       ? <Pill tone="green">{u.devices} 台设备已开启</Pill>
                       : <Pill tone="amber">没有开启</Pill>}</span>

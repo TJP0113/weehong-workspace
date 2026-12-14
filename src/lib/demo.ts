@@ -158,7 +158,7 @@ export function demoSeed(): Record<string, any> {
   n('n1', 'clerk@role', 'JS-2026-0138 轮到你处理', '黄志明已完成维修 · 顺通货运 · JTA 1182', '/worksheets/w138', 'blue', -1);
   n('n2', 'mechanic@role', 'JQT 1408 明天复验', '今天要完成 JS-2026-0151', '/worksheets/w151', 'amber', 0);
   n('n3', 'admin@role', '2 张工作表等你检查', 'JS-2026-0133', '/worksheets/w133', 'amber', 0);
-  n('n4', 'warehouse@role', 'JS-2026-0136 零件不足，需要订货', '液压油管 · 南方机械租赁 · 到货后在工作表标为已领料', '/worksheets/w136', 'amber', 0);
+  n('n4', 'warehouse@role', 'JS-2026-0136 零件不足，需要订货', '液压油管 · 南方机械租赁 · 备好后在工作表标为已备好', '/worksheets/w136', 'amber', 0);
   addSearchFields(D);
   if (typeof localStorage !== 'undefined' && localStorage.getItem('weehong-demo-big') === '1') addBigData(D);
   return D;
