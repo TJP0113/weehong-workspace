@@ -78,14 +78,19 @@ export default function Rentals() {
         </>}
         side={<>
           <section className="card" aria-label="7 天内到期">
-            <h2>7 天内到期</h2>
-            {ending.length === 0 ? <p className="k" style={{ margin: 0 }}>7 天内没有租期到期的机械</p> : ending.map((m) => (
-              <div key={m.code} style={{ display: 'flex', alignItems: 'center', gap: 12, paddingTop: 8, borderTop: '1px solid var(--sep)' }}>
-                <b className="bigone num" style={{ width: 40, fontSize: '1.9rem' }}>{daysBetween(t0, m.rentEnd!)}</b>
-                <div className="two" style={{ flex: 1 }}><b className="ell">{m.code} · {m.name}</b><span className="ell">{m.client} · {fmtMD(m.rentEnd)}</span></div>
-                {can('rent.renew') && <Link className="btn sm" to={`/rentals/${m.code}`}>续租</Link>}
+            <h2>7 天内到期{ending.length > 0 && <span className="k" style={{ fontWeight: 500, marginLeft: 8 }}>{ending.length} 台</span>}</h2>
+            {ending.length === 0 ? <p className="k" style={{ margin: 0 }}>7 天内没有租期到期的机械</p> : (
+              // 固定显示 5 项，其余在框里往下滑
+              <div className={`duelist ${ending.length > 5 ? 'more' : ''}`} tabIndex={ending.length > 5 ? 0 : undefined} role={ending.length > 5 ? 'region' : undefined} aria-label={ending.length > 5 ? '7 天内到期的机械，可以往下滑' : undefined}>
+                {ending.map((m) => (
+                  <div key={m.code} className="duerow">
+                    <b className="bigone num" style={{ width: 40, fontSize: '1.9rem' }}>{daysBetween(t0, m.rentEnd!)}</b>
+                    <div className="two" style={{ flex: 1, minWidth: 0 }}><b className="ell">{m.code} · {m.name}</b><span className="ell">{m.client} · {fmtMD(m.rentEnd)}</span></div>
+                    {can('rent.renew') && <Link className="btn sm" to={`/rentals/${m.code}`}>续租</Link>}
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </section>
           <GlassStat title="机队状况" items={[
             { n: n('rented'), unit: '台', label: '在出租', swatch: 'var(--fl-rented)', onClick: () => { setView('machines'); setTab('rented'); reset(); }, on: tab === 'rented' },

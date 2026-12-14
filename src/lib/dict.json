@@ -1513,5 +1513,6 @@
   "近 {0} 天结案": ["Closed in last {0} days", "Ditutup {0} hari lalu"],
   "近 {0} 天没有结案的工作表": ["No job sheets closed in the last {0} days", "Tiada helaian ditutup dalam {0} hari lalu"],
   "结案超过 {0} 天的工作表不在这里列出，资料都还在：用最上面的搜索（车牌、单号、顾客），或打开顾客页查看。": ["Job sheets closed more than {0} days ago aren't listed here, but they're all kept: use the search at the top (plate, job no., customer) or open the customer's page.", "Helaian yang ditutup lebih {0} hari lalu tidak disenaraikan di sini, tetapi semuanya disimpan: guna carian di atas (plat, no. kerja, pelanggan) atau buka halaman pelanggan."],
-  "近 {0} 天完成": ["Done in last {0} days", "Selesai {0} hari lalu"]
+  "近 {0} 天完成": ["Done in last {0} days", "Selesai {0} hari lalu"],
+  "7 天内到期的机械，可以往下滑": ["Machines due within 7 days, scroll for more", "Mesin tamat dalam 7 hari, skrol untuk lagi"]
 }

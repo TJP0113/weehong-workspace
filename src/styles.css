@@ -1619,3 +1619,8 @@ html { touch-action: manipulation; }
 .btn.ghost.danger { background: transparent; color: var(--red-ink); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
 .wsmore .menu .btn.danger { color: #B42318; background: rgba(180, 35, 24, 0.06); border-color: rgba(180, 35, 24, 0.2); }
 .iconbtn.danger:hover, .iconbtn.danger:focus-visible { color: #fff; background: var(--red); border-color: var(--red); }
+/* 租赁「7 天内到期」：固定显示 5 项，其余在框里滑；底部淡出提示还有 */
+.duelist { --due-row: 62px; display: flex; flex-direction: column; max-height: calc(var(--due-row) * 5); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.duelist .duerow { display: flex; align-items: center; gap: 12px; min-height: var(--due-row); flex: none; border-top: 1px solid var(--sep); }
+.duelist.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); padding-bottom: 20px; }
+.duelist:focus-visible { outline: 2px solid var(--focus, #2563EB); outline-offset: 4px; border-radius: 12px; }
