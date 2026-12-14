@@ -19,7 +19,13 @@ export async function savePart(p: Partial<Part> & { name: string }, by: string, 
     name, nameLower: name.toLowerCase(), code: (p.code || '').trim(), spec: (p.spec || '').trim(), unit: (p.unit || '').trim(),
     category: p.category || '', groups, hasPos: groups.length > 0, updatedAt: now(), updatedBy: by,
   };
-  if (id) { await store.update(`parts/${id}`, data); return { ...data, id } as Part; }
+  if (id) {
+    // 改编号：文件编号不变（旧工作表的连结不会断），只检查新编号没有别的零件在用
+    if (data.code && safeId(data.code) !== id && (await store.get(`parts/${safeId(data.code)}`))) throw new Error(`编号 ${data.code} 已经有零件在用`);
+    if (!data.code) data.code = id; // 清空了就用回自动编号
+    await store.update(`parts/${id}`, data);
+    return { ...data, id } as Part;
+  }
   const newId = data.code ? safeId(data.code) : `P-${Date.now().toString(36).toUpperCase()}`;
   if (data.code && (await store.get(`parts/${newId}`))) throw new Error(`编号 ${data.code} 已经有零件在用`);
   const row = { ...data, code: data.code || newId };
@@ -53,7 +59,7 @@ export function PartForm({ part, initialName = '', onClose, onSaved }: { part?: 
     <Modal title={part ? '修改零件' : '新增零件'} sub="零件资料只在本系统，不会改动 AutoCount" onClose={onClose}>
       <div className="field"><label htmlFor="pf-name">零件名称 *</label><input id="pf-name" className="input" autoFocus value={f.name || ''} onChange={(e) => set('name', e.target.value)} placeholder="例如：Brake Shoes / Disc Pad" /></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-        <div className="field"><label htmlFor="pf-code">零件编号（选填）</label><input id="pf-code" className="input" value={f.code || ''} disabled={!!part} onChange={(e) => set('code', e.target.value)} placeholder="不填会自动编号" /></div>
+        <div className="field"><label htmlFor="pf-code">零件编号（选填）</label><input id="pf-code" className="input" value={f.code || ''} onChange={(e) => set('code', e.target.value)} placeholder="不填会自动编号" /></div>
         <div className="field"><label htmlFor="pf-unit">单位</label><UomInput id="pf-unit" value={f.unit || ''} onChange={(v) => set('unit', v)} label="单位" /></div>
       </div>
       <div className="field"><label htmlFor="pf-spec">规格（选填）</label><input id="pf-spec" className="input" value={f.spec || ''} onChange={(e) => set('spec', e.target.value)} /></div>
