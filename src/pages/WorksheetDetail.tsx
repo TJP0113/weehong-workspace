@@ -33,7 +33,7 @@ import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useInspectionActions } from './Inspections';
 import { stageLabel, stageOf } from '../lib/inspection';
-import { addEntry, addPhoto, changeStatus, deleteWsPhoto, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
+import { addEntry, addPhoto, changeStatus, deleteWorksheet, deleteWsPhoto, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
@@ -70,6 +70,7 @@ export default function WorksheetDetail() {
   const nav = useNavigate();
   const logs = useCollection<WsLog>(`worksheets/${id}/logs`, { orderBy: ['at', 'desc'], limit: logShown + 15 });
   const { staff, role, can, statuses, fields } = useApp();
+  const [deleting, setDeleting] = useState(false);
   const { toast, confirm } = useUi();
   const [text, setText] = useState('');
   const [adding, setAdding] = useState(false);
@@ -361,13 +362,16 @@ export default function WorksheetDetail() {
             <UrgentButton w={ws} />
             <a className="btn ghost sm" href={`/worksheets/${ws.id}/print`} onClick={(e) => { e.preventDefault(); nav(`/worksheets/${ws.id}/print`); }}><Icon name="print" />打印 / PDF</a>
             {ws.driveUrl && <a className="btn ghost sm" href={ws.driveUrl} target="_blank" rel="noreferrer"><Icon name="folder" />Google Drive 文件夹</a>}
+            {role === 'admin' && <button className="btn ghost sm danger" type="button" onClick={() => setDeleting(true)}><Icon name="trash" />删除工作表</button>}
           </div>
         </details>
         <span className="wsacts" style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
           <UrgentButton w={ws} className="gbtn" />
           <a className="iconbtn" href={`/worksheets/${ws.id}/print`} onClick={(e) => { e.preventDefault(); nav(`/worksheets/${ws.id}/print`); }} aria-label="打印 / PDF" title="打印 / PDF"><Icon name="print" /></a>
           {ws.driveUrl && <a className="iconbtn" href={ws.driveUrl} target="_blank" rel="noreferrer" aria-label="Google Drive 文件夹" title="Google Drive 文件夹"><Icon name="folder" /></a>}
+          {role === 'admin' && <button className="iconbtn danger" type="button" onClick={() => setDeleting(true)} aria-label="删除工作表" title="删除工作表"><Icon name="trash" /></button>}
         </span>
+        {deleting && <DeleteWsDialog ws={ws} onClose={() => setDeleting(false)} onDone={() => nav('/worksheets', { replace: true })} />}
       </div>
 
       <section className="hero" aria-label="工作表概要">
@@ -746,6 +750,37 @@ function TypesDialog({ ws, entries, onClose }: { ws: Worksheet; entries: WsEntry
       {types.length === 0 ? <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一种类型</span>
         : types.includes('inspection') && !before.includes('inspection') && <span className="small muted">加上验车保养会同时加入「验车服务」维修事项。</span>}
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={busy || !types.length || same} onClick={save}>保存</button></div>
+    </Modal>
+  );
+}
+
+/** 管理员永久删除工作表：输入单号确认，免得按错 */
+function DeleteWsDialog({ ws, onClose, onDone }: { ws: Worksheet; onClose: () => void; onDone: () => void }) {
+  const { toast } = useUi();
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const match = typed.trim().toUpperCase() === ws.no.toUpperCase();
+  const go = async () => {
+    setErr('');
+    try {
+      await deleteWorksheet(ws, setBusy);
+      toast(`已删除工作表 ${ws.no}`);
+      onDone();
+    } catch (e: any) { setBusy(''); setErr(`删除失败：${e?.message || e}`); }
+  };
+  return (
+    <Modal title={`删除工作表 ${ws.no}？`} sub="维修事项、零件、修改记录和照片会一起删除，删除后不能复原。" onClose={busy ? () => undefined : onClose}>
+      <div className="field">
+        <label htmlFor="del-no">输入单号 {ws.no} 确认</label>
+        <input id="del-no" className="input num" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={ws.no} disabled={!!busy} />
+      </div>
+      {err && <span className="small" role="alert" style={{ color: 'var(--red-ink)' }}>{err}</span>}
+      {busy && <span className="small" role="status">{busy}</span>}
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+        <button className="btn ghost" type="button" disabled={!!busy} onClick={onClose}>取消</button>
+        <button className="btn danger" type="button" disabled={!match || !!busy} onClick={go}><Icon name="trash" />永久删除</button>
+      </div>
     </Modal>
   );
 }

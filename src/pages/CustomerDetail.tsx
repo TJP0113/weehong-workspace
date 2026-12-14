@@ -35,7 +35,7 @@ export default function CustomerDetail() {
   const raw = params.get('raw') || '';
   const names = [...new Set([name, raw, `${name} `, ` ${name}`].filter((x) => x.trim()))];
   const nav = useNavigate();
-  const { statuses, can } = useApp();
+  const { statuses, can, role } = useApp();
   // the AutoCount record, if this name is in the index (walk-in customers are not)
   const [found, setFound] = useState<Customer | null | undefined>(undefined);
   useEffect(() => { let live = true; setFound(undefined); findCustomer(name).then((c) => live && setFound(c)); return () => { live = false; }; }, [name]);
@@ -118,8 +118,9 @@ export default function CustomerDetail() {
 
   return (
     <>
-      {editing && <WalkinEditDialog name={name} names={names} walkin={walkin || null} onClose={() => setEditing(false)}
-        onRenamed={(to) => { setEditing(false); nav(customerHref(to), { replace: true }); }} />}
+      {editing && <WalkinEditDialog name={name} names={names} walkin={walkin || null} cust={cust} onClose={() => setEditing(false)}
+        onRenamed={(to) => { setEditing(false); nav(customerHref(to), { replace: true }); }}
+        onDeleted={() => { setEditing(false); nav('/customers', { replace: true }); }} />}
       <div className="wshead">
         <BackButton fallback="/customers" />
         <span className="gchip">顾客</span>
@@ -136,7 +137,7 @@ export default function CustomerDetail() {
             {cust?.phoneOwn && <div className="infochip"><span>WhatsApp（本系统）</span><b className="num">{cust.phoneOwn}<CopyBtn text={cust.phoneOwn} what="电话" /></b></div>}
             {phone && <a className="btn sm" href={waLink(phone, '')} target="_blank" rel="noreferrer"><Icon name="bell" />WhatsApp</a>}
             {cust && <PhoneButton c={cust} />}
-            {cust === null && can('ws.review') && <button className="btn ghost sm" type="button" onClick={() => setEditing(true)}><Icon name="edit" />修改顾客资料</button>}
+            {cust !== undefined && (role === 'admin' || (cust === null && can('ws.review'))) && <button className="btn ghost sm" type="button" onClick={() => setEditing(true)}><Icon name="edit" />修改顾客资料</button>}
           </div>
         </div>
         <div className="hero-col right">

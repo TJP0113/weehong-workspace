@@ -21,6 +21,8 @@ export interface Store {
   remove(path: string): Promise<void>;
   nextNumber(counter: string): Promise<number>;
   upload(path: string, file: Blob): Promise<string>;
+  /** 删掉储存的档案（照片）；档案已经不在也当成功 */
+  removeFile(path: string): Promise<void>;
   /** Number of matching documents without reading them (Firestore bills 1 read per 1000 counted). */
   count(path: string, q?: Q): Promise<number>;
 }
@@ -87,6 +89,10 @@ const firestoreStore: Store = {
     const r = ref(getStorage(app!), path);
     await uploadBytes(r, file);
     return getDownloadURL(r);
+  },
+  async removeFile(path) {
+    const { getStorage, ref, deleteObject } = await import('firebase/storage');
+    await deleteObject(ref(getStorage(app!), path)).catch((e) => { if (e?.code !== 'storage/object-not-found') throw e; });
   },
 };
 
@@ -192,6 +198,7 @@ const demoStore: Store = {
   },
   async remove(path) { delete docs[path]; persist(); },
   async nextNumber(counter) { const p = `counters/${counter}`; const n = ((docs[p]?.n as number) || 0) + 1; docs[p] = { n }; persist(); return n; },
+  async removeFile() {},
   async upload(_path, file) {
     return new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(file); });
   },
@@ -327,3 +334,12 @@ export const prefix = (field: string, text: string): Where[] => {
   const t = text.trim().toLowerCase();
   return [[field, '>=', t], [field, '<=', `${t}\uf8ff`]];
 };
+
+/** 一次读完（不持续监听）：要拿到全部相关文件时用（改名、删除） */
+export function fetchAll<T>(path: string, q: Q = {}): Promise<(T & { id: string })[]> {
+  return new Promise((resolve, reject) => {
+    let off: (() => void) | undefined;
+    let done = false;
+    off = store.watch<T>(path, q, (rows) => { if (done) return; done = true; resolve(rows as any); setTimeout(() => off?.(), 0); }, (e) => { if (!done) { done = true; reject(e); } });
+  });
+}

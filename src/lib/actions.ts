@@ -3,7 +3,7 @@ import { notifyShort } from './partsNotify';
 import { customerCodeOf } from './customers';
 import { callApi, notify } from './notify';
 import { DEMO } from './firebase';
-import { store } from './store';
+import { fetchAll, store } from './store';
 import { assigneesOf, needsSite, type WsLocation, type FieldDef, type Role, type Staff, type StatusDef, type Worksheet, type WorksheetType, type WsEntry, type WsPart } from './types';
 import { now, pad, statusOf } from './utils';
 
@@ -228,3 +228,27 @@ export async function setUrgent(ws: Worksheet, on: boolean, staff: Staff) {
 
 /** Urgent worksheets first, everything else keeps its order. */
 export const urgentFirst = <T extends { urgent?: boolean }>(l: T[]) => [...l.filter((w) => w.urgent), ...l.filter((w) => !w.urgent)];
+
+/** 管理员永久删除工作表：维修事项、零件、记录、打印设定、照片一起删；验车单和租赁订单解除连结。 */
+export async function deleteWorksheet(ws: Worksheet, step?: (msg: string) => void) {
+  const id = ws.id;
+  step?.('正在找这张工作表的资料…');
+  const subs = ['entries', 'parts', 'logs', 'print'];
+  const [lists, insp, orders] = await Promise.all([
+    Promise.all(subs.map((s) => fetchAll<any>(`worksheets/${id}/${s}`))),
+    fetchAll<any>('inspections', { where: [['worksheetId', '==', id]] }),
+    fetchAll<any>('rentalOrders', { where: [['worksheetId', '==', id]] }),
+  ]);
+  const photos = new Set<string>();
+  (ws.photos || []).forEach((p) => p.path && photos.add(p.path));
+  (lists[0] as WsEntry[]).forEach((e) => (e.photos || []).forEach((p) => p.path && photos.add(p.path)));
+  const total = lists.reduce((n, l) => n + l.length, 0) + photos.size + insp.length + orders.length + 1;
+  let n = 0;
+  const tick = () => step?.(`正在删除… ${++n} / ${total}`);
+  // 照片删不掉（例如储存规则还没发布）不影响删除工作表
+  for (const p of photos) { await store.removeFile(p).catch(() => undefined); tick(); }
+  for (const i of insp) { await store.update(`inspections/${i.id}`, { worksheetId: '' }); tick(); }
+  for (const o of orders) { await store.update(`rentalOrders/${o.id}`, { worksheetId: '' }); tick(); }
+  for (let k = 0; k < subs.length; k++) for (const d of lists[k]) { await store.remove(`worksheets/${id}/${subs[k]}/${d.id}`); tick(); }
+  await store.remove(`worksheets/${id}`); tick();
+}

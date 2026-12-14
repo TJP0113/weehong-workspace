@@ -1615,3 +1615,7 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
 html { touch-action: manipulation; }
 /* WhatsApp 讯息范本预览：像一则对话气泡 */
 .wapreview { white-space: pre-wrap; line-height: 1.55; padding: 12px 14px; border-radius: 16px 16px 16px 4px; background: rgba(255, 255, 255, 0.55); border: 1px solid var(--line2); font-size: 0.93rem; max-width: 560px; }
+/* 危险操作（删除）：平时是红字，确认框里才是红底按钮 */
+.btn.ghost.danger { background: transparent; color: var(--red-ink); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.wsmore .menu .btn.danger { color: #B42318; background: rgba(180, 35, 24, 0.06); border-color: rgba(180, 35, 24, 0.2); }
+.iconbtn.danger:hover, .iconbtn.danger:focus-visible { color: #fff; background: var(--red); border-color: var(--red); }

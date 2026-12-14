@@ -19,7 +19,8 @@ service firebase.storage {
     match /worksheets/{wsId}/{file} {
       allow read: if staff();
       allow create: if staff() && request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
-      allow delete: if false;
+      // 管理员删除整张工作表时，照片一起删
+      allow delete: if staff() && firestore.get(/databases/(default)/documents/users/$(request.auth.token.email.lower())).data.role == 'admin';
     }
   }
 }

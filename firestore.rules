@@ -114,6 +114,8 @@ service cloud.firestore {
         allow read: if staff();
         allow create: if can('ws.parts', ['admin', 'warehouse']) || can('ws.create', ['admin', 'warehouse']);
         allow update, delete: if can('ws.parts', ['admin', 'warehouse']);
+        // 管理员删除整张工作表时一起删
+        allow delete: if isAdmin();
         // 维修员到仓库领取已备好的零件：只能把「已备好」改成「已领料」
         allow update: if staff() && resource.data.state == 'ready' && request.resource.data.state == 'issued'
           && only(['state', 'issuedAt', 'issuedBy']);
@@ -122,6 +124,8 @@ service cloud.firestore {
       match /logs/{doc} {
         allow read: if staff();
         allow create: if staff() && request.resource.data.by == email();
+        // 只有管理员删除整张工作表时才会删记录
+        allow delete: if isAdmin();
       }
       match /{sub}/{doc} {
         allow read: if staff();
