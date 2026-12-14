@@ -1322,5 +1322,11 @@
   "还没有验证。请先点验证信里的链接，再按一次。": ["Not verified yet. Click the link in the verification email, then press again.", "Belum disahkan. Klik pautan dalam email pengesahan, kemudian tekan sekali lagi."],
   "email 或密码不对。第一次用 email 登录，请先按「第一次使用 / 忘记密码」设定密码。": ["Wrong email or password. If this is your first time signing in with email, press \"First time\" to set a password.", "Email atau kata laluan salah. Jika kali pertama log masuk dengan email, tekan \"Kali pertama\" untuk tetapkan kata laluan."],
   "系统还没开启 email + 密码登录，请联系管理员": ["Email + password sign-in is not turned on yet; contact the admin", "Log masuk email + kata laluan belum dihidupkan; hubungi pentadbir"],
-  "例如：ali@gmail.com": ["e.g. ali@gmail.com", "cth. ali@gmail.com"]
+  "例如：ali@gmail.com": ["e.g. ali@gmail.com", "cth. ali@gmail.com"],
+  "登录 email": ["Sign-in email", "Email log masuk"],
+  "不能改自己的 email（改了会马上登出、进不来）。请另一位管理员帮你改。": ["You cannot change your own email (you would be signed out and locked out). Ask another admin to change it.", "Anda tidak boleh tukar email sendiri (anda akan dilog keluar dan tidak boleh masuk). Minta pentadbir lain menukarnya."],
+  "打错了可以在这里改。改了之后，他要用新的 email 登录；派给他的工作表会一起转过去。": ["Fix a typo here. After the change they sign in with the new email; job sheets assigned to them move over too.", "Betulkan salah taip di sini. Selepas ditukar, mereka log masuk dengan email baharu; helaian kerja yang ditugaskan turut dipindahkan."],
+  "email 格式不对": ["The email format is wrong", "Format email salah"],
+  "正在转移…": ["Moving…", "Sedang memindahkan…"],
+  "改 email": ["Change email", "Tukar email"]
 }

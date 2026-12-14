@@ -5,6 +5,7 @@ import { useSort } from '../../lib/useSort';
 import { useApp } from '../../lib/app';
 import { DEFAULT_PERMISSIONS } from '../../lib/defaults';
 import { DEMO } from '../../lib/firebase';
+import { fetchAll } from '../../components/WalkinEdit';
 import { store, useCollection } from '../../lib/store';
 import { PERM_GROUPS, ROLES, roleLabel, type Perm, type Role, type Staff } from '../../lib/types';
 import { fmtTime, initial } from '../../lib/utils';
@@ -18,6 +19,7 @@ export default function Users() {
   const [roleTab, setRoleTab] = useState<'all' | Role>('all');
   const [f, setF] = useState({ name: '', email: '', phone: '', role: 'mechanic' as Role });
   const [editing, setEditing] = useState<Staff | null>(null);
+  const [moving, setMoving] = useState('');
   // hooks before the loading return
   const sorter = useSort<Staff>('staff', [
     { k: 'name', l: '姓名', v: (u) => u.name },
@@ -32,13 +34,41 @@ export default function Users() {
     if (users.some((u) => u.id === email)) { toast('这个账号已经在名单里'); return; }
     await store.set(`users/${email}`, { email, name: f.name.trim(), phone: f.phone.trim(), role: f.role, active: true });
     setF({ name: '', email: '', phone: '', role: 'mechanic' });
-    toast(`已加入 ${f.name}，他现在可以用 Google 账号登录`);
+    toast(`已加入 ${f.name}，他现在可以用这个 email 登录（Google 或 email + 密码）`);
   };
   const toggleActive = async (u: Staff) => {
     if (u.id === me!.id) { toast('不能停用自己'); return; }
     if (u.active && !(await confirm({ title: `停用 ${u.name}？`, body: '停用后无法登录，但过去的记录会保留。', ok: '停用', danger: true }))) return;
     await store.update(`users/${u.id}`, { active: !u.active });
     toast(u.active ? `已停用 ${u.name}` : `已启用 ${u.name}`, () => store.update(`users/${u.id}`, { active: u.active }));
+  };
+  // 改人员资料；email 改了就搬到新的人员文件（文件编号就是 email），派工也一起转过去
+  const saveEdit = async (u: Staff) => {
+    const e = editing!;
+    const to = (e.email ?? u.id).trim().toLowerCase();
+    const base = { name: e.name, phone: e.phone || '', role: e.role };
+    if (to === u.id) { await store.update(`users/${u.id}`, base); setEditing(null); toast('已保存'); return; }
+    if (!/^\S+@\S+\.\S+$/.test(to)) { toast('email 格式不对'); return; }
+    if (users.some((x) => x.id === to)) { toast(`${to} 已经在名单里`); return; }
+    if (!(await confirm({ title: `把 ${u.name} 的 email 改成 ${to}？`, body: `之后 ${u.id} 不能再登录，要用 ${to} 登录。派给他的工作表和行程会一起转到新的 email。`, ok: '改 email' }))) return;
+    try {
+      setMoving('正在转移…');
+      const { id: _old, ...rest } = u as any;
+      await store.set(`users/${to}`, { ...rest, ...base, email: to, lastLogin: null });
+      const [ws1, ws2, trips] = await Promise.all([
+        fetchAll<any>('worksheets', { where: [['assignees', 'array-contains', u.id]] }),
+        fetchAll<any>('worksheets', { where: [['assignee', '==', u.id]] }),
+        fetchAll<any>('trips', { where: [['driver', '==', u.id]] }),
+      ]);
+      for (const w of [...new Map([...ws1, ...ws2].map((w) => [w.id, w])).values()]) {
+        await store.update(`worksheets/${w.id}`, { assignees: (w.assignees || []).map((x: string) => (x === u.id ? to : x)), ...(w.assignee === u.id ? { assignee: to } : {}) });
+      }
+      for (const t of trips) await store.update(`trips/${t.id}`, { driver: to });
+      await store.remove(`users/${u.id}`);
+      setEditing(null);
+      toast(`已改为 ${to}`);
+    } catch (x: any) { toast(`改 email 失败：${x.message}`); }
+    setMoving('');
   };
   const togglePerm = async (p: Perm, r: Role) => {
     const cur = permissions[p] || DEFAULT_PERMISSIONS[p];
@@ -65,12 +95,14 @@ export default function Users() {
             detail={(u) => editing?.id === u.id ? (
               <div className="grid2">
                 <div className="field"><label htmlFor="eu-n">姓名</label><input id="eu-n" className="input" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></div>
+                <div className="field" style={{ gridColumn: '1 / -1' }}><label htmlFor="eu-e">登录 email</label><input id="eu-e" className="input" type="email" inputMode="email" autoCapitalize="none" value={editing.email ?? u.id} disabled={u.id === me!.id} onChange={(e) => setEditing({ ...editing, email: e.target.value })} />
+                  <span className="small muted">{u.id === me!.id ? '不能改自己的 email（改了会马上登出、进不来）。请另一位管理员帮你改。' : '打错了可以在这里改。改了之后，他要用新的 email 登录；派给他的工作表会一起转过去。'}</span></div>
                 <div className="field"><label htmlFor="eu-p">电话</label><input id="eu-p" className="input" value={editing.phone || ''} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} /></div>
                 <div className="field" style={{ gridColumn: '1 / -1' }}><span className="lbl">角色</span><div className="chips">{ROLES.map((r) => <button key={r.key} type="button" className={`choice ${editing.role === r.key ? 'on' : ''}`} aria-pressed={editing.role === r.key} onClick={() => setEditing({ ...editing, role: r.key })}>{r.label}</button>)}</div></div>
-                <div className="chips"><button className="btn ghost sm" type="button" onClick={() => setEditing(null)}>取消</button><button className="btn sm" type="button" onClick={async () => { await store.update(`users/${u.id}`, { name: editing.name, phone: editing.phone || '', role: editing.role }); setEditing(null); toast('已保存'); }}>保存</button></div>
+                <div className="chips"><button className="btn ghost sm" type="button" onClick={() => setEditing(null)}>取消</button><button className="btn sm" type="button" disabled={!!moving} onClick={() => saveEdit(u)}>{moving || '保存'}</button></div>
               </div>
             ) : <>
-              <dl className="dgrid"><div><dt>Google 账号</dt><dd style={{ wordBreak: 'break-all' }}>{u.email || u.id}</dd></div><div><dt>电话</dt><dd>{u.phone || '—'}</dd></div><div><dt>最近登录</dt><dd>{u.lastLogin ? fmtTime(u.lastLogin) : '还没登录'}</dd></div></dl>
+              <dl className="dgrid"><div><dt>登录 email</dt><dd style={{ wordBreak: 'break-all' }}>{u.email || u.id}</dd></div><div><dt>电话</dt><dd>{u.phone || '—'}</dd></div><div><dt>最近登录</dt><dd>{u.lastLogin ? fmtTime(u.lastLogin) : '还没登录'}</dd></div></dl>
               {edit && <div className="chips"><button className="btn ghost sm" type="button" onClick={() => setEditing(u)}><Icon name="edit" />编辑</button><button className="btn ghost sm" type="button" onClick={() => toggleActive(u)}>{u.active ? '停用' : '启用'}</button></div>}
             </>}
           />
@@ -95,7 +127,7 @@ export default function Users() {
         <section className="card aside" style={{ border: '1px solid var(--line)' }}>
           <h2>新增人员</h2>
           <div className="field"><label htmlFor="u-n">姓名</label><input id="u-n" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="例如：吴志强" /></div>
-          <div className="field"><label htmlFor="u-e">Google 账号（电邮）</label><input id="u-e" className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="name@gmail.com 或公司 Google 邮箱" /></div>
+          <div className="field"><label htmlFor="u-e">登录 email</label><input id="u-e" className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="name@gmail.com 或公司 Google 邮箱" /></div>
           <div className="field"><label htmlFor="u-p">电话（选填）</label><input id="u-p" className="input" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
           <div className="field"><span className="lbl">角色</span><div className="grid2" style={{ gap: 8 }}>{ROLES.map((r) => <button key={r.key} type="button" role="radio" aria-checked={f.role === r.key} className={`choice ${f.role === r.key ? 'on' : ''}`} onClick={() => setF({ ...f, role: r.key })}>{r.label}</button>)}</div></div>
           <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>{DEMO ? '示范模式：新加的人员不能真的登录。' : '加入后，这位人员直接用这个 Google 账号登录，不需要另设密码。'}</p>

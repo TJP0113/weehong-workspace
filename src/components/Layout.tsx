@@ -19,7 +19,11 @@ import { useUi } from './ui';
 
 export function useMyNotifications() {
   const { staff } = useApp();
-  const rows = useCollection<AppNotification>(staff ? 'notifications' : null, staff ? { where: [['to', 'in', [staff.id, `${staff.role}@role`]]], orderBy: ['createdAt', 'desc'], limit: 40 } : undefined);
+  // 分开两个查询（发给我的、发给我这个角色的）再合并：数据库规则对 to == 某一个值最容易判断，
+  // 用 'in' 一次查两个，有时会被规则拒绝（「没有权限读取通知」）
+  const mine = useCollection<AppNotification>(staff ? 'notifications' : null, staff ? { where: [['to', '==', staff.id]], orderBy: ['createdAt', 'desc'], limit: 40 } : undefined);
+  const byRole = useCollection<AppNotification>(staff ? 'notifications' : null, staff ? { where: [['to', '==', `${staff.role}@role`]], orderBy: ['createdAt', 'desc'], limit: 40 } : undefined);
+  const rows = useMemo(() => (mine && byRole ? [...new Map([...mine, ...byRole].map((n) => [n.id, n])).values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 40) : undefined), [mine, byRole]);
   const unread = (rows || []).filter((n) => !(n.readBy || []).includes(staff?.id || ''));
   return { rows, unread };
 }

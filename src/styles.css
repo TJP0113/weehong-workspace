@@ -1608,3 +1608,6 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
 .logindiv { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.85rem; }
 .logindiv::before, .logindiv::after { content: ''; flex: 1; height: 1px; background: var(--line2); }
 .linkbtn.lglink { margin-left: 0; min-height: 44px; font-size: 0.95rem; }
+
+/* iPhone：快速点两下会把整页放大，放大后底部导航就像「移了位置」。关掉双击放大（两指放大照样可以） */
+html { touch-action: manipulation; }

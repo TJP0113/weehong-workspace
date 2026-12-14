@@ -16,7 +16,7 @@ export interface Walkin { id: string; name: string; phone?: string; by?: string;
 export const walkinId = (name: string) => name.trim().toLowerCase().replace(/\//g, '_') || '_';
 
 /** 一次读完（不持续监听）：改名时要拿到全部相关文件 */
-function fetchAll<T>(path: string, q: Q): Promise<(T & { id: string })[]> {
+export function fetchAll<T>(path: string, q: Q): Promise<(T & { id: string })[]> {
   return new Promise((resolve, reject) => {
     let off: (() => void) | undefined;
     let done = false;
