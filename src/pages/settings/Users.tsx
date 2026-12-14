@@ -80,6 +80,7 @@ export default function Users() {
     await store.set('settings/permissions', { ...permissions, [p]: next });
   };
   return (
+    <div className="col" style={{ gap: 20 }}>
     <div className="row">
       <div className="col" style={{ flex: '999 1 560px', gap: 20 }}>
         <section className="card tight">
@@ -110,21 +111,6 @@ export default function Users() {
             </>}
           />
         </section>
-        <section className="card tight">
-          <div className="col" style={{ gap: 6, padding: '12px 12px 14px' }}><h2>角色权限</h2><p className="small muted" style={{ margin: 0 }}>每个角色可以做什么。改动对该角色的所有人员生效。</p></div>
-          {PERM_GROUPS.map((g) => (
-            <div key={g.group}>
-              <div style={{ padding: '14px 14px 6px', fontSize: '0.87rem', fontWeight: 600, color: 'var(--blue-ink)' }}>{g.group}</div>
-              <div className="lhead permrow" style={{ gridTemplateColumns: `minmax(0,2fr) repeat(4, 72px)` }}><span /> {ROLES.map((r) => <span key={r.key} style={{ textAlign: 'center' }}>{r.label}</span>)}</div>
-              {g.items.map((it) => (
-                <div key={it.key} className="lrow permrow" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) repeat(4, 72px)', gap: 12, alignItems: 'center', padding: '6px 14px' }}>
-                  <span>{it.label}</span>
-                  {ROLES.map((r) => { const on = (permissions[it.key] || []).includes(r.key); return <button key={r.key} type="button" role="checkbox" aria-checked={on} aria-label={`${r.label}：${it.label}`} disabled={!edit} onClick={() => togglePerm(it.key, r.key)} className={`check ${on ? 'on' : ''}`} style={{ width: 36, height: 36, borderRadius: 10, justifySelf: 'center', cursor: edit ? 'pointer' : 'default' }}>{on && <Icon name="check" size={14} stroke={3} />}</button>; })}
-                </div>
-              ))}
-            </div>
-          ))}
-        </section>
       </div>
       {edit ? (
         <section className="card aside" style={{ border: '1px solid var(--line)' }}>
@@ -137,6 +123,23 @@ export default function Users() {
           <button className="btn" type="button" disabled={!f.name.trim() || !/@/.test(f.email)} onClick={add}>加入人员名单</button>
         </section>
       ) : <ReadOnlyNote />}
+    </div>
+    {/* 角色权限占整行（表格比较宽） */}
+    <section className="card tight">
+      <div className="col" style={{ gap: 6, padding: '12px 12px 14px' }}><h2>角色权限</h2><p className="small muted" style={{ margin: 0 }}>每个角色可以做什么。改动对该角色的所有人员生效。</p></div>
+      {PERM_GROUPS.map((g) => (
+        <div key={g.group}>
+          <div style={{ padding: '14px 14px 6px', fontSize: '0.87rem', fontWeight: 600, color: 'var(--blue-ink)' }}>{g.group}</div>
+          <div className="lhead permrow" style={{ gridTemplateColumns: `minmax(0,2fr) repeat(4, 72px)` }}><span /> {ROLES.map((r) => <span key={r.key} style={{ textAlign: 'center' }}>{r.label}</span>)}</div>
+          {g.items.map((it) => (
+            <div key={it.key} className="lrow permrow" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) repeat(4, 72px)', gap: 12, alignItems: 'center', padding: '6px 14px' }}>
+              <span>{it.label}</span>
+              {ROLES.map((r) => { const on = (permissions[it.key] || []).includes(r.key); return <button key={r.key} type="button" role="checkbox" aria-checked={on} aria-label={`${r.label}：${it.label}`} disabled={!edit} onClick={() => togglePerm(it.key, r.key)} className={`check ${on ? 'on' : ''}`} style={{ width: 36, height: 36, borderRadius: 10, justifySelf: 'center', cursor: edit ? 'pointer' : 'default' }}>{on && <Icon name="check" size={14} stroke={3} />}</button>; })}
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
     </div>
   );
 }

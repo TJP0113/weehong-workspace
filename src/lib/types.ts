@@ -463,7 +463,7 @@ export const PERM_GROUPS: { group: string; items: { key: Perm; label: string }[]
     group: '设置',
     items: [
       { key: 'settings.edit', label: '工作表字段、零件位置、状态、公司资料' },
-      { key: 'users.edit', label: '人员与角色' },
+      { key: 'users.edit', label: '人员与权限' },
     ],
   },
 ];

@@ -40,13 +40,14 @@ export default function Integrations() {
     setBusy('');
   };
   const card = (title: string, sub: string, icon: string, status: React.ReactNode, children: React.ReactNode) => (
-    <section className="card">
+    <section className="card intcard">
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px 14px', flexWrap: 'wrap' }}>
         <span style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--card)', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name={icon} size={20} /></span>
         <div className="col" style={{ gap: 3, flex: '1 1 160px', minWidth: 0 }}><h2 style={{ fontSize: '1.05rem' }}>{title}</h2><span className="k">{sub}</span></div>
         {status}
       </div>
-      {children}
+      {/* 资料行和开关排两栏；说明和按钮占整行（.intgrid 的规则） */}
+      <div className="intgrid">{children}</div>
     </section>
   );
   const row = (k: string, v: React.ReactNode) => <div className="sub" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', padding: '10px 14px' }}><span className="k">{k}</span><span style={{ fontWeight: 600, textAlign: 'right' }}>{v}</span></div>;
@@ -55,17 +56,18 @@ export default function Integrations() {
     <>
       {DEMO && <Banner tone="blue" title="示范模式">这里的连接要部署到 Firebase 和 Cloudflare 之后才能使用。</Banner>}
       {!DEMO && !API_URL && <Banner tone="amber" title="还没设定后端网址">请在 Cloudflare Pages 的环境变量加入 VITE_API_URL（Worker 网址），重新部署。</Banner>}
-      <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20, alignItems: 'start' }}>
-        {card('Google 登录', '员工用 Google 账号登录系统', 'user', <Pill tone="green">已启用</Pill>, <>
-          {row('登录方式', '只限 Google 账号')}
+      <div className="col" style={{ gap: 20 }}>
+        {card('员工登录', '只有人员名单里的员工可以登录', 'user', <Pill tone="green">已启用</Pill>, <>
+          {row('登录方式', 'Google 账号，或 email + 密码')}
           {row('谁可以登录', '人员名单中的账号')}
+          <span className="small muted">要加人或停用，到「人员与权限」。用 email + 密码的员工，第一次要按「第一次使用」设定密码并验证 email。</span>
         </>)}
         {card('Google Drive', '结案时保存工作表 PDF 和维修照片', 'folder', <Pill tone={g?.connected ? 'green' : 'grey'}>{g?.connected ? '已连接' : '未连接'}</Pill>, <>
           {g?.connected && row('Google 账号', g.email)}
           {row('保存位置', '维修工作表系统 / 年 / 月')}
           {sw('drivePdf', '结案时保存工作表 PDF')}
           {sw('drivePhotos', '维修照片复制到 Drive')}
-          <span className="small muted" style={{ padding: '0 14px' }}>复制到 Drive 满 3 个月后，系统里的那份会自动删掉，只留 Drive。</span>
+          <span className="small muted">复制到 Drive 满 3 个月后，系统里的那份会自动删掉，只留 Drive。</span>
           {g?.lastError && <span className="small" style={{ color: 'var(--red-ink)', overflowWrap: 'anywhere' }}>上次出错：{g.lastError}</span>}
           <div className="chips">
             {edit && !DEMO && <button className="btn sm" type="button" onClick={() => apiRedirect('/google/connect')}>{g?.connected ? '重新连接 Google' : '连接 Google 账号'}</button>}
@@ -86,15 +88,17 @@ export default function Integrations() {
           <span className="small muted">连接 Google 账号后会自动建立日历，可在 Google 日历里再共享给员工。</span>
         </>)}
         {card('AutoCount', '同步机械、顾客资料（零件在本系统管理）', 'sync', <Pill tone={!ac?.configured ? 'grey' : ac.lastError && (!ac.lastSuccess || ac.lastRun! > ac.lastSuccess) ? 'amber' : 'green'}>{!ac?.configured ? '未设定' : ac.lastError && (!ac.lastSuccess || ac.lastRun! > ac.lastSuccess) ? '同步失败' : '已连接'}</Pill>, <>
-          {row('连接方式', 'AOTG API（经 Cloudflare Worker）')}
+          {row('连接方式', 'AOTG API')}
           {row('同步频率', '每 15 分钟')}
           {row('最近成功同步', ac?.lastSuccess ? fmtTime(ac.lastSuccess) : '—')}
           {ac?.counts && row('上次同步', `机械 ${ac.counts.machines ?? 0} · 顾客 ${ac.counts.customers ?? 0}（只同步编号、名字、电话）`)}
           {ac?.lastError && <span className="small" style={{ color: 'var(--amber-ink)', overflowWrap: 'anywhere' }}>上次出错：{ac.lastError}</span>}
           <div className="chips"><button className="btn ghost sm" type="button" disabled={busy === 'ac'} onClick={() => run('ac', '/api/autocount/sync', '同步完成')}><Icon name="sync" />立即同步</button></div>
-          <span className="small muted">AutoCount 的 API Key 只放在 Cloudflare Worker 的机密变量里，不放在网页。</span>
+          <span className="small muted">经 Cloudflare Worker 连接；AutoCount 的 API Key 只放在 Worker 的机密变量里，不放在网页。</span>
         </>)}
-        {card('弹窗通知', '手机和电脑的推送通知', 'bell', <Pill tone="green">Firebase Cloud Messaging</Pill>, <>
+        {card('弹窗通知', '手机和电脑的推送通知', 'bell', <Pill tone="green">已启用</Pill>, <>
+          {row('推送服务', 'Firebase Cloud Messaging')}
+          {row('发送频率', '每分钟检查一次')}
           <span className="small muted">每个人在“显示与语言”页按“开启弹窗通知”，就会在那台设备收到通知。</span>
           <div className="chips">
             <button className="btn ghost sm" type="button" disabled={busy === 'push'} onClick={() => run('push', '/api/push/test', '已发送测试通知，几秒内会弹出')}>发送测试通知给自己</button>

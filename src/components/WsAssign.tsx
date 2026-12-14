@@ -63,7 +63,7 @@ export function AssignDialog({ w, onClose }: { w: Worksheet; onClose: () => void
               </button>
             );
           })}
-          {mechanics && mechanics.length === 0 && <span className="small muted">还没有维修员帐号，请在设置 · 人员与角色新增</span>}
+          {mechanics && mechanics.length === 0 && <span className="small muted">还没有维修员帐号，请在设置 · 人员与权限新增</span>}
         </div>
         <span className="small muted">{sel.length ? '新加入的维修员会收到通知' : '不选任何人 = 取消派工，所有维修员都看得到这张单'}</span>
       </div>

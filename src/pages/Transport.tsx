@@ -177,7 +177,7 @@ function TripDialog({ first, onClose, onCreated }: { first: TripStop | null; onC
         <div className="field"><label htmlFor="t-d">日期</label><DateInput id="t-d" value={f.date} onChange={(v) => setF({ ...f, date: v })} /></div>
         <div className="field"><label htmlFor="t-h">出发时间</label><input id="t-h" type="time" className="input" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></div>
         <div className="field"><label htmlFor="t-dr">负责员工</label><select id="t-dr" className="input" value={f.driver} onChange={(e) => setF({ ...f, driver: e.target.value })}><option value="">稍后指派</option>{(users || []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
-        <div className="field"><label htmlFor="t-v">车辆</label>{general.vehicles.length ? <select id="t-v" className="input" value={f.vehicle} onChange={(e) => setF({ ...f, vehicle: e.target.value })}>{general.vehicles.map((v) => <option key={v}>{v}</option>)}</select> : <input id="t-v" className="input" value={f.vehicle} onChange={(e) => setF({ ...f, vehicle: e.target.value })} placeholder="可在“设置 · 公司与车辆”加入车辆" />}</div>
+        <div className="field"><label htmlFor="t-v">车辆</label>{general.vehicles.length ? <select id="t-v" className="input" value={f.vehicle} onChange={(e) => setF({ ...f, vehicle: e.target.value })}>{general.vehicles.map((v) => <option key={v}>{v}</option>)}</select> : <input id="t-v" className="input" value={f.vehicle} onChange={(e) => setF({ ...f, vehicle: e.target.value })} placeholder="可在“设置 · 公司资料”加入车辆" />}</div>
       </div>
       <h3>第一个地点</h3>
       <StopFields s={stop} set={setStop} />

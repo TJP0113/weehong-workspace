@@ -12,7 +12,9 @@ export default function Display() {
   const [msg, setMsg] = useState('');
   const ring = (on: boolean) => ({ borderColor: on ? 'var(--accent)' : 'var(--line)', borderWidth: 2 });
   return (
-    <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20, alignItems: 'start' }}>
+    // 两栏各自由上往下排，卡片高度不同也不会留空洞；手机变一栏
+    <div className="setcols">
+      <div className="col" style={{ gap: 20 }}>
       <section className="card">
         <div className="col" style={{ gap: 4 }}><h2>主题</h2><span className="k">每人自己选，只影响自己的画面</span></div>
         <div role="radiogroup" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px,1fr))', gap: 10 }}>
@@ -40,6 +42,8 @@ export default function Display() {
           {([['zh', '中文'], ['en', 'English'], ['ms', 'Bahasa Melayu']] as [Lang, string][]).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={p.lang === k} onClick={() => { set({ lang: k }); location.reload(); }} className="choice" style={{ minHeight: 52, ...ring(p.lang === k) }}>{l}</button>)}
         </div>
       </section>
+      </div>
+      <div className="col" style={{ gap: 20 }}>
       <section className="card">
         <div className="col" style={{ gap: 4 }}><h2>弹窗通知与提示音</h2><span className="k">手机和电脑都会弹出通知，即使没有打开系统</span></div>
         <button className="btn" type="button" onClick={async () => setMsg(await enablePush(staff!.id).catch((e) => e.message))}><Icon name="bell" />在这台设备开启弹窗通知</button>
@@ -52,6 +56,7 @@ export default function Display() {
         </div>
         <span className="small muted">iPhone 要先在 Safari 按“分享 → 加到主画面”，从主画面打开后才能收到弹窗通知。</span>
       </section>
+      </div>
     </div>
   );
 }

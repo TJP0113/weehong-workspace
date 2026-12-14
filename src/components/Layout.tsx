@@ -81,7 +81,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const items: { to: string; label: string; n?: number; red?: boolean; icon: string }[] = [
     { to: '/', label: '我的工作', n: counts.home, red: true, icon: 'home' },
-    // the board is for the people who run the floor (default 管理员 and 文员; see 设置 · 人员与角色)
+    // the board is for the people who run the floor (default 管理员 and 文员; see 设置 · 人员与权限)
     ...(can('board.view') ? [{ to: '/board', label: '看板', n: counts.board, red: true, icon: 'board' }] : []),
     { to: '/worksheets', label: '工作表', icon: 'ws' },
     { to: '/inspections', label: '验车', n: counts.insp, icon: 'insp' },

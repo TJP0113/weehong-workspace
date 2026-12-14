@@ -14,7 +14,7 @@ const colName = (path: string) => COL[path.split('/')[path.split('/').length % 2
 
 function explain(code: string) {
   switch (code) {
-    case 'permission-denied': return { title: '没有权限读取这部分资料', fix: '请管理员在「设置 · 人员与角色」检查你的角色，或确认数据库规则已经部署。' };
+    case 'permission-denied': return { title: '没有权限读取这部分资料', fix: '请管理员在「设置 · 人员与权限」检查你的角色，或确认数据库规则已经部署。' };
     case 'failed-precondition': return { title: '数据库还缺少索引，这部分资料暂时读不到', fix: '请管理员部署 firestore.indexes.json（索引建好要几分钟），然后按重试。' };
     case 'unavailable': case 'deadline-exceeded': return { title: '连不上服务器', fix: '请检查网络，恢复后按重试。' };
     case 'resource-exhausted': return { title: '数据库今天的读取量已经用完', fix: '请管理员检查 Firebase 的方案和用量。' };

@@ -1624,3 +1624,30 @@ html { touch-action: manipulation; }
 .duelist .duerow { display: flex; align-items: center; gap: 12px; min-height: var(--due-row); flex: none; border-top: 1px solid var(--sep); }
 .duelist.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); padding-bottom: 20px; }
 .duelist:focus-visible { outline: 2px solid var(--focus, #2563EB); outline-offset: 4px; border-radius: 12px; }
+
+/* ---------- 设置页：左边分组的分类（跟着画面固定），右边内容 ---------- */
+.setwrap { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 20px; align-items: start; }
+.setnav { display: flex; flex-direction: column; gap: 14px; padding: 12px 10px; border-radius: 22px; position: sticky; top: 96px; }
+.setgroup { display: flex; flex-direction: column; gap: 2px; }
+.setgroup + .setgroup { padding-top: 12px; border-top: 1px solid var(--sep); }
+.setglabel { font-size: 0.78rem; font-weight: 600; color: var(--ink3); padding: 0 12px 4px; letter-spacing: 0.02em; }
+.setnav .nav { min-height: 42px; padding: 0 12px; }
+.setbody { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+@media (max-width: 760px) {
+  .setwrap { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  /* 手机：一整排左右滑，组和组之间一条细线，不显示组名 */
+  .setnav { position: static; flex-direction: row; align-items: center; gap: 0; padding: 6px; overflow-x: auto; }
+  .setgroup { flex-direction: row; flex: none; gap: 2px; }
+  .setgroup + .setgroup { padding-top: 0; border-top: 0; margin-left: 6px; padding-left: 6px; border-left: 1px solid var(--sep); }
+  .setglabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+/* 设置 · 连接：一张卡一整行，卡里的资料行两栏对齐 */
+.intgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; align-items: center; }
+.intgrid > :not(.sub) { grid-column: 1 / -1; }
+/* 设置表单分段：段名 + 细线，段和段之间留白 */
+.setform { gap: 22px; }
+.setsec { border: 0; margin: 0; padding: 18px 0 0; border-top: 1px solid var(--sep); min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.setsec > legend { float: left; width: 100%; padding: 0; margin: 0 0 12px; font-weight: 650; font-size: 0.98rem; color: var(--ink); }
+.setsec > legend + * { clear: both; }
+.setcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+@media (max-width: 980px) { .setcols { grid-template-columns: minmax(0, 1fr); } }

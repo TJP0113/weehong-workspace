@@ -59,7 +59,7 @@ export const WA_KINDS: { k: WaKind; l: string }[] = [
 ];
 export type WaLang = 'zh' | 'en' | 'ms';
 export const WA_LANGS: { k: WaLang; l: string }[] = [{ k: 'zh', l: '中文' }, { k: 'en', l: 'English' }, { k: 'ms', l: 'Bahasa Melayu' }];
-/* 讯息范本：管理员可在「设置 · 公司与车辆」修改；用标记代入资料。
+/* 讯息范本：管理员可在「设置 · 讯息范本」修改；用标记代入资料。
    {place} 和 {reason} 没资料时整段（连括号 / 标点）不出现。 */
 export const WA_TAGS: { k: string; l: string }[] = [
   { k: 'customer', l: '顾客名称' }, { k: 'plate', l: '车牌' }, { k: 'expiry', l: '验车到期日' },
