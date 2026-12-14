@@ -9,6 +9,9 @@ import { daysBetween, fmtDate, today } from './utils';
 /** The inspection booking site (GiCheck). An old saved puspakom.com.my address counts as not set. */
 export const bookingUrl = (u?: string) => (!u || /puspakom\.com\.my/i.test(u) ? 'https://gicheck.my/' : u);
 
+/** 验车当天要出示的 QR Code：设置里填了网址就开那一页，没填就开预约网站 */
+export const qrUrl = (g: { gicheckQrUrl?: string; puspakomUrl?: string }) => g.gicheckQrUrl?.trim() || bookingUrl(g.puspakomUrl);
+
 export const STAGES: { k: InspStage; label: string; short: string; tone: Tone }[] = [
   { k: 'notify', label: '通知顾客', short: '待通知', tone: 'amber' },
   { k: 'book', label: '预约验车', short: '待预约', tone: 'amber' },

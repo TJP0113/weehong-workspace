@@ -13,7 +13,7 @@ import { Loading, Modal, useUi } from '../components/ui';
 import { useBackState } from '../lib/useBackState';
 import { getPrefs } from '../lib/prefs';
 import { useApp } from '../lib/app';
-import { bookingUrl, expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, WA_LANGS, type WaKind, type WaLang } from '../lib/inspection';
+import { qrUrl, bookingUrl, expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, WA_LANGS, type WaKind, type WaLang } from '../lib/inspection';
 import { NOTIFY_DAYS, plateKey, type FleetCar } from '../lib/fleet';
 import { notify } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
@@ -181,6 +181,8 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
       ? <Link key="iv" className={cls} to={`/worksheets/${i.worksheetId}`}>到工作表开单</Link>
       : <button key="iv" className={cls} type="button" onClick={() => setDlg('invoice')}>开单</button>);
   }
+  // 已预约、还没送验：去 GiCheck 拿验车当天要出示的 QR Code（谁送车去都可能要用）
+  if (i.date && (s === 'service' || (s === 'inspect' && !i.sentAt))) btns.push(<a key="qr" className={`btn ghost ${big ? 'big' : ''}`} href={qrUrl(general)} target="_blank" rel="noreferrer"><Icon name="ext" />拿验车 QR Code</a>);
   // a booked date can still change (PUSPAKOM moved it, the customer asked for another day) until the result is in
   if (edit && i.date && (s === 'service' || (s === 'inspect' && !i.sentAt))) btns.push(<button key="rb" className="btn ghost" type="button" onClick={() => setDlg('rebook')}><Icon name="cal" />改验车日期</button>);
   if (edit && s !== 'notify' && s !== 'done' && big) btns.push(<button key="wa2" className="btn ghost" type="button" onClick={() => setDlg('wa')}><Icon name="bell" />WhatsApp 顾客</button>);

@@ -405,6 +405,8 @@ export interface GeneralSettings {
   partCategories: string[];
   /** PUSPAKOM 预约网站（CLERK 在这里预约验车） */
   puspakomUrl?: string;
+  /** 验车当天拿 QR Code 的网址（空白就开 GiCheck 首页，登录后在「我的预约」拿） */
+  gicheckQrUrl?: string;
   /** WhatsApp 讯息范本（kind.lang → 文字），空的用系统默认 */
   waTemplates?: Partial<Record<string, string>>;
 }
