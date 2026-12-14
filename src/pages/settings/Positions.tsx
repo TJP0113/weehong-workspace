@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { Loading, Modal, useUi } from '../../components/ui';
+import { now } from '../../lib/utils';
 import { useApp } from '../../lib/app';
 import { store, useCollection, useCount } from '../../lib/store';
 import { qPartsByName, useDebounced } from '../../lib/queries';
@@ -9,7 +10,9 @@ import { includesAny, uid } from '../../lib/utils';
 import { ReadOnlyNote } from './Settings';
 
 export default function Positions() {
-  const { positions, general, can } = useApp();
+  const { positions, general, can, staff } = useApp();
+  // 改了位置或分类，也记下是谁改的（仓库列表的「最后修改」）
+  const stamp = () => ({ updatedAt: now(), updatedBy: staff!.name });
   const { toast } = useUi();
   const edit = can('settings.edit');
   const [q, setQ] = useState('');
@@ -23,7 +26,7 @@ export default function Positions() {
   const toggle = (p: Part, gid: string) => {
     const on = (p.groups || []).includes(gid);
     const groups = on ? (p.groups || []).filter((x) => x !== gid) : [...(p.groups || []), gid];
-    store.update(`parts/${p.id}`, { groups, hasPos: groups.length > 0 });
+    store.update(`parts/${p.id}`, { groups, hasPos: groups.length > 0, ...stamp() });
   };
   const combos = (p: Part) => {
     let c: string[][] = [[]];
@@ -64,7 +67,7 @@ export default function Positions() {
               <div key={p.id} className="lrow" style={{ minWidth: minW, display: 'grid', gridTemplateColumns: cols, gap: 12, alignItems: 'center', padding: '8px 14px' }}>
                 <span className="two"><b className="ell">{p.name}</b><span className="ell">{combos(p)}</span></span>
                 {positions.map((x) => { const on = (p.groups || []).includes(x.id); return <button key={x.id} type="button" role="checkbox" aria-checked={on} aria-label={`${p.name} ${x.name}`} disabled={!edit} onClick={() => toggle(p, x.id)} className={`check ${on ? 'on' : ''}`} style={{ width: 40, height: 40, borderRadius: 10, justifySelf: 'center', cursor: edit ? 'pointer' : 'default' }}>{on && <Icon name="check" size={14} stroke={3} />}</button>; })}
-                <select className="input" style={{ height: 40 }} aria-label={`${p.name} 分类`} disabled={!edit} value={p.category || ''} onChange={(e) => store.update(`parts/${p.id}`, { category: e.target.value })}><option value="">不分类</option>{general.partCategories.map((c) => <option key={c}>{c}</option>)}</select>
+                <select className="input" style={{ height: 40 }} aria-label={`${p.name} 分类`} disabled={!edit} value={p.category || ''} onChange={(e) => store.update(`parts/${p.id}`, { category: e.target.value, ...stamp() })}><option value="">不分类</option>{general.partCategories.map((c) => <option key={c}>{c}</option>)}</select>
               </div>
             ))}
           </div>

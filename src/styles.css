@@ -1601,3 +1601,5 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
 /* 系统整合 → 检查每个人的通知 */
 .pushpeople { display: flex; flex-direction: column; gap: 6px; }
 .pushpeople .pprow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 14px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line); }
+/* 仓库列表：最后修改的人和时间 */
+.lastmod { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }

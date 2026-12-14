@@ -13,7 +13,7 @@ import { prefix, store, useCollection, useCount, type Where } from '../lib/store
 import { upperPrefix, useDebounced } from '../lib/queries';
 import { useBackState } from '../lib/useBackState';
 import type { Part } from '../lib/types';
-import { fmtDate, now } from '../lib/utils';
+import { fmtTime, now } from '../lib/utils';
 import { SEED_PARTS, seedPart } from '../lib/seedParts';
 
 type Tab = 'all' | 'pos' | 'none';
@@ -97,6 +97,8 @@ export default function Parts() {
               { h: '分类', w: 'minmax(120px, 1fr)', cls: 'k', sk: 'category', c: (p) => p.category || '不分类' },
               { h: '位置区分', w: 'minmax(140px, 1.2fr)', sk: 'pos', c: (p) => (posName(p) ? <span className="xmini">{posName(p)}</span> : <span className="kd">—</span>) },
               { h: '单位', w: '70px', m: 'side', cls: 'k', sk: 'unit', c: (p) => p.unit || '—' },
+              // 谁最后改过这个零件、什么时候
+              { h: '最后修改', w: 'minmax(170px, 1.3fr)', sk: 'updated', c: (p) => (p.updatedAt ? <span className="lastmod"><span>{p.updatedBy || '—'}</span><span className="kd">{fmtTime(p.updatedAt)}</span></span> : <span className="kd">—</span>) },
             ]} />
         )}
         {canMore && <button className="btn ghost" type="button" style={{ alignSelf: 'center' }} onClick={() => setMore(more + 1)}>显示更多零件</button>}
@@ -114,7 +116,7 @@ export default function Parts() {
             <SheetRow k="规格">{cur.spec || '—'}</SheetRow>
             <SheetRow k="分类">{cur.category || '不分类'}</SheetRow>
             <SheetRow k="位置区分">{posName(cur) || '无，直接加入'}</SheetRow>
-            {cur.updatedAt && <SheetRow k="最后修改">{fmtDate(cur.updatedAt)}{cur.updatedBy ? ` · ${cur.updatedBy}` : ''}</SheetRow>}
+            {cur.updatedAt && <SheetRow k="最后修改">{cur.updatedBy ? `${cur.updatedBy} · ` : ''}{fmtTime(cur.updatedAt)}</SheetRow>}
           </div>
         </Sheet>
       )}
