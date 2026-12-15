@@ -54,7 +54,25 @@ const firestoreStore: Store = {
     }, (e) => { console.error(path, e); onError?.(e); });
   },
   watchDoc(path, cb, onError) {
-    return onSnapshot(doc(db!, path), (d) => { if (!d.metadata.fromCache) meter(path, 1); cb(d.exists() ? ({ id: d.id, ...(d.data() as any) }) : null); }, (e) => { console.error(path, e); onError?.(e); });
+    // 手机暂存里的「不存在」可能是旧的（例如员工在被加进名单前试过登录）：等伺服器确认才当作不存在，
+    // 不然会一直显示「还没有权限」。要收到「伺服器确认」这种只有 metadata 的变化，得开 includeMetadataChanges。
+    // 人员名单一定等伺服器；其他资料（例如还没建立的设定）最多等 4 秒，断网时才不会卡在载入
+    let last = '';
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const off = onSnapshot(doc(db!, path), { includeMetadataChanges: true }, (d) => {
+      if (!d.exists() && d.metadata.fromCache) {
+        if (!wait && !path.startsWith('users/')) wait = setTimeout(() => { if (last === '') { last = 'null'; cb(null); } }, 4000);
+        return;
+      }
+      if (wait) { clearTimeout(wait); wait = undefined; }
+      if (!d.metadata.fromCache) meter(path, 1);
+      const v = d.exists() ? ({ id: d.id, ...(d.data() as any) }) : null;
+      const sig = JSON.stringify(v);
+      if (sig === last) return; // 只是 metadata 变了，资料一样就不通知
+      last = sig;
+      cb(v);
+    }, (e) => { console.error(path, e); onError?.(e); });
+    return () => { if (wait) clearTimeout(wait); off(); };
   },
   async count(path, q) {
     const cons: QueryConstraint[] = [];
@@ -272,6 +290,10 @@ export function retryReads() {
     if (e) { e.off(); start(k, e); }
   });
   countSubs.forEach((f) => f());
+}
+/** 强制重读某些资料（读取没失败、但结果可能是旧的时候用）。 */
+export function restartReads(match: (key: string) => boolean) {
+  for (const [k, e] of shared) if (match(k)) { e.off(); e.has = false; start(k, e); }
 }
 let countEpoch = 0;
 const countSubs = new Set<() => void>();

@@ -3,7 +3,7 @@ import { Icon } from '../components/Icon';
 import { useApp } from '../lib/app';
 import { DEMO_USERS } from '../lib/demo';
 import { DEMO } from '../lib/firebase';
-import { resetDemo } from '../lib/store';
+import { resetDemo, restartReads, retryReads } from '../lib/store';
 import { roleLabel } from '../lib/types';
 
 function Frame({ children }: { children: React.ReactNode }) {
@@ -147,12 +147,16 @@ export function VerifyEmail() {
 
 export function NoAccess() {
   const { authUser, signOut } = useApp();
+  const [checking, setChecking] = useState(false);
+  // 重新读名单（不用登出）：管理员刚加好、或之前的读取卡住时用
+  const recheck = () => { setChecking(true); restartReads((k) => k.includes('users/')); retryReads(); setTimeout(() => setChecking(false), 2500); };
   return (
     <Frame>
       <div className="col" style={{ gap: 8 }}>
         <h1 style={{ fontSize: '1.6rem' }}>这个账号还没有权限</h1>
         <p className="muted" style={{ margin: 0, lineHeight: 1.6 }}><b style={{ color: 'var(--ink)' }}>{authUser?.email}</b> 不在人员名单里，或已被停用。请管理员到“设置 · 人员与权限”加入这个 email。</p>
       </div>
+      <button className="btn" type="button" disabled={checking} onClick={recheck}>{checking ? '检查中…' : '管理员加好了，重新检查'}</button>
       <button className="btn ghost" type="button" onClick={() => signOut()}>换一个账号</button>
     </Frame>
   );

@@ -1562,5 +1562,7 @@
   "已导出 {0} 笔": ["Exported {0} rows", "{0} baris dieksport"],
   "导出失败：{0}": ["Export failed: {0}", "Eksport gagal: {0}"],
   "共 {0} 笔": ["{0} rows", "{0} baris"],
-  "验车名单 · {0}": ["Inspection list · {0}", "Senarai pemeriksaan · {0}"]
+  "验车名单 · {0}": ["Inspection list · {0}", "Senarai pemeriksaan · {0}"],
+  "管理员加好了，重新检查": ["Admin has added me, check again", "Pentadbir sudah tambah, semak semula"],
+  "检查中…": ["Checking…", "Menyemak…"]
 }
