@@ -1651,3 +1651,35 @@ html { touch-action: manipulation; }
 .setsec > legend + * { clear: both; }
 .setcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 @media (max-width: 980px) { .setcols { grid-template-columns: minmax(0, 1fr); } }
+
+/* 列表「导出」：深色区里的小按钮 + 下拉选单 */
+.exportmenu { position: relative; }
+.exportmenu summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.exportmenu summary::-webkit-details-marker { display: none; }
+.exportmenu .menu { position: absolute; left: 0; top: calc(100% + 8px); z-index: 40; width: 250px; padding: 10px; border-radius: 20px; display: flex; flex-direction: column; gap: 6px;
+  --ink: #0B1A30; --ink2: #14233A; --ink3: #3A4A63; color: #0B1A30; background: #F3F6FB; border: 1px solid rgba(255, 255, 255, 0.8); box-shadow: 0 18px 50px rgba(4, 16, 40, 0.32); }
+.exportmenu .menu .btn { justify-content: flex-start; min-height: 44px; color: #0B1A30; background: rgba(11, 26, 48, 0.05); border-color: rgba(11, 26, 48, 0.1); }
+.exportmenu .menu .small { color: #3A4A63; }
+.exportmenu .menu .small { padding: 2px 6px 0; }
+
+/* 导出 PDF：只打印名单（A4 横向），其余画面隐藏 */
+.printlist { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  html:has(body.printing-list), body.printing-list { background: #fff !important; }
+  body.printing-list::before, body.printing-list::after { display: none !important; }
+  body.printing-list > *:not(.printlist) { display: none !important; }
+  body.printing-list .printlist { display: block; color: #000; font: 10pt/1.4 'Manrope', 'Noto Sans SC', system-ui, sans-serif; }
+  .printlist header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 8mm; border-bottom: 1.5pt solid #000; padding-bottom: 3mm; }
+  .printlist header b { font-size: 9pt; letter-spacing: 0.04em; }
+  .printlist h1 { margin: 1mm 0 0; font-size: 16pt; }
+  .printlist header span { font-size: 9pt; color: #333; }
+  .printlist table { width: 100%; border-collapse: collapse; }
+  .printlist th { white-space: nowrap; text-align: left; font-size: 8.5pt; border-bottom: 1pt solid #000; padding: 2mm 2mm; }
+  .printlist td { border-bottom: 0.5pt solid #bbb; padding: 2mm; vertical-align: top; white-space: nowrap; }
+  .printlist td.wide { width: 30%; white-space: normal; }
+  .printlist tr { break-inside: avoid; }
+  .printlist thead { display: table-header-group; }
+}
+.exportmenu summary.dbtn { width: auto; padding: 0 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 600; }
+@media (max-width: 760px) { .exportmenu summary.dbtn { height: 44px; } .exportmenu .menu { max-width: calc(100vw - 32px); } }

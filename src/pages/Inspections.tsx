@@ -6,6 +6,7 @@ import { qFleetDue, qInspActive, qInspDone } from '../lib/queries';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
 import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
+import { ExportList, type ExportCol } from '../components/ExportList';
 import { Dot, Rows } from '../components/Rows';
 import { Sheet, SheetRow, Steps } from '../components/Sheet';
 import { useSort, type SortState } from '../lib/useSort';
@@ -244,7 +245,28 @@ export default function Inspections() {
     { k: 'stage', l: '阶段', v: (x) => stageIdx(stageOf(x)) },
     { k: 'created', l: '登记日期', v: (x) => x.createdAt, dir: 'desc' },
   ]);
-  const { shown, pager, more, reset } = usePaged(sorter.apply(list), 20, '辆');
+  const visible = sorter.apply(list);
+  const { shown, pager, more, reset } = usePaged(visible, 20, '辆');
+  // 导出：栏位跟着分页走（待预约要顾客想要的日期；预约后要验车日期、地点、编号）
+  const tabName: Record<string, string> = { today: '今天验车', notify: '待通知', book: '待预约', booked: '已预约', service: '维修保养', inspect: '验车', retest: '需复验' };
+  const exportTitle = `验车名单 · ${tab ? tabName[tab] || '' : '全部'}`;
+  const xd = (d?: string) => (d ? fmtDate(d) : '');
+  const exportCols: ExportCol<Inspection>[] = [
+    { l: '车牌', v: (x) => x.plate },
+    { l: '顾客', v: (x) => x.customer, wide: true },
+    { l: '电话', v: (x) => x.phone },
+    { l: '型号', v: (x) => x.model },
+    { l: '到期日', v: (x) => xd(x.expiry) },
+    ...(tab === 'book' || tab === 'notify' ? [
+      { l: '顾客要的日期', v: (x: Inspection) => xd(x.wantDate) },
+      { l: '备注', v: (x: Inspection) => x.wantNote, wide: true },
+    ] : [
+      { l: '验车日期', v: (x: Inspection) => xd(x.date) },
+      { l: '地点', v: (x: Inspection) => x.place },
+      { l: '预约编号', v: (x: Inspection) => x.bookingNo },
+      { l: '阶段', v: (x: Inspection) => STAGES.find((st) => st.k === stageOf(x))?.short || '' },
+    ]),
+  ];
   // latest worksheet made for this inspection
   // a linked worksheet that is not among the open ones has been closed, so its work is done
   const wsOf = (i: Inspection) => (wss || []).find((w) => w.id === i.worksheetId) || (wss || []).find((w) => w.source?.kind === 'inspection' && w.source.id === i.id)
@@ -274,6 +296,7 @@ export default function Inspections() {
         ]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
         {sorter.pill}
+        {rows && <ExportList title={exportTitle} file={`inspections-${tab || 'all'}`} cols={exportCols} rows={visible} />}
         {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="登记验车" />}
         {pager}
       </>}>

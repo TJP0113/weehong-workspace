@@ -1552,5 +1552,15 @@
   "请管理员在「设置 · 人员与权限」检查你的角色，或确认数据库规则已经部署。": ["Ask an admin to check your role in Settings · Staff & permissions, or confirm the database rules are deployed.", "Minta pentadbir semak peranan anda di Tetapan · Kakitangan & kebenaran, atau pastikan peraturan pangkalan data sudah dipasang."],
   "还没有维修员帐号，请在设置 · 人员与权限新增": ["No mechanic accounts yet; add them in Settings · Staff & permissions", "Belum ada akaun mekanik; tambah di Tetapan · Kakitangan & kebenaran"],
   "不在人员名单里，或已被停用。请管理员到“设置 · 人员与权限”加入这个 email。": ["is not on the staff list, or has been deactivated. Ask an admin to add this email in Settings · Staff & permissions.", "tiada dalam senarai kakitangan atau dinyahaktifkan. Minta pentadbir tambah email ini di Tetapan · Kakitangan & kebenaran."],
-  "可在“设置 · 公司资料”加入车辆": ["Add vehicles in Settings · Company details", "Tambah kenderaan di Tetapan · Butiran syarikat"]
+  "可在“设置 · 公司资料”加入车辆": ["Add vehicles in Settings · Company details", "Tambah kenderaan di Tetapan · Butiran syarikat"],
+  "导出": ["Export", "Eksport"],
+  "导出名单": ["Export list", "Eksport senarai"],
+  "Excel（.xlsx）": ["Excel (.xlsx)", "Excel (.xlsx)"],
+  "PDF（打印 / 存成 PDF）": ["PDF (print / save as PDF)", "PDF (cetak / simpan sebagai PDF)"],
+  "导出画面上目前的 {0} 笔": ["Exports the {0} rows shown now", "Eksport {0} baris yang dipaparkan"],
+  "名单是空的，没有可以导出的": ["The list is empty, nothing to export", "Senarai kosong, tiada untuk dieksport"],
+  "已导出 {0} 笔": ["Exported {0} rows", "{0} baris dieksport"],
+  "导出失败：{0}": ["Export failed: {0}", "Eksport gagal: {0}"],
+  "共 {0} 笔": ["{0} rows", "{0} baris"],
+  "验车名单 · {0}": ["Inspection list · {0}", "Senarai pemeriksaan · {0}"]
 }
