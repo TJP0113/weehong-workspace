@@ -8,3 +8,5 @@ worker/.dev.vars
 service-account*.json
 *.log
 .DS_Store
+__pycache__/
+*.pyc
