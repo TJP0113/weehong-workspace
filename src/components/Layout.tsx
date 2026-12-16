@@ -57,7 +57,8 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const counts = useMemo(() => {
     const ws = open || [];
-    const mine = ws.filter((w) => statusOf(statuses, w.status).owner === role && (role !== 'mechanic' || !assigneesOf(w).length || isAssignedTo(w, staff?.id))).length;
+    const mine = ws.filter((w) => (statusOf(statuses, w.status).owner === role && (role !== 'mechanic' || !assigneesOf(w).length || isAssignedTo(w, staff?.id)))
+      || (role === 'admin' && statusOf(statuses, w.status).owner === 'mechanic' && isAssignedTo(w, staff?.id))).length;
     return {
       home: mine,
       board: 0,

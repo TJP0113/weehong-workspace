@@ -8,10 +8,11 @@ import { Modal, useUi } from '../components/ui';
 import { createWorksheet, jobLines } from '../lib/actions';
 import { VehicleDialog } from '../components/VehiclePicker';
 import { HeroVehicle } from '../components/TruckArt';
+import { AssigneeChips, useAssignable } from '../components/WsAssign';
 import { vehicleDef, vehicleFor, vehicleImg } from '../lib/vehicles';
 import { useApp } from '../lib/app';
 import { store, useCollection } from '../lib/store';
-import { LOCATIONS, locationLabel, needsSite, siteLabel, type WsLocation, siteHref, WS_TYPES, wsTypesLabel, type Inspection, type Machine, type Part, type RentalOrder, type Staff, type Worksheet, type WorksheetType } from '../lib/types';
+import { LOCATIONS, locationLabel, needsSite, siteLabel, type WsLocation, siteHref, WS_TYPES, wsTypesLabel, type Inspection, type Machine, type Part, type RentalOrder, type Worksheet, type WorksheetType } from '../lib/types';
 import { fmtDate, today } from '../lib/utils';
 
 export default function NewWorksheet() {
@@ -38,7 +39,7 @@ export default function NewWorksheet() {
   const [source, setSource] = useState<Worksheet['source']>();
   const [machineCode, setMachineCode] = useState<string>();
 
-  const mechanics = useCollection<Staff>('users', { where: [['role', '==', 'mechanic'], ['active', '==', true]] });
+  const mechanics = useAssignable();
   // searched on 查找 / Enter, not on every keystroke; "jqt5521", "JQT 5521" and "JQT  5521" all match
   const [key, setKey] = useState('');
   const { variants, plateGuess } = useMemo(() => {
@@ -206,9 +207,7 @@ export default function NewWorksheet() {
               </button>
             </div>
             <div className="field"><span className="lbl">派给维修员（选填，可多选）</span>
-              <div className="chips" role="group" aria-label="派给维修员，可多选">
-                {(mechanics || []).map((m) => { const on = assignees.includes(m.id); return <button key={m.id} type="button" aria-pressed={on} className={`choice ${on ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setAssignees(on ? assignees.filter((x) => x !== m.id) : [...assignees, m.id])}>{on && <Icon name="check" size={13} stroke={3} />}{m.name}</button>; })}
-              </div>
+              <AssigneeChips people={mechanics} sel={assignees} onChange={setAssignees} label="派给维修员，可多选" />
               <span className="small muted">{assignees.length ? `会通知：${(mechanics || []).filter((m) => assignees.includes(m.id)).map((m) => m.name).join('、')}` : '先不派工，通知所有维修员'}</span>
             </div>
             <div className="field"><span className="lbl">维修地点</span>

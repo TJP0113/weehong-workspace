@@ -1,5 +1,5 @@
 /* Who repairs a worksheet, and whether it is urgent. Used on the worksheet page and in its slide-out sheet. */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { setAssignees, setUrgent } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { useCollection } from '../lib/store';
@@ -32,10 +32,33 @@ export function UrgentButton({ w, className = 'btn ghost sm' }: { w: Worksheet; 
   );
 }
 
+/** People a worksheet can be given to: active mechanics first, then the admins. */
+export function useAssignable() {
+  const people = useCollection<Staff>('users', { where: [['role', 'in', ['mechanic', 'admin']], ['active', '==', true]] });
+  return useMemo(() => people && [...people].sort((a, b) => (a.role === 'admin' ? 1 : 0) - (b.role === 'admin' ? 1 : 0)), [people]);
+}
+
+/** Multi-pick chips; admins carry a small 管理员 tag so they stand apart from the mechanics. */
+export function AssigneeChips({ people, sel, onChange, label }: { people: Staff[] | null | undefined; sel: string[]; onChange: (ids: string[]) => void; label: string }) {
+  return (
+    <div className="chips" role="group" aria-label={label}>
+      {(people || []).map((m) => {
+        const on = sel.includes(m.id);
+        return (
+          <button key={m.id} type="button" aria-pressed={on} className={`choice ${on ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            onClick={() => onChange(on ? sel.filter((x) => x !== m.id) : [...sel, m.id])}>
+            {on && <Icon name="check" size={13} stroke={3} />}{m.name}{m.role === 'admin' && <span className="choice-role">管理员</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function AssignDialog({ w, onClose }: { w: Worksheet; onClose: () => void }) {
   const { toast } = useUi();
   const { staff } = useApp();
-  const mechanics = useCollection<Staff>('users', { where: [['role', '==', 'mechanic'], ['active', '==', true]] });
+  const mechanics = useAssignable();
   const [sel, setSel] = useState<string[]>(assigneesOf(w));
   const [busy, setBusy] = useState(false);
   const before = assigneesOf(w);
@@ -53,19 +76,9 @@ export function AssignDialog({ w, onClose }: { w: Worksheet; onClose: () => void
   return (
     <Modal title="更换维修员" sub={`${w.no} · ${w.plate || w.machineCode || w.model || ''}`} onClose={onClose}>
       <div className="field"><span className="lbl">维修员（可多选）</span>
-        <div className="chips" role="group" aria-label="维修员，可多选">
-          {(mechanics || []).map((m) => {
-            const on = sel.includes(m.id);
-            return (
-              <button key={m.id} type="button" aria-pressed={on} className={`choice ${on ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                onClick={() => setSel(on ? sel.filter((x) => x !== m.id) : [...sel, m.id])}>
-                {on && <Icon name="check" size={13} stroke={3} />}{m.name}
-              </button>
-            );
-          })}
-          {mechanics && mechanics.length === 0 && <span className="small muted">还没有维修员帐号，请在设置 · 人员与权限新增</span>}
-        </div>
-        <span className="small muted">{sel.length ? '新加入的维修员会收到通知' : '不选任何人 = 取消派工，所有维修员都看得到这张单'}</span>
+        <AssigneeChips people={mechanics} sel={sel} onChange={setSel} label="维修员，可多选" />
+        {mechanics && mechanics.length === 0 && <span className="small muted">还没有维修员帐号，请在设置 · 人员与权限新增</span>}
+        <span className="small muted">{sel.length ? '新加入的人会收到通知' : '不选任何人 = 取消派工，所有维修员都看得到这张单'}</span>
       </div>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>

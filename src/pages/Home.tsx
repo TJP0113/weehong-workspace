@@ -118,6 +118,8 @@ export default function Home() {
     } else {
       const toReview = open.filter((w) => w.status === 'review');
       toReview.forEach((w) => todos.push(ws(w, '开始检查', 'amber')));
+      // worksheets an admin took on themselves sit in their list like a mechanic's
+      open.filter((w) => ['pending', 'repairing', 'waiting_parts'].includes(w.status) && isAssignedTo(w, staff!.id)).forEach((w) => todos.push(ws(w, w.status === 'pending' ? '开始维修' : '继续维修', w.urgent ? 'red' : 'blue')));
       dueCars(fleet || [], insp || []).forEach((c) => { const d = daysBetween(t0, c.expiry); todos.push({ tone: d < 0 ? 'red' : 'amber', tag: '验车到期', title: `${c.plate} · ${c.customer}`, sub: `${fmtMD(c.expiry)} ${d < 0 ? `已过期 ${-d} 天` : `到期，还有 ${d} 天`} · WhatsApp 通知顾客来保养 / 验车`, cta: '通知顾客', href: '/inspections?view=fleet' }); });
       todos.push(...toBook(insp));
       orders.filter((o) => o.step === 1 && !o.mechanic).forEach((o) => todos.push({ tone: 'blue', tag: '订单', title: `${o.no} · ${o.client}`, sub: '还没委派维修员', cta: '委派', href: `/rentals/${o.machineCode}` }));

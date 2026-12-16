@@ -130,6 +130,7 @@ h3 { font-size: 1.05rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .choice { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; color: var(--ink2); font-size: 0.93rem; cursor: pointer; }
 .choice.on { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.choice-role { font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, currentColor 12%, transparent); white-space: nowrap; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field > label, .field > .lbl { font-size: 0.87rem; color: var(--ink3); }
 .input, select.input, textarea.input { height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--input); color: var(--ink); font-size: 0.95rem; outline: none; width: 100%; }
