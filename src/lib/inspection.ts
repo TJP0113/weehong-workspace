@@ -4,7 +4,7 @@
    → 6 CLERK 记录结果：7 通过 →（要的话更新保险 / 路税）→ CLERK 开单，同时记下一次到期日（10）
    8 不通过 → CLERK 重新到 PUSPAKOM 预约复验，维修员同时进一步维修 → 9 复验。 */
 import type { Inspection, InspStage, Tone } from './types';
-import { daysBetween, fmtDate, today } from './utils';
+import { addMonths, daysBetween, fmtDate, today } from './utils';
 
 /** The inspection booking site (GiCheck). An old saved puspakom.com.my address counts as not set. */
 export const bookingUrl = (u?: string) => (!u || /puspakom\.com\.my/i.test(u) ? 'https://gicheck.my/' : u);
@@ -42,6 +42,8 @@ export function stageLabel(i: Inspection) {
   if (s === 'service' && !i.receivedAt && !i.worksheetId && !failedBefore(i)) return '等车到厂';
   return stageDef(s).short;
 }
+/** 下一次验车到期日的默认值：这次的到期日再加半年（没有到期日就用验车日期 / 今天） */
+export const defaultNextExpiry = (i: Pick<Inspection, 'nextExpiry' | 'expiry' | 'date'>) => i.nextExpiry || addMonths(i.expiry || i.date || today(), 6);
 export const expiryLeft = (i: Inspection) => (i.expiry ? daysBetween(today(), i.expiry) : null);
 
 /* ---------- WhatsApp ---------- */

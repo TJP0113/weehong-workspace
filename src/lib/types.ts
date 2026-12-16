@@ -336,6 +336,8 @@ export interface Inspection {
   renew?: { insurance?: 'todo' | 'done'; roadtax?: 'todo' | 'done'; insuranceExpiry?: string; roadtaxExpiry?: string };
   /** next 验车到期日, recorded when invoicing a passed vehicle; updates the customer roster */
   nextExpiry?: string;
+  /** 不用在 PUSPAKOM 预约（顾客自己约好或直接去验） */
+  noBooking?: boolean;
   /** older records only (the 完成交车 step was removed) */
   handedAt?: string;
   invoiceNo?: string;

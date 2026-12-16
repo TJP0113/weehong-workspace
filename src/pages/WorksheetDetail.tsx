@@ -32,7 +32,7 @@ import { vehicleDef, vehicleFor } from '../lib/vehicles';
 import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useInspectionActions } from './Inspections';
-import { stageLabel, stageOf } from '../lib/inspection';
+import { defaultNextExpiry, stageLabel, stageOf } from '../lib/inspection';
 import { addEntry, addPhoto, changeStatus, returnToMechanic, deleteWorksheet, deleteWsPhoto, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
@@ -120,7 +120,8 @@ export default function WorksheetDetail() {
   const holdOpen = (ws.status === 'waiting_parts' && partsWaiting > 0) || (ws.status === 'waiting_customer' && pendingConfirm > 0);
   const next = holdOpen ? undefined : nextStepOf(ws);
   const nextOwner = next ? statusOf(statuses, next[0]).owner : null;
-  const canNext = !!next && can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(ws.status) && role === 'mechanic'));
+  // 货仓管理员也可以帮忙「开始维修」（待处理 → 维修中），不受「更新工作状态」权限限制
+  const canNext = !!next && (ws.status === 'pending' && role === 'warehouse' || can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(ws.status) && role === 'mechanic')));
   const enabled = fields.filter((f) => f.enabled);
   const canEditField = (fid: string) => !closed && (role === 'admin' || (fields.find((f) => f.id === fid)?.editors || []).includes(role!));
 
@@ -670,7 +671,7 @@ function InspInvoiceDialog({ ws, i, onClose, onDone }: { ws: Worksheet; i: Inspe
   const { staff } = useApp();
   const { invoice } = useInspectionActions();
   const [no, setNo] = useState(ws.remark || '');
-  const [next, setNext] = useState(i.nextExpiry || addMonths(i.expiry || i.date || today(), 12));
+  const [next, setNext] = useState(defaultNextExpiry(i));
   const [busy, setBusy] = useState(false);
   const ok = !!no.trim() && !!next && !busy;
   const done = async () => {

@@ -1564,5 +1564,11 @@
   "共 {0} 笔": ["{0} rows", "{0} baris"],
   "验车名单 · {0}": ["Inspection list · {0}", "Senarai pemeriksaan · {0}"],
   "管理员加好了，重新检查": ["Admin has added me, check again", "Pentadbir sudah tambah, semak semula"],
-  "检查中…": ["Checking…", "Menyemak…"]
+  "检查中…": ["Checking…", "Menyemak…"],
+  "不用预约": ["No booking needed", "Tiada tempahan diperlukan"],
+  "不用预约 · {0}": ["No booking needed · {0}", "Tiada tempahan · {0}"],
+  "不用在 PUSPAKOM 网站预约，直接记录验车日期，往下一步走。": ["No PUSPAKOM booking needed: just record the inspection date and move on.", "Tiada tempahan PUSPAKOM: rekod tarikh pemeriksaan dan teruskan."],
+  "确认验车日期": ["Confirm inspection date", "Sahkan tarikh pemeriksaan"],
+  "不用预约，验车日期 {0}": ["No booking needed, inspection date {0}", "Tiada tempahan, tarikh pemeriksaan {0}"],
+  "默认是这次到期日再加半年，会马上记进顾客名单；开单时还可以再改。": ["Defaults to this due date plus six months and goes straight into the customer list; you can still change it when invoicing.", "Lalai ialah tarikh tamat ini tambah enam bulan dan terus direkod dalam senarai pelanggan; masih boleh diubah semasa invois."]
 }
