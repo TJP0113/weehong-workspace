@@ -19,6 +19,11 @@ startAutoTranslate();
 installIosViewportFix();
 if (import.meta.env.PROD) registerSW().catch(() => {});
 
+// iPhone Safari ignores user-scalable=no, so two-finger zoom is stopped here; the photo viewer keeps it.
+const keepZoom = (e: Event) => (e.target as Element | null)?.closest?.('.pview');
+document.addEventListener('gesturestart', (e) => { if (!keepZoom(e)) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && !keepZoom(e)) e.preventDefault(); }, { passive: false });
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PageError root>
