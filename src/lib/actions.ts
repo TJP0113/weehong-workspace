@@ -110,11 +110,13 @@ export async function changeStatus(ws: Worksheet, to: string, staff: Staff, stat
   if (to !== 'closed' && !quiet) {
     await Promise.all(targets.map((t) => notify(t, `${ws.no} 轮到你处理`, `${staff.name} 把状态改为「${s.label}」· ${ws.customer || ''} ${ws.plate || ''}`, `/worksheets/${ws.id}`, s.tone)));
   }
-  return () => undoStatus(ws, staff);
+  return () => undoStatus(ws, staff, !!patch.assignees);
 }
 
-async function undoStatus(ws: Worksheet, staff: Staff) {
-  await store.update(`worksheets/${ws.id}`, { status: ws.status, statusSince: ws.statusSince, updatedAt: now(), assignee: ws.assignee || null, assignees: ws.assignees || [], assigneeName: ws.assigneeName || null });
+// 撤销：只有上一步真的改了维修员（维修员自己接单）才把维修员改回去；
+// 不然会被资料库当成「改了维修员指派」，没有那个权限的文员 / 维修员撤销会失败
+async function undoStatus(ws: Worksheet, staff: Staff, restoreAssignees: boolean) {
+  await store.update(`worksheets/${ws.id}`, { status: ws.status, statusSince: ws.statusSince, updatedAt: now(), ...(restoreAssignees ? { assignee: ws.assignee || null, assignees: ws.assignees || [], assigneeName: ws.assigneeName || null } : {}) });
   await store.add(`worksheets/${ws.id}/logs`, { to: ws.status, by: staff.id, byName: staff.name, at: now(), note: '撤销上一步' });
 }
 

@@ -1,6 +1,6 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, type Firestore } from 'firebase/firestore';
+import { browserLocalPersistence, browserPopupRedirectResolver, indexedDBLocalPersistence, initializeAuth, type Auth } from 'firebase/auth';
+import { initializeFirestore, memoryLocalCache, type Firestore } from 'firebase/firestore';
 
 const env = import.meta.env;
 
@@ -24,9 +24,13 @@ let db: Firestore | null = null;
 
 if (!DEMO) {
   app = initializeApp(firebaseConfig);
-  auth = getAuth(app);
-  // Offline cache: writes made with a bad connection are kept and sent when the phone is back online.
-  db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  // 登录状态先存 localStorage：iPhone / iPad（Safari、主画面 App）放到后台再回来时，IndexedDB 连线常会断掉，
+  // 登录状态读不到就会被当成登出。localStorage 没有这个问题；IndexedDB 只当备用。
+  auth = initializeAuth(app, { persistence: [browserLocalPersistence, indexedDBLocalPersistence], popupRedirectResolver: browserPopupRedirectResolver });
+  // 资料只暂存在记忆体：每个分页自己连伺服器，打开一定是最新资料。
+  // 之前存在 IndexedDB、多个分页共用：iPhone 回到前台时 IndexedDB 断线、或负责连线的分页被浏览器冻结，
+  // 画面就停在旧资料，员工看到的和管理员不一样。断网时的修改在系统开着时照样会排队，连上网再送出。
+  db = initializeFirestore(app, { localCache: memoryLocalCache() });
 }
 
 export { app, auth, db };

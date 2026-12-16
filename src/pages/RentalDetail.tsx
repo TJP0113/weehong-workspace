@@ -183,7 +183,7 @@ function RenewDialog({ m, onClose }: { m: Machine; onClose: () => void }) {
   const [first, setFirst] = useState(m.rentStart || '');
   const [doneId, setDoneId] = useState<string | null>(null);
   const save = async () => {
-    const prev = { rentEnd: m.rentEnd, rate: m.rate, rentStart: m.rentStart || '' };
+    const prev = { rentEnd: m.rentEnd || '', rate: m.rate || 'month', rentStart: m.rentStart || '' };
     const rid = await store.add(`machines/${m.code}/renewals`, { from, to: end, rate, note, by: staff!.name, at: now() });
     await store.update(`machines/${m.code}`, { rentEnd: end, rate, ...(first && first !== m.rentStart ? { rentStart: first } : {}) });
     await notify({ role: 'clerk' }, `${m.code} 续租，请开单`, `${m.client} · ${fmtDate(from)} → ${fmtDate(end)} · 按${RATE_LABEL[rate]}`, `/rentals/${m.code}`);
