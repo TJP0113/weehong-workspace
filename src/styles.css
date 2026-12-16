@@ -405,6 +405,8 @@ html, body { overflow-x: clip; }
 .spark { margin-top: 14px; }
 .darkzone { flex: 1 0 auto; margin: 10px calc(50% - 50vw) -120px; padding: 26px max(16px, calc(50vw - 50% + 0px)) 60px; background: linear-gradient(180deg, #0A1F3D 0%, #071628 100%); color: #F1F4F9; display: flex; flex-direction: column; gap: 20px; }
 .shell:has(.darkzone) { padding-bottom: 0; }
+/* 旧版 iPhone 不认 overscroll-behavior 时，往上拉到底会露出深蓝区下面的浅蓝渐层：用不占版面的阴影把深蓝色往下延伸一个画面高 */
+.darkzone { box-shadow: 0 50vh 0 50vh #071628; }
 .shell:has(.darkzone) > .main { flex: 1 0 auto; }
 .dzbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .dseg { display: flex; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); }
