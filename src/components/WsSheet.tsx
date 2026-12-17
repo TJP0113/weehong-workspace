@@ -24,10 +24,10 @@ export function useWsActions() {
   const { toast } = useUi();
   const canMove = (w: Worksheet) => {
     const s = statusOf(statuses, w.status);
-    // 货仓管理员也可以帮忙「开始维修」（待处理 → 维修中），不受「更新工作状态」权限限制
+    // 货仓管理员和管理员都可以帮忙「开始维修」（待处理 → 维修中），不受「更新工作状态」权限限制
     // 维修完成：要先由管理员或货仓管理员确认检查完毕，才可以交给文员
     if (waitingCheck(w)) return false;
-    return !!nextStepOf(w) && (w.status === 'pending' && role === 'warehouse' || can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(w.status) && role === 'mechanic')));
+    return !!nextStepOf(w) && (w.status === 'pending' && (role === 'warehouse' || role === 'admin') || can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(w.status) && role === 'mechanic')));
   };
   const move = async (w: Worksheet, to: string) => {
     if (w.status === 'repairing' && (await handoverBlockersOf(w.id)).length) { toast('还不能交给文员，先打开工作表处理未完成的事项'); return; }

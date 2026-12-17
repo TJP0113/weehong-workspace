@@ -102,6 +102,8 @@ export default function Home() {
       pre.forEach((o) => todos.push({ tone: 'amber', tag: '新', title: `${o.machineCode} 出租前检查`, sub: `${o.no} · ${o.client} · 需要开工作表`, cta: '新建工作表', href: `/worksheets/new?rental=${o.id}` }));
       unbooked.forEach((i) => todos.push({ tone: 'amber', tag: '验车', title: `${i.plate} · ${i.customer}`, sub: failedBefore(i) ? `验车不通过，要进一步维修${i.date ? ` · ${fmtMD(i.date)} 复验` : ' · 复验日期待预约'}` : `车已送到厂 · ${fmtMD(i.date)} 验车`, cta: `开${failedBefore(i) ? '维修' : '保养'}工作表`, href: `/worksheets/new?inspection=${i.id}` }));
       waiting.forEach((w) => todos.push(ws(w, '查看待料零件', 'amber', '待料')));
+      // 待维修的单货仓也可以帮忙按「开始维修」
+      open.filter((w) => w.status === 'pending').forEach((w) => todos.push(ws(w, '开始维修', 'blue')));
       if (can('ws.check')) open.filter(waitingCheck).forEach((w) => todos.push(ws(w, '检查工作表', 'amber', '待检查')));
       stats.push({ n: `${pre.length + unbooked.length} 辆`, label: '等建工作表', tone: pre.length + unbooked.length ? 'amber' : undefined }, { n: `${waiting.reduce((a, w) => a + (w.waitingParts || 0), 0)} 项`, label: '待料零件', tone: waiting.length ? 'amber' : undefined }, { n: `${open.length} 张`, label: '进行中的工作表', href: can('board.view') ? '/board' : '/worksheets' });
     } else if (role === 'clerk') {
