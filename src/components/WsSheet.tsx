@@ -2,7 +2,7 @@
    Used by 看板 and 我的工作 so both behave the same. */
 import { CustomerLink } from './CustomerLink';
 import { Link } from 'react-router-dom';
-import { changeStatus, handoverBlockersOf, syncHold } from '../lib/actions';
+import { changeStatus, confirmChecked, handoverBlockersOf, syncHold, waitingCheck } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
 import { locationLabel, needsSite, siteHref, roleLabel, wsTypesLabel, type Worksheet } from '../lib/types';
@@ -25,23 +25,31 @@ export function useWsActions() {
   const canMove = (w: Worksheet) => {
     const s = statusOf(statuses, w.status);
     // 货仓管理员也可以帮忙「开始维修」（待处理 → 维修中），不受「更新工作状态」权限限制
+    // 维修完成：要先由管理员或货仓管理员确认检查完毕，才可以交给文员
+    if (waitingCheck(w)) return false;
     return !!nextStepOf(w) && (w.status === 'pending' && role === 'warehouse' || can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(w.status) && role === 'mechanic')));
   };
   const move = async (w: Worksheet, to: string) => {
     if (w.status === 'repairing' && (await handoverBlockersOf(w.id)).length) { toast('还不能交给文员，先打开工作表处理未完成的事项'); return; }
     // 验车保养工作表：文员要等验车完成，在工作表里开单（填 DO 号码和下次到期日）
     if (w.status === 'clerk' && w.source?.kind === 'inspection') { toast('验车保养工作表请打开工作表开单'); return; }
+    if (waitingCheck(w)) { toast('要先由管理员或货仓管理员确认检查完毕，文员才可以开单'); return; }
     const undo = await changeStatus(w, to, staff!, statuses);
     // 开始维修时零件还没齐：自动进入等待零件
     const held = to === 'repairing' ? await syncHold({ ...w, status: 'repairing' }, { partsWaiting: w.waitingParts || 0, pendingConfirm: 0 }, staff!, statuses) : null;
-    toast(held ? `已开始，${w.waitingParts} 项零件还没到，自动改为「${statusOf(statuses, held).label}」` : `已改为「${statusOf(statuses, to).label}」，已通知${roleLabel(statusOf(statuses, to).owner)}`, held ? undefined : undo);
+    toast(held ? `已开始，${w.waitingParts} 项零件还没到，自动改为「${statusOf(statuses, held).label}」` : `已改为「${statusOf(statuses, to).label}」，已通知${to === 'repaired' ? '管理员和货仓管理员检查' : roleLabel(statusOf(statuses, to).owner)}`, held ? undefined : undo);
   };
-  return { canMove, move };
+  const canCheck = (w: Worksheet) => waitingCheck(w) && can('ws.check');
+  const check = async (w: Worksheet) => {
+    const undo = await confirmChecked(w, staff!);
+    toast(`${w.no} 已确认检查完毕，已通知文员开单`, undo);
+  };
+  return { canMove, move, canCheck, check };
 }
 
 export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
   const { statuses, fields, can } = useApp();
-  const { canMove, move } = useWsActions();
+  const { canMove, move, canCheck, check } = useWsActions();
   const [assigning, setAssigning] = useState(false);
   const s = statusOf(statuses, w.status);
   // 等待零件 / 等待顾客确认会自动恢复，这里不给手动继续
@@ -59,8 +67,11 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
         {(w.waitingParts || 0) > 0 && w.status !== 'closed' && <span className="dchip hold">{w.waitingParts} 项待料</span>}
       </>}
       foot={<>
-        {next && canMove(w) && <button className="btn" type="button" onClick={() => move(w, next[0])}><Icon name="check" />{next[1]}</button>}
-        {next && !canMove(w) && <span className="qnote">这一步由{roleLabel(nextOwner)}处理</span>}
+        {canCheck(w) && <button className="btn" type="button" onClick={() => check(w)}><Icon name="check" />确认检查完毕</button>}
+        {waitingCheck(w) && !canCheck(w) && <span className="qnote">等管理员或货仓管理员确认检查完毕，才可以开单</span>}
+        {w.status === 'repaired' && w.checked && <span className="qnote">{w.checked.name} 已确认检查完毕</span>}
+        {next && !waitingCheck(w) && canMove(w) && <button className="btn" type="button" onClick={() => move(w, next[0])}><Icon name="check" />{next[1]}</button>}
+        {next && !waitingCheck(w) && !canMove(w) && <span className="qnote">这一步由{roleLabel(nextOwner)}处理</span>}
         {holding && <span className="qnote">{w.status === 'waiting_parts' ? '零件到齐后会自动改回维修中' : '顾客确认后会自动改回维修中'}</span>}
         {!next && !holding && <span className="qnote">这张工作表目前没有可以直接推进的步骤</span>}
         <UrgentButton w={w} className="btn ghost" />

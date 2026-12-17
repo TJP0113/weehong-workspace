@@ -8,7 +8,7 @@ import { DarkZone, DSeg, GlassStat, LimeAdd, PageHero, useIsPhone } from '../com
 import { useOpenWorksheets } from '../components/Layout';
 import { Loading, useUi } from '../components/ui';
 import { useWsActions, WsSheet } from '../components/WsSheet';
-import { changeStatus, urgentFirst } from '../lib/actions';
+import { changeStatus, urgentFirst, waitingCheck } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
 import { isAssignedTo, roleLabel, wsTypesLabel, type StatusDef, type Worksheet } from '../lib/types';
@@ -110,6 +110,7 @@ export default function Board() {
                         <b style={{ fontSize: '0.93rem', lineHeight: 1.35 }}>{w.customer}</b>
                         <span className="kd ell">{w.model} · {w.assigneeName ? <span>{w.assigneeName}</span> : <span style={{ color: '#FFD27A' }}>未派工</span>}</span>
                         {HOLD_STATES.includes(w.status) && <span className="dchip hold">{statusOf(statuses, w.status).label}</span>}
+                        {w.status === 'repaired' && (waitingCheck(w) ? <span className="dchip hold">待检查</span> : <span className="dchip ok"><Icon name="check" size={11} stroke={3} />已检查，可开单</span>)}
                       </button>
                     );
                   })}

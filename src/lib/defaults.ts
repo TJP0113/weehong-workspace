@@ -64,6 +64,7 @@ export const DEFAULT_PERMISSIONS: Permissions = {
   'ws.status': ['admin', 'mechanic', 'clerk'],
   'ws.review': ['admin'],
   'ws.assign': ['admin', 'warehouse'],
+  'ws.check': ['admin', 'warehouse'],
   'board.view': ['admin', 'clerk'],
   // 维修员不用看租赁：仓库管理员开工作表，维修员跟着工作表处理租赁的机械
   'rent.view': ['admin', 'warehouse', 'clerk'],

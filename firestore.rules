@@ -107,6 +107,15 @@ service cloud.firestore {
         // DO 号码只有管理员或文员可以填写（填写人的名字会印在 Job Sheet 的文员栏）
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['remark', 'remarkBy', 'remarkById', 'remarkAt'])
         || roleIn(['admin', 'clerk'])
+      ) && (
+        // 「确认工作表检查完毕」只有有这个权限的人可以写；清除（重新进入维修完成、撤销）谁都可以
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['checked'])
+        || request.resource.data.get('checked', null) == null
+        || can('ws.check', ['admin', 'warehouse'])
+      ) && (
+        // 维修完成要先确认检查完毕，文员才可以开始处理（开单）
+        !(resource.data.status == 'repaired' && request.resource.data.status == 'clerk')
+        || request.resource.data.get('checked', null) != null
       );
       allow delete: if isAdmin();
       // 零件清单：建表时一起写入（创建工作表），之后由「编辑零件清单」修改

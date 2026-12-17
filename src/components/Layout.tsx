@@ -7,6 +7,7 @@ import { listenForeground } from '../lib/notify';
 import { playSound, usePrefs } from '../lib/prefs';
 import { useCollection } from '../lib/store';
 import type { AppNotification, Inspection, Trip, Worksheet } from '../lib/types';
+import { waitingCheck } from '../lib/actions';
 import { assigneesOf, isAssignedTo, roleLabel } from '../lib/types';
 import { daysSince, initial, statusOf, today } from '../lib/utils';
 import { Icon } from './Icon';
@@ -57,7 +58,8 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const counts = useMemo(() => {
     const ws = open || [];
-    const mine = ws.filter((w) => (statusOf(statuses, w.status).owner === role && (role !== 'mechanic' || !assigneesOf(w).length || isAssignedTo(w, staff?.id)))
+    const mine = ws.filter((w) => (statusOf(statuses, w.status).owner === role && (role !== 'mechanic' || !assigneesOf(w).length || isAssignedTo(w, staff?.id)) && !(role === 'clerk' && waitingCheck(w)))
+      || (waitingCheck(w) && role !== 'clerk' && can('ws.check'))
       || (role === 'admin' && statusOf(statuses, w.status).owner === 'mechanic' && isAssignedTo(w, staff?.id))).length;
     return {
       home: mine,
@@ -65,7 +67,7 @@ export function Layout({ children }: { children: ReactNode }) {
       insp: (insp || []).filter((i) => i.result === 'booked').length,
       route: (trips || []).filter((x) => x.status !== 'done').length,
     };
-  }, [open, insp, trips, role, statuses, staff?.id]);
+  }, [open, insp, trips, role, statuses, staff?.id, can]);
 
   // sound + toast when a new notification arrives while the system is open
   const seen = useRef<number | null>(null);

@@ -130,6 +130,8 @@ export interface Worksheet {
   waitingParts?: number;
   /** driveId：已复制到 Google Drive；purged：满三个月后系统里的照片已删掉，只留 Drive */
   photos?: { url: string; path: string; at: string; by: string; driveId?: string; purged?: boolean }[];
+  /** 维修完成后，管理员或货仓管理员确认工作表检查完毕，文员才可以开单；回到维修完成时清除 */
+  checked?: { by: string; name: string; at: string } | null;
   review?: { result: 'pass' | 'reject'; note?: string; by: string; at: string; to?: 'mechanic' | 'clerk' };
   driveUrl?: string;
   archived?: boolean;
@@ -420,6 +422,7 @@ export type Perm =
   | 'ws.status'
   | 'ws.review'
   | 'ws.assign'
+  | 'ws.check'
   | 'board.view'
   | 'rent.view'
   | 'rent.order'
@@ -441,6 +444,7 @@ export const PERM_GROUPS: { group: string; items: { key: Perm; label: string }[]
       { key: 'ws.status', label: '更新工作状态' },
       { key: 'ws.review', label: '检查工作表、结案' },
       { key: 'ws.assign', label: '更换维修员、标为紧急' },
+      { key: 'ws.check', label: '确认工作表检查完毕（文员开单前）' },
       { key: 'board.view', label: '查看看板' },
     ],
   },

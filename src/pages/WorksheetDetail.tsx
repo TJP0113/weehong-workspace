@@ -33,7 +33,7 @@ import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useInspectionActions } from './Inspections';
 import { defaultNextExpiry, stageLabel, stageOf } from '../lib/inspection';
-import { addEntry, addPhoto, changeStatus, returnToMechanic, deleteWorksheet, deleteWsPhoto, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
+import { addEntry, addPhoto, changeStatus, confirmChecked, waitingCheck, returnToMechanic, deleteWorksheet, deleteWsPhoto, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
@@ -134,7 +134,7 @@ export default function WorksheetDetail() {
     // 开始维修时零件还没齐 / 有事项要问顾客：直接进入对应的等待状态
     const held = next[0] === 'repairing' ? await syncHold({ ...ws, status: 'repairing' }, { partsWaiting, pendingConfirm }, staff!, statuses) : null;
     setBusy(false);
-    toast(held ? `已开始，${partsWaiting ? `${partsWaiting} 项零件还没到` : '有事项要等顾客确认'}，自动改为「${statusOf(statuses, held).label}」` : `已改为「${statusOf(statuses, next[0]).label}」，已通知${roleLabel(nextOwner || '')}`, held ? undefined : undo);
+    toast(held ? `已开始，${partsWaiting ? `${partsWaiting} 项零件还没到` : '有事项要等顾客确认'}，自动改为「${statusOf(statuses, held).label}」` : `已改为「${statusOf(statuses, next[0]).label}」，已通知${notifyWho}`, held ? undefined : undo);
   };
   // 加入零件（「加入零件」对话框和默认零件清单共用）：写入、重算、记录、缺货通知、自动切换等待零件
   const addParts = async (ls: NewLine[]) => {
@@ -187,9 +187,21 @@ export default function WorksheetDetail() {
   };
   const inspClerk = ws.status === 'clerk' && ws.source?.kind === 'inspection';
   const inspPassed = !!insp && ['invoice', 'done'].includes(stageOf(insp));
+  // 维修完成：管理员或货仓管理员先确认工作表检查完毕，文员才可以开单
+  const waitCheck = waitingCheck(ws);
+  const canCheck = waitCheck && can('ws.check');
+  const doCheck = async () => {
+    setBusy(true);
+    const undo = await confirmChecked(ws, staff!);
+    setBusy(false);
+    toast('已确认检查完毕，已通知文员开单', undo);
+  };
   const blockers = ws.status === 'repairing' && next ? handoverBlockers(parts || [], entries || [])
-    : inspClerk && !inspPassed ? [insp ? `等验车完成（目前：${stageLabel(insp)}）` : '等验车完成'] : [];
-  const blockedTitle = inspClerk ? '还不能开单：' : '还不能交给文员：';
+    : inspClerk && !inspPassed ? [insp ? `等验车完成（目前：${stageLabel(insp)}）` : '等验车完成']
+    : waitCheck ? ['等管理员或货仓管理员确认检查完毕'] : [];
+  const blockedTitle = inspClerk || waitCheck ? '还不能开单：' : '还不能交给文员：';
+  // 维修完成先通知管理员和货仓管理员检查（见 changeStatus）
+  const notifyWho = next?.[0] === 'repaired' ? '管理员和货仓管理员检查' : roleLabel(nextOwner || '');
   const blocked = blockers.length > 0;
   // 文员在「维修完成 / 文员处理中」发现还有问题，可以退回维修员
   const canBack = (ws.status === 'repaired' || ws.status === 'clerk') && (role === 'clerk' || role === 'admin') && can('ws.status');
@@ -338,13 +350,18 @@ export default function WorksheetDetail() {
             <button className="btn ghost" type="button" onClick={() => doReview(false, 'clerk')}>退回文员</button>
           </div>
         </>
+      ) : canCheck ? (
+        <>
+          <button className="btn big" type="button" disabled={busy} onClick={doCheck}><Icon name="check" />确认检查完毕</button>
+          <span className="small muted">确认后会通知文员开单</span>
+        </>
       ) : closed ? (
         <span>已结案{ws.review ? ` · ${ws.review.by} ${fmtDate(ws.review.at)}` : ''}</span>
       ) : canNext ? (
         <>
           <button className="btn big" type="button" disabled={busy || blocked} onClick={doNext}>{inspClerk ? '开单，交管理员检查' : next![1]}</button>
           {blocked ? <div className="blockers"><span>{blockedTitle}</span>{blockers.map((b) => <b key={b}>{b}</b>)}</div>
-            : nextOwner && <span className="small muted">会通知{roleLabel(nextOwner)}（手机和电脑弹窗）</span>}
+            : nextOwner && <span className="small muted">{ws.status === 'repaired' && ws.checked ? `${ws.checked.name} 已确认检查完毕 · ` : ''}会通知{notifyWho}（手机和电脑弹窗）</span>}
         </>
       ) : (
         holdOpen ? <span className="muted small">{ws.status === 'waiting_parts' ? `${partsWaiting} 项零件还没到，到齐后会自动改回维修中` : `${pendingConfirm} 项维修事项待顾客确认，确认后会自动改回维修中`}</span>
@@ -621,19 +638,26 @@ export default function WorksheetDetail() {
             {!closed && !(ws.photos || []).length && <span className="small muted">还没有照片。按相机拍照或上传，修好前后的样子都可以记下来。</span>}
             <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { onPhotos(Array.from(e.target.files || [])); e.target.value = ''; }} />
           </section>
-          {!canNext && <div className="o-next">{nextBlock}</div>}
+          {!canNext && !canCheck && <div className="o-next">{nextBlock}</div>}
         </aside>
       </div>
       {/* 还不能交：只留一条细的提示，不挡内容；可以交了才出现大按钮 */}
-      {canNext && !closed && blocked && (
+      {canCheck && !closed && (
+        <div className="actionbar noprint" role="region" aria-label="下一步" ref={barSpace}>
+          <span className="hint">维修完成，确认工作表检查完毕后会通知文员开单</span>
+          {canBack && <button className="btn ghost" type="button" disabled={busy} onClick={() => setBackOpen(true)}><Icon name="undo" />退回维修员</button>}
+          <button className="btn" type="button" disabled={busy} onClick={doCheck}><Icon name="check" />确认检查完毕</button>
+        </div>
+      )}
+      {canNext && !canCheck && !closed && blocked && (
         <div className="actionbar slim noprint" role="status" aria-label="下一步" ref={barSpace}>
           <span className="hint blockers"><span>{blockedTitle}</span>{blockers.map((b) => <b key={b}>{b}</b>)}</span>
           {canBack && <button className="btn ghost" type="button" disabled={busy} onClick={() => setBackOpen(true)}><Icon name="undo" />退回维修员</button>}
         </div>
       )}
-      {canNext && !closed && !blocked && (
+      {canNext && !canCheck && !closed && !blocked && (
         <div className="actionbar noprint" role="region" aria-label="下一步" ref={barSpace}>
-          {<span className="hint">{nextOwner ? `按下去会通知${roleLabel(nextOwner)}（手机和电脑弹窗）` : '下一步'}</span>}
+          {<span className="hint">{ws.status === 'repaired' && ws.checked ? `${ws.checked.name} 已确认检查完毕 · ` : ''}{nextOwner ? `按下去会通知${notifyWho}（手机和电脑弹窗）` : '下一步'}</span>}
           {canBack && <button className="btn ghost" type="button" disabled={busy} onClick={() => setBackOpen(true)}><Icon name="undo" />退回维修员</button>}
           <button className="btn" type="button" disabled={busy || blocked} onClick={doNext}>{inspClerk ? '开单，交管理员检查' : next![1]}<Icon name="right" /></button>
         </div>

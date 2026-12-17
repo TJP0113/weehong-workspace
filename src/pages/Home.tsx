@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { urgentFirst } from '../lib/actions';
+import { urgentFirst, waitingCheck } from '../lib/actions';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { WsSheet } from '../components/WsSheet';
@@ -102,9 +102,11 @@ export default function Home() {
       pre.forEach((o) => todos.push({ tone: 'amber', tag: '新', title: `${o.machineCode} 出租前检查`, sub: `${o.no} · ${o.client} · 需要开工作表`, cta: '新建工作表', href: `/worksheets/new?rental=${o.id}` }));
       unbooked.forEach((i) => todos.push({ tone: 'amber', tag: '验车', title: `${i.plate} · ${i.customer}`, sub: failedBefore(i) ? `验车不通过，要进一步维修${i.date ? ` · ${fmtMD(i.date)} 复验` : ' · 复验日期待预约'}` : `车已送到厂 · ${fmtMD(i.date)} 验车`, cta: `开${failedBefore(i) ? '维修' : '保养'}工作表`, href: `/worksheets/new?inspection=${i.id}` }));
       waiting.forEach((w) => todos.push(ws(w, '查看待料零件', 'amber', '待料')));
+      if (can('ws.check')) open.filter(waitingCheck).forEach((w) => todos.push(ws(w, '检查工作表', 'amber', '待检查')));
       stats.push({ n: `${pre.length + unbooked.length} 辆`, label: '等建工作表', tone: pre.length + unbooked.length ? 'amber' : undefined }, { n: `${waiting.reduce((a, w) => a + (w.waitingParts || 0), 0)} 项`, label: '待料零件', tone: waiting.length ? 'amber' : undefined }, { n: `${open.length} 张`, label: '进行中的工作表', href: can('board.view') ? '/board' : '/worksheets' });
     } else if (role === 'clerk') {
-      const mine = open.filter((w) => ['repaired', 'clerk'].includes(w.status));
+      // 维修完成的要等管理员或货仓管理员确认检查完毕，才轮到文员开单
+      const mine = open.filter((w) => w.status === 'clerk' || (w.status === 'repaired' && !waitingCheck(w)));
       inspToday.forEach((i) => todos.push({ tone: 'amber', tag: '今天验车', title: `${i.plate} · ${i.customer}`, sub: stageLabel(i), cta: '打开验车', href: `/inspections/${i.id}` }));
       todos.push(...toBook(insp));
       dueCars(fleet || [], insp || []).forEach((c) => { const d = daysBetween(t0, c.expiry); todos.push({ tone: d < 0 ? 'red' : 'amber', tag: '验车到期', title: `${c.plate} · ${c.customer}`, sub: `${fmtMD(c.expiry)} ${d < 0 ? `已过期 ${-d} 天` : `到期，还有 ${d} 天`} · WhatsApp 通知顾客来保养 / 验车`, cta: '通知顾客', href: '/inspections?view=fleet' }); });
@@ -118,6 +120,7 @@ export default function Home() {
     } else {
       const toReview = open.filter((w) => w.status === 'review');
       toReview.forEach((w) => todos.push(ws(w, '开始检查', 'amber')));
+      open.filter(waitingCheck).forEach((w) => todos.push(ws(w, '检查工作表', 'amber', '待检查')));
       // worksheets an admin took on themselves sit in their list like a mechanic's
       open.filter((w) => ['pending', 'repairing', 'waiting_parts'].includes(w.status) && isAssignedTo(w, staff!.id)).forEach((w) => todos.push(ws(w, w.status === 'pending' ? '开始维修' : '继续维修', w.urgent ? 'red' : 'blue')));
       dueCars(fleet || [], insp || []).forEach((c) => { const d = daysBetween(t0, c.expiry); todos.push({ tone: d < 0 ? 'red' : 'amber', tag: '验车到期', title: `${c.plate} · ${c.customer}`, sub: `${fmtMD(c.expiry)} ${d < 0 ? `已过期 ${-d} 天` : `到期，还有 ${d} 天`} · WhatsApp 通知顾客来保养 / 验车`, cta: '通知顾客', href: '/inspections?view=fleet' }); });
@@ -126,7 +129,7 @@ export default function Home() {
       stats.push({ n: `${toReview.length} 张`, label: '等你检查', tone: toReview.length ? 'amber' : undefined }, { n: `${open.filter((w) => (w.waitingParts || 0) > 0).length} 张`, label: '有零件待料', tone: open.some((w) => (w.waitingParts || 0) > 0) ? 'amber' : undefined, href: can('board.view') ? '/board' : '/worksheets' }, { n: `${open.length} 张`, label: '进行中的工作表', href: can('board.view') ? '/board' : '/worksheets' });
     }
     return { todos, stats, summary: todos.length ? `有 ${todos.length} 件事要处理` : '目前没有待处理的事' };
-  }, [open, insp, fleet, orders, trips, machines, role, staff, statuses, fields]);
+  }, [open, insp, fleet, orders, trips, machines, role, staff, statuses, fields, can]);
 
   const markAll = async () => {
     await Promise.all(unread.map((n) => store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] })));

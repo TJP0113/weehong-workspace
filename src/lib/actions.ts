@@ -101,14 +101,18 @@ export async function syncHold(ws: Worksheet, c: { partsWaiting: number; pending
 export async function changeStatus(ws: Worksheet, to: string, staff: Staff, statuses: StatusDef[], note?: string, quiet = false) {
   const t = now();
   const patch: any = { status: to, statusSince: t, updatedAt: t };
+  // 每次进入「维修完成」都要重新确认检查（例如被退回维修员后再修好）
+  if (to === 'repaired') patch.checked = null;
   if (to === 'repairing' && !assigneesOf(ws).length && staff.role === 'mechanic') { patch.assignee = staff.id; patch.assignees = [staff.id]; patch.assigneeName = staff.name; }
   await store.update(`worksheets/${ws.id}`, patch);
   await store.add(`worksheets/${ws.id}/logs`, { from: ws.status, to, by: staff.id, byName: staff.name, at: t, note: note || '' });
   const s = statusOf(statuses, to);
   const mechs = patch.assignees || assigneesOf(ws);
-  const targets: (string | { role: Role })[] = s.owner === 'mechanic' && mechs.length ? mechs.filter((id: string) => id !== staff.id) : [{ role: s.owner }];
+  // 维修完成先交管理员和货仓管理员检查，确认后才通知文员开单（confirmChecked）
+  const targets: (string | { role: Role })[] = to === 'repaired' ? [{ role: 'admin' }, { role: 'warehouse' }]
+    : s.owner === 'mechanic' && mechs.length ? mechs.filter((id: string) => id !== staff.id) : [{ role: s.owner }];
   if (to !== 'closed' && !quiet) {
-    await Promise.all(targets.map((t) => notify(t, `${ws.no} 轮到你处理`, `${staff.name} 把状态改为「${s.label}」· ${ws.customer || ''} ${ws.plate || ''}`, `/worksheets/${ws.id}`, s.tone)));
+    await Promise.all(targets.map((t) => notify(t, to === 'repaired' ? `${ws.no} 维修完成，请检查工作表` : `${ws.no} 轮到你处理`, `${staff.name} 把状态改为「${s.label}」· ${ws.customer || ''} ${ws.plate || ''}`, `/worksheets/${ws.id}`, s.tone)));
   }
   return () => undoStatus(ws, staff, !!patch.assignees);
 }
@@ -119,6 +123,21 @@ async function undoStatus(ws: Worksheet, staff: Staff, restoreAssignees: boolean
   await store.update(`worksheets/${ws.id}`, { status: ws.status, statusSince: ws.statusSince, updatedAt: now(), ...(restoreAssignees ? { assignee: ws.assignee || null, assignees: ws.assignees || [], assigneeName: ws.assigneeName || null } : {}) });
   await store.add(`worksheets/${ws.id}/logs`, { to: ws.status, by: staff.id, byName: staff.name, at: now(), note: '撤销上一步' });
 }
+
+/** 维修完成后由管理员或货仓管理员确认工作表检查完毕，再通知文员开单。回传撤销。 */
+export async function confirmChecked(ws: Worksheet, staff: Staff) {
+  const t = now();
+  await store.update(`worksheets/${ws.id}`, { checked: { by: staff.id, name: staff.name, at: t }, updatedAt: t });
+  await logChange(ws.id, staff, '确认工作表检查完毕');
+  await notify({ role: 'clerk' }, `${ws.no} 已检查完毕，可以开单`, `${staff.name} 确认 · ${ws.customer || ''} ${ws.plate || ws.machineCode || ''}`.trim(), `/worksheets/${ws.id}`, 'green');
+  return async () => {
+    await store.update(`worksheets/${ws.id}`, { checked: null, updatedAt: now() });
+    await logChange(ws.id, staff, '撤销确认检查完毕');
+  };
+}
+
+/** 等管理员或货仓管理员确认检查完毕（文员这时还不能开单） */
+export const waitingCheck = (w: Pick<Worksheet, 'status' | 'checked'>) => w.status === 'repaired' && !w.checked;
 
 /** 管理员检查：通过就结案；退回时选退给维修员（回到维修中）或文员（回到文员处理中，例如单据有问题）。 */
 export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: string, back: 'mechanic' | 'clerk' = 'mechanic') {
