@@ -407,7 +407,8 @@ export default function WorksheetDetail() {
 
       <section className="hero" aria-label="工作表概要">
         <div className="hero-text">
-          <span className="k">{ws.customer && <><CustomerLink name={ws.customer} />{' · '}</>}{[ws.model, `建立于 ${fmtDate(ws.createdAt)} · ${ws.createdByName || ''}`].filter(Boolean).join(' · ')}</span>
+          <span className="k">{ws.customer && <><CustomerLink name={ws.customer} />{' · '}</>}{/* 每一段不拆开，只在「·」之间换行，免得名字被拆成一字一行 */}
+            {[ws.model, `建立于 ${fmtDate(ws.createdAt)}`, ws.createdByName].filter(Boolean).map((x, i) => <span key={i}>{i > 0 && ' · '}<span className="nobr">{x}</span></span>)}</span>
           <h1 className={`plate-big ${ws.plate ? '' : 'noplate'}`}>{ws.plate ? ws.plate.split(/\s+/).map((x, i) => <span key={i} className="pl">{x}</span>) : (ws.model || ws.no)}</h1>
           <div className="chips">
             {can('ws.assign') && !closed
