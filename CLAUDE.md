@@ -30,12 +30,14 @@ WEE HONG（马来西亚）设备与货车维修管理系统。永远用**中文*
 - 文字用中文写在代码里，翻译加到 `src/lib/dict.json`：用 `python3 scripts/dev/adddict.py`（stdin 给 JSON，一行一条追加，不要整份重排）。
   句子里有变数时 key 用 `{0}`、`{1}`，例如 `"共 {0} 笔": ["{0} rows", "{0} baris"]`。
 - 输入框会自动转大写；讯息、范本之类不该大写的 textarea 加 `data-nocaps`。
+- 用逗号输入多个选项的栏位用 `src/components/ListInput.tsx`，不要写 `value={list.join('，')}`（刚打的逗号会被吃掉）。
+- 会上下捲动的 flex 直排容器（弹窗、侧栏）子元素要 `flex-shrink: 0`，不然可横向滑动的 `.seg` / `.tabs` 会被压扁。
 - 提交讯息用中文，结尾加上 Co-Authored-By；推送：`git -c push.negotiate=true push origin HEAD:main`（推上 main 就会自动部署）。
 
 ## 测试
 - 示范模式（不连 Firebase，资料在浏览器里）：`./scripts/dev/preview.sh` → http://localhost:4173（预览常会停，重跑即可）。
 - 示范帐号（登录页按名字）：张 管理员、陈 货仓管理员、林 文员、黄 / 李 维修员。
-- 截图与检查用 `scripts/dev/pw.py`（`browser()`、`login()`、`shot()`、`overflow()`）；云端环境用预装的 Chrome（`CHROME_PATH`）。
+- 截图与检查用 `scripts/dev/pw.py`（`browser()`、`login()`、`shot()`、`overflow()`、`squashed()`）；改了版面要打开相关弹窗 / 侧栏，`squashed()` 回传空清单才对；云端环境用预装的 Chrome（`CHROME_PATH`）。
 - 型别检查：`npx tsc --noEmit -p .`；正式版建置：`npx vite build`（需要 `.env.local` 的 Firebase 设定，没有就会自动变示范模式）。
 
 ## 机密
