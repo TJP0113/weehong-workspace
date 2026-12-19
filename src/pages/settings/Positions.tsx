@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ListInput } from '../../components/ListInput';
 import { Icon } from '../../components/Icon';
 import { Loading, Modal, useUi } from '../../components/ui';
 import { now } from '../../lib/utils';
@@ -77,7 +78,7 @@ export default function Positions() {
         <Modal title={positions.some((x) => x.id === g.id) ? '编辑选项组' : '新增选项组'} onClose={() => setG(null)}>
           <div className="field"><label htmlFor="gn">名称</label><input id="gn" className="input" value={g.name} onChange={(e) => setG({ ...g, name: e.target.value })} placeholder="例如：内 / 外" /></div>
           <div className="field"><label htmlFor="ge">英文（选填，打印用）</label><input id="ge" className="input" value={g.en || ''} onChange={(e) => setG({ ...g, en: e.target.value })} placeholder="例如：Inner / Outer" /></div>
-          <div className="field"><label htmlFor="go">选项（用逗号分开）</label><input id="go" className="input" value={g.options.join('，')} onChange={(e) => setG({ ...g, options: e.target.value.split(/[,，]/).map((x) => x.trim()).filter(Boolean) })} placeholder="内，外" /></div>
+          <div className="field"><label htmlFor="go">选项（用逗号分开）</label><ListInput id="go" className="input" value={g.options} onChange={(options) => setG({ ...g, options })} placeholder="内，外" /></div>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between' }}>
             {positions.some((x) => x.id === g.id) ? <button className="btn ghost" type="button" onClick={async () => { await saveGroups(positions.filter((x) => x.id !== g.id)); setG(null); }}>删除这个选项组</button> : <span />}
             <div style={{ display: 'flex', gap: 10 }}><button className="btn ghost" type="button" onClick={() => setG(null)}>取消</button><button className="btn" type="button" disabled={!g.name || g.options.length < 2} onClick={async () => { await saveGroups(positions.some((x) => x.id === g.id) ? positions.map((x) => (x.id === g.id ? g : x)) : [...positions, g]); setG(null); }}>保存</button></div>

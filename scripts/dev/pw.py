@@ -59,3 +59,17 @@ def shot(pg, name, full=False):
 def overflow(pg):
     """横向溢出的像素（0 才对）。"""
     return pg.evaluate('document.documentElement.scrollWidth - innerWidth')
+
+
+def squashed(pg):
+    """被压扁的元素（空清单才对）：flex 直排容器里，子元素的内容比它本身高，而它不是用来上下捲动的。
+    常见原因：可横向滑动的 .seg / .tabs（overflow-x: auto）放在会捲动的弹窗 / 侧栏里，min-height 变 0 被压成一条线。
+    修法：在那个容器加 `> * { flex-shrink: 0; }`，或给元素 flex: none。"""
+    return pg.evaluate("""() => [...document.querySelectorAll('body *')].filter((el) => {
+      const r = el.getBoundingClientRect(); if (!r.width || !r.height) return false;
+      const s = getComputedStyle(el), p = el.parentElement && getComputedStyle(el.parentElement);
+      if (!p || !p.display.includes('flex') || !p.flexDirection.startsWith('column')) return false;
+      if (s.overflowY === 'visible' || el.scrollHeight - el.clientHeight < 4) return false;
+      // 本来就设计成上下捲动的（有 max-height 或 flex: 1 撑满）不算
+      return s.maxHeight === 'none' && parseFloat(s.flexGrow) === 0 && parseFloat(s.flexShrink) > 0;
+    }).map((el) => el.tagName.toLowerCase() + '.' + [...el.classList].join('.') + ' ' + Math.round(el.clientHeight) + '/' + el.scrollHeight + 'px')""")

@@ -659,6 +659,10 @@ button.dkcard { font: inherit; text-align: left; width: 100%; cursor: pointer; }
 .qhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .qtitle { font-size: 1.3rem; line-height: 1.25; overflow-wrap: anywhere; }
 .qbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 22px 18px; display: flex; flex-direction: column; gap: 18px; }
+/* 会上下捲动的弹窗 / 侧栏内容：子元素一律不压缩（容器自己捲动）。
+   flex 子元素一旦有 overflow（例如可横向滑动的 .seg、.tabs）min-height 会变 0，内容一长就被压成一条线。
+   检查工具：scripts/dev/pw.py 的 squashed() */
+.qbody > *, .dialog > *, .duelist > * { flex-shrink: 0; }
 .qfoot { flex: none; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 14px 22px calc(18px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .qsheet .iconbtn { flex: none; background: rgba(255, 255, 255, 0.1); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
 .qsheet .kd, .qsheet .muted, .qsheet .small.muted { color: rgba(241, 244, 249, 0.62); }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ListInput } from '../../components/ListInput';
 import { Icon } from '../../components/Icon';
 import { Switch, useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
@@ -43,7 +44,7 @@ export default function Fields() {
           <h2>{fields.some((f) => f.id === form.id) ? '编辑字段' : '新增字段'}</h2>
           <div className="field"><label htmlFor="fl">字段名称</label><input id="fl" className="input" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="例如：引擎号码" /></div>
           <div className="field"><span className="lbl">字段类型</span><div className="grid2" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>{TYPES.map(([k, l]) => <button key={k} type="button" className={`choice ${form.type === k ? 'on' : ''}`} aria-pressed={form.type === k} onClick={() => setForm({ ...form, type: k })}>{l}</button>)}</div></div>
-          {form.type === 'select' && <div className="field"><label htmlFor="fo">选项（用逗号分开）</label><input id="fo" className="input" value={(form.options || []).join('，')} onChange={(e) => setForm({ ...form, options: e.target.value.split(/[,，]/).map((x) => x.trim()).filter(Boolean) })} /></div>}
+          {form.type === 'select' && <div className="field"><label htmlFor="fo">选项（用逗号分开）</label><ListInput id="fo" className="input" value={form.options || []} onChange={(options) => setForm({ ...form, options })} /></div>}
           {form.type === 'number' && <div className="field"><label htmlFor="fu">单位（选填）</label><input id="fu" className="input" value={form.unit || ''} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="例如：公里" /></div>}
           <div className="field"><label htmlFor="fr">用作（列表、搜索和打印会用到）</label><select id="fr" className="input" value={form.role || ''} onChange={(e) => setForm({ ...form, role: e.target.value as FieldRole })}>{ROLE_TAG.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>必填</span><Switch on={form.required} label="必填" onChange={(v) => setForm({ ...form, required: v })} /></div>
