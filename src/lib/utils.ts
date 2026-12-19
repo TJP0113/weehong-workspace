@@ -1,3 +1,4 @@
+import { tr } from './autoTranslate';
 import type { StatusDef, Tone } from './types';
 
 export const now = () => new Date().toISOString();
@@ -55,10 +56,13 @@ export const mapsDirUrl = (origin: string, stops: string[], destination = origin
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const initial = (name?: string) => (name || '?').slice(0, 1);
 export const pad = (n: number, w = 4) => String(n).padStart(w, '0');
+const flat = (x: string) => x.toLowerCase().replace(/\s+/g, '');
+const HAN = /[\u3400-\u9fff]/;
+/** 搜索：也比对画面上显示的翻译（例如顾客存的是「本公司」，英文画面显示 Own，打 own 也找得到）。 */
 export const includesAny = (hay: (string | undefined)[], q: string) => {
-  const s = q.trim().toLowerCase().replace(/\s+/g, '');
+  const s = flat(q.trim());
   if (!s) return true;
-  return hay.some((h) => (h || '').toLowerCase().replace(/\s+/g, '').includes(s));
+  return hay.some((h) => !!h && (flat(h).includes(s) || (!HAN.test(s) && HAN.test(h) && flat(tr(h)).includes(s))));
 };
 
 /** 进厂天数: from the worksheet's 送修日期 (the field marked as "date" in settings; the day it was
