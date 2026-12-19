@@ -31,12 +31,16 @@ export function ExportList<T>({ title, file, cols, rows }: { title: string; file
 
   useEffect(() => {
     if (!printing) return;
+    // A4 横向只在导出名单时加上；写在 styles.css 会盖掉 Job Sheet 的 A4 直向，让一张工作表印成两页
+    const page = document.createElement('style');
+    page.textContent = '@page { size: A4 landscape; margin: 12mm; }';
+    document.head.appendChild(page);
     document.body.classList.add('printing-list');
-    const done = () => { document.body.classList.remove('printing-list'); setPrinting(false); };
+    const done = () => { document.body.classList.remove('printing-list'); page.remove(); setPrinting(false); };
     window.addEventListener('afterprint', done, { once: true });
     // 等打印内容画好再开打印画面
     const t = setTimeout(() => window.print(), 250);
-    return () => { clearTimeout(t); window.removeEventListener('afterprint', done); document.body.classList.remove('printing-list'); };
+    return () => { clearTimeout(t); window.removeEventListener('afterprint', done); document.body.classList.remove('printing-list'); page.remove(); };
   }, [printing]);
 
   return (

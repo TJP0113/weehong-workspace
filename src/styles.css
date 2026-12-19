@@ -1684,8 +1684,8 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-siz
 
 /* 导出 PDF：只打印名单（A4 横向），其余画面隐藏 */
 .printlist { display: none; }
+/* A4 横向的 @page 由 ExportList 在导出时才加上（写在这里会让 Job Sheet 也变横向、印成两页） */
 @media print {
-  @page { size: A4 landscape; margin: 12mm; }
   html:has(body.printing-list), body.printing-list { background: #fff !important; }
   body.printing-list::before, body.printing-list::after { display: none !important; }
   body.printing-list > *:not(.printlist) { display: none !important; }
