@@ -30,7 +30,7 @@ export function useWsActions() {
     return !!nextStepOf(w) && (w.status === 'pending' && (role === 'warehouse' || role === 'admin') || can('ws.status') && (role === 'admin' || s.owner === role || (HOLD_STATES.includes(w.status) && role === 'mechanic')));
   };
   const move = async (w: Worksheet, to: string) => {
-    if (w.status === 'repairing' && (await handoverBlockersOf(w.id)).length) { toast('还不能交给文员，先打开工作表处理未完成的事项'); return; }
+    if (w.status === 'repairing' && (await handoverBlockersOf(w.id)).length) { toast('还不能完成维修，先打开工作表处理未完成的事项'); return; }
     // 验车保养工作表：文员要等验车完成，在工作表里开单（填 DO 号码和下次到期日）
     if (w.status === 'clerk' && w.source?.kind === 'inspection') { toast('验车保养工作表请打开工作表开单'); return; }
     if (waitingCheck(w)) { toast('要先由管理员或货仓管理员确认检查完毕，文员才可以开单'); return; }

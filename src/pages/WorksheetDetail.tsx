@@ -199,7 +199,7 @@ export default function WorksheetDetail() {
   const blockers = ws.status === 'repairing' && next ? handoverBlockers(parts || [], entries || [])
     : inspClerk && !inspPassed ? [insp ? `等验车完成（目前：${stageLabel(insp)}）` : '等验车完成']
     : waitCheck ? ['等管理员或货仓管理员确认检查完毕'] : [];
-  const blockedTitle = inspClerk || waitCheck ? '还不能开单：' : '还不能交给文员：';
+  const blockedTitle = inspClerk || waitCheck ? '还不能开单：' : '还不能完成维修：';
   // 维修完成先通知管理员和货仓管理员检查（见 changeStatus）
   const notifyWho = next?.[0] === 'repaired' ? '管理员和货仓管理员检查' : roleLabel(nextOwner || '');
   const blocked = blockers.length > 0;

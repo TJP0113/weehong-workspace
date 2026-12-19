@@ -27,7 +27,7 @@ export const DEFAULT_STATUSES: StatusDef[] = [
 /** next step for the "下一步" button: [next status, button text] */
 export const NEXT_STEP: Record<string, [string, string]> = {
   pending: ['repairing', '开始维修'],
-  repairing: ['repaired', '维修完成，交给文员'],
+  repairing: ['repaired', '完成维修'],
   waiting_parts: ['repairing', '零件已到，继续维修'],
   waiting_customer: ['repairing', '顾客已确认，继续维修'],
   repaired: ['clerk', '开始处理（开单等）'],

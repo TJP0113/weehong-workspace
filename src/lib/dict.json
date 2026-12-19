@@ -1590,5 +1590,8 @@
   "管理员和货仓管理员检查": ["admins and storekeepers to check", "admin dan penjaga stor untuk menyemak"],
   "{0} 维修完成，请检查工作表": ["{0} repaired, please check the job sheet", "{0} siap dibaiki, sila semak helaian kerja"],
   "{0} 已检查完毕，可以开单": ["{0} checked, ready to invoice", "{0} sudah disemak, sedia untuk invois"],
-  "{0} 确认": ["Confirmed by {0}", "Disahkan oleh {0}"]
+  "{0} 确认": ["Confirmed by {0}", "Disahkan oleh {0}"],
+  "完成维修": ["Repair done", "Pembaikan siap"],
+  "还不能完成维修：": ["Can't finish the repair yet:", "Belum boleh selesaikan pembaikan:"],
+  "还不能完成维修，先打开工作表处理未完成的事项": ["Can't finish the repair yet; open the job sheet to finish the remaining items", "Belum boleh selesaikan pembaikan; buka helaian kerja untuk selesaikan perkara yang tinggal"]
 }
