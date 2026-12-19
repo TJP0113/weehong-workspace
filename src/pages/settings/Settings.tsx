@@ -12,13 +12,14 @@ import Statuses from './Statuses';
 import Users from './Users';
 import MaintenanceSettings from './MaintenanceSettings';
 import { WaTemplatesCard } from './WaTemplatesCard';
+import { NotifyTemplatesCard } from './NotifyTemplatesCard';
 
 /* 设置分类分四组：自己的显示设定、公司资料、工作表怎么填、系统连接与维护。
    who：all = 每个人都看得到；admin = 有「修改设置」或「管理人员」权限；owner = 只有管理员角色 */
 type Who = 'all' | 'admin' | 'owner';
 const GROUPS: { g: string; items: [string, string, Who][] }[] = [
   { g: '我的', items: [['display', '显示与语言', 'all']] },
-  { g: '公司', items: [['general', '公司资料', 'admin'], ['users', '人员与权限', 'admin'], ['messages', '讯息范本', 'admin']] },
+  { g: '公司', items: [['general', '公司资料', 'admin'], ['users', '人员与权限', 'admin'], ['messages', '讯息范本', 'admin'], ['notify', '通知内容', 'admin']] },
   { g: '工作表', items: [['fields', '字段', 'admin'], ['statuses', '工作状态', 'admin'], ['positions', '零件位置', 'admin']] },
   { g: '系统', items: [['integrations', '连接', 'admin'], ['maintenance', '网站维护', 'owner']] },
 ];
@@ -54,6 +55,7 @@ export default function Settings() {
             <Route path="users" element={<Users />} />
             <Route path="general" element={<General />} />
             <Route path="messages" element={<WaTemplatesCard />} />
+            <Route path="notify" element={<NotifyTemplatesCard />} />
             <Route path="display" element={<Display />} />
             <Route path="integrations" element={<Integrations />} />
             <Route path="maintenance" element={<MaintenanceSettings />} />

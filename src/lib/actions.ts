@@ -1,7 +1,7 @@
 import { checkEntriesFor } from './partTemplates';
 import { notifyShort } from './partsNotify';
 import { customerCodeOf } from './customers';
-import { callApi, notify } from './notify';
+import { callApi, notifyT } from './notify';
 import { DEMO } from './firebase';
 import { fetchAll, store } from './store';
 import { assigneesOf, needsSite, type WsLocation, type FieldDef, type Role, type Staff, type StatusDef, type Worksheet, type WorksheetType, type WsEntry, type WsPart } from './types';
@@ -53,7 +53,7 @@ export async function createWorksheet(opts: {
   const checks = checkEntriesFor(opts.types);
   for (let i = 0; i < checks.length; i++) await store.add(`worksheets/${id}/entries`, { ...checks[i], by: staff.id, byName: staff.name, role: staff.role, at: new Date(Date.parse(t) + jobs.length + 1 + i).toISOString() });
   const who: (string | { role: Role })[] = opts.assignees?.length ? opts.assignees.map((a) => a.id) : [{ role: 'mechanic' }];
-  await Promise.all(who.map((w) => notify(w, `新工作表 ${no}`, `${byRole(fields, values, 'customer')} · ${byRole(fields, values, 'plate') || byRole(fields, values, 'model')}`, `/worksheets/${id}`)));
+  await Promise.all(who.map((w) => notifyT(w, 'ws.new', { 工作表号: no, 车牌: byRole(fields, values, 'plate') || opts.machineCode || byRole(fields, values, 'model'), 顾客: byRole(fields, values, 'customer'), 车型: byRole(fields, values, 'model') }, `/worksheets/${id}`)));
   await notifyShort({ id, no, plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), machineCode: opts.machineCode }, opts.parts.filter((p) => p.state === 'waiting'));
   return id;
 }
@@ -98,6 +98,9 @@ export async function syncHold(ws: Worksheet, c: { partsWaiting: number; pending
   return to;
 }
 
+/** 通知范本里工作表的变数 */
+export const wsVars = (ws: Partial<Pick<Worksheet, 'no' | 'plate' | 'customer' | 'model' | 'machineCode'>>) => ({ 工作表号: ws.no, 车牌: ws.plate || ws.machineCode || ws.model || '', 顾客: ws.customer || '', 车型: ws.model || '' });
+
 export async function changeStatus(ws: Worksheet, to: string, staff: Staff, statuses: StatusDef[], note?: string, quiet = false) {
   const t = now();
   const patch: any = { status: to, statusSince: t, updatedAt: t };
@@ -112,7 +115,7 @@ export async function changeStatus(ws: Worksheet, to: string, staff: Staff, stat
   const targets: (string | { role: Role })[] = to === 'repaired' ? [{ role: 'admin' }, { role: 'warehouse' }]
     : s.owner === 'mechanic' && mechs.length ? mechs.filter((id: string) => id !== staff.id) : [{ role: s.owner }];
   if (to !== 'closed' && !quiet) {
-    await Promise.all(targets.map((t) => notify(t, to === 'repaired' ? `${ws.no} 维修完成，请检查工作表` : `${ws.no} 轮到你处理`, `${staff.name} 把状态改为「${s.label}」· ${ws.customer || ''} ${ws.plate || ''}`, `/worksheets/${ws.id}`, s.tone)));
+    await Promise.all(targets.map((t) => notifyT(t, to === 'repaired' ? 'ws.repaired' : 'ws.status', { ...wsVars(ws), 操作的人: staff.name, 状态: s.label }, `/worksheets/${ws.id}`, s.tone)));
   }
   return () => undoStatus(ws, staff, !!patch.assignees);
 }
@@ -129,7 +132,7 @@ export async function confirmChecked(ws: Worksheet, staff: Staff) {
   const t = now();
   await store.update(`worksheets/${ws.id}`, { checked: { by: staff.id, name: staff.name, at: t }, updatedAt: t });
   await logChange(ws.id, staff, '确认工作表检查完毕');
-  await notify({ role: 'clerk' }, `${ws.no} 已检查完毕，可以开单`, `${staff.name} 确认 · ${ws.customer || ''} ${ws.plate || ws.machineCode || ''}`.trim(), `/worksheets/${ws.id}`, 'green');
+  await notifyT({ role: 'clerk' }, 'ws.checked', { ...wsVars(ws), 操作的人: staff.name }, `/worksheets/${ws.id}`, 'green');
   return async () => {
     await store.update(`worksheets/${ws.id}`, { checked: null, updatedAt: now() });
     await logChange(ws.id, staff, '撤销确认检查完毕');
@@ -151,7 +154,7 @@ export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: s
   }
   if (!pass) {
     const who: (string | { role: Role })[] = back === 'clerk' ? [{ role: 'clerk' }] : assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
-    await Promise.all(who.map((w) => notify(w, `${ws.no} 被退回`, note || '管理员检查不通过', `/worksheets/${ws.id}`, 'red')));
+    await Promise.all(who.map((w) => notifyT(w, 'ws.returned', { ...wsVars(ws), 操作的人: staff.name, 原因: note || '管理员检查不通过' }, `/worksheets/${ws.id}`, 'red')));
   }
 }
 
@@ -161,7 +164,7 @@ export async function returnToMechanic(ws: Worksheet, staff: Staff, note: string
   await store.update(`worksheets/${ws.id}`, { status: 'repairing', statusSince: t, updatedAt: t });
   await store.add(`worksheets/${ws.id}/logs`, { from: ws.status, to: 'repairing', by: staff.id, byName: staff.name, at: t, note: `退回维修员：${note}` });
   const who: (string | { role: Role })[] = assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
-  await Promise.all(who.map((w) => notify(w, `${ws.no} 被退回`, note, `/worksheets/${ws.id}`, 'red')));
+  await Promise.all(who.map((w) => notifyT(w, 'ws.returned', { ...wsVars(ws), 操作的人: staff.name, 原因: note }, `/worksheets/${ws.id}`, 'red')));
 }
 
 /** The fault / request text split into jobs: one per non-empty line, list markers (1. - •) dropped. */
@@ -173,7 +176,7 @@ export async function setNeed(ws: Worksheet, e: WsEntry, v: 'yes' | 'no', staff:
   await store.update(`worksheets/${ws.id}/entries/${e.id}`, { need: next, needBy: next ? staff.name : null, needAt: next ? now() : null });
   await logChange(ws.id, staff, `「${e.text.slice(0, 24)}」${next === 'yes' ? '✓ 需要维修' : next === 'no' ? '✗ 不需要维修' : '取消判断'}`);
   // CHECK LIGHTING（或旧的逐项检查）打 ✓：有灯坏了，通知货仓处理缺的零件
-  if (next === 'yes' && (e.tpl === 'inspection:CHECK LIGHTING' || e.tpl?.startsWith('check:'))) await notify({ role: 'warehouse' }, `${ws.no} 需要更换零件`, `${e.text.replace('CHECK LIGHTING · ', '')} 有坏的 · ${ws.plate || ws.machineCode || ''} · 请向维修员确认后加入零件并准备`, `/worksheets/${ws.id}`, 'amber');
+  if (next === 'yes' && (e.tpl === 'inspection:CHECK LIGHTING' || e.tpl?.startsWith('check:'))) await notifyT({ role: 'warehouse' }, 'ws.lighting', { ...wsVars(ws), 项目: e.text.replace('CHECK LIGHTING · ', '') }, `/worksheets/${ws.id}`, 'amber');
 }
 
 /** One line in a worksheet's 变更记录: who changed what (status changes are logged by changeStatus). */
@@ -242,7 +245,7 @@ export async function setAssignees(ws: Worksheet, mechs: Staff[], staff?: Staff)
   await store.update(`worksheets/${ws.id}`, { assignee: ids[0] || null, assignees: ids, assigneeName: names || null, updatedAt: now() });
   if (staff) await logChange(ws.id, staff, names ? `维修员：${ws.assigneeName || '未派工'} → ${names}` : `取消派工（原本 ${ws.assigneeName || '—'}）`);
   const added = ids.filter((id) => !before.includes(id));
-  await Promise.all(added.map((id) => notify(id, `${ws.no} 派给你了${ws.urgent ? '（紧急）' : ''}`, `${ws.customer || ''} · ${ws.plate || ws.model || ''}`, `/worksheets/${ws.id}`, ws.urgent ? 'red' : 'blue')));
+  await Promise.all(added.map((id) => notifyT(id, 'ws.assigned', { ...wsVars(ws), 紧急标记: ws.urgent ? '（紧急）' : '' }, `/worksheets/${ws.id}`, ws.urgent ? 'red' : 'blue')));
   return { before };
 }
 
@@ -253,7 +256,7 @@ export async function setUrgent(ws: Worksheet, on: boolean, staff: Staff) {
   if (!on) return;
   const who: (string | { role: Role })[] = assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
   // the admins hear about it too, unless an admin marked it
-  await Promise.all([...who, ...(staff.role === 'admin' ? [] : [{ role: 'admin' as Role }])].map((w) => notify(w, `紧急：${ws.no} ${ws.plate || ws.model || ''}`, `${staff.name} 标为紧急 · ${ws.customer || ''}`, `/worksheets/${ws.id}`, 'red')));
+  await Promise.all([...who, ...(staff.role === 'admin' ? [] : [{ role: 'admin' as Role }])].map((w) => notifyT(w, 'ws.urgent', { ...wsVars(ws), 操作的人: staff.name }, `/worksheets/${ws.id}`, 'red')));
 }
 
 /** Urgent worksheets first, everything else keeps its order. */

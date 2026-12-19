@@ -2,6 +2,7 @@ import { createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged,
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_FIELDS, DEFAULT_GENERAL, DEFAULT_PERMISSIONS, DEFAULT_POSITIONS, DEFAULT_STATUSES } from './defaults';
 import { DEMO, auth } from './firebase';
+import { setNotifyTemplates } from './notify';
 import { DEFAULT_UOMS } from './partTemplates';
 import { retryReads, store, useDoc, useReadErrors } from './store';
 import type { FieldDef, GeneralSettings, Maintenance, Perm, Permissions, PositionGroup, Role, Staff, StatusDef } from './types';
@@ -107,6 +108,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ];
     missing.forEach(([v, path, data]) => { if (v === null) store.set(path, data).catch(() => {}); });
   }, [staff?.role, sFields, sStatuses, sPositions, sPerms, sGeneral]);
+  useEffect(() => { setNotifyTemplates(sGeneral?.notifyTemplates); }, [sGeneral]);
 
   const value = useMemo<AppCtx>(() => {
     const permissions = { ...DEFAULT_PERMISSIONS, ...(sPerms || {}) } as Permissions;

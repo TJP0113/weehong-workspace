@@ -13,7 +13,7 @@ import { nextNo } from '../lib/actions';
 import { tr } from '../lib/autoTranslate';
 import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
-import { notify } from '../lib/notify';
+import { notifyT } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
 import type { Staff, Tone, Trip, TripStop } from '../lib/types';
 import { addDays, fmtMD, fmtWeekday, mapsDirUrl, now, today } from '../lib/utils';
@@ -97,7 +97,7 @@ export default function Transport() {
             <a className="btn" href={mapsDirUrl(general.depotAddress, cur.stops.filter((st) => !st.done).map((st) => st.address))} target="_blank" rel="noreferrer"><Icon name="ext" />Google Maps 路线</a>
             {(isDriver || edit) && cur.status === 'planned' && <button className="btn ghost" type="button" onClick={() => store.update(`trips/${cur.id}`, { status: 'active' })}>出发</button>}
             {(isDriver || edit) && cur.status === 'active' && <button className="btn ghost" type="button" onClick={async () => { await store.update(`trips/${cur.id}`, { status: 'done' }); toast('行程已完成', () => store.update(`trips/${cur.id}`, { status: 'active' })); }}>整趟完成</button>}
-            {edit && cur.driver && <button className="btn ghost" type="button" onClick={async () => { await notify(cur.driver!, `行程 ${cur.no}：${cur.title}`, `${fmtMD(cur.date)} ${cur.time || ''} · ${cur.stops.length} 个地点 · 点开看路线`, '/transport', 'blue', 'trip'); toast(`已发送给 ${cur.driverName}`); }}>发送给 {cur.driverName}</button>}
+            {edit && cur.driver && <button className="btn ghost" type="button" onClick={async () => { await notifyT(cur.driver!, 'trip.resend', { 行程号: cur.no, 行程标题: cur.title, 日期: fmtMD(cur.date), 时间: cur.time, 地点数: cur.stops.length }, '/transport', 'blue', 'trip'); toast(`已发送给 ${cur.driverName}`); }}>发送给 {cur.driverName}</button>}
           </>}>
           <div className="qsec">
             <h3>路线 · {cur.stops.length} 个地点 · 从 {general.depotAddress} 出发</h3>
@@ -165,7 +165,7 @@ function TripDialog({ first, onClose, onCreated }: { first: TripStop | null; onC
     const d = users?.find((u) => u.id === f.driver);
     const no = await nextNo('T');
     const id = await store.add('trips', { no, ...f, driver: d?.id || null, driverName: d?.name || null, status: 'planned', stops: stop.place ? [stop] : [], createdAt: now() });
-    if (d) await notify(d.id, `新行程 ${no}：${f.title}`, `${fmtMD(f.date)} ${f.time} · 点开看路线`, '/transport', 'blue', 'trip');
+    if (d) await notifyT(d.id, 'trip.new', { 行程号: no, 行程标题: f.title, 日期: fmtMD(f.date), 时间: f.time, 地点数: stop.place ? 1 : 0 }, '/transport', 'blue', 'trip');
     toast(d ? `已建立行程，已通知 ${d.name}` : '已建立行程');
     onCreated(id);
     onClose();

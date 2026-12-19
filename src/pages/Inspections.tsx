@@ -16,7 +16,7 @@ import { getPrefs } from '../lib/prefs';
 import { useApp } from '../lib/app';
 import { defaultNextExpiry, qrUrl, bookingUrl, expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, WA_LANGS, type WaKind, type WaLang } from '../lib/inspection';
 import { NOTIFY_DAYS, plateKey, type FleetCar } from '../lib/fleet';
-import { notify } from '../lib/notify';
+import { notifyT } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
 import { changeStatus, logChange, shrink } from '../lib/actions';
 import { DONE_KEEP_DAYS, HOLD_STATES } from '../lib/defaults';
@@ -60,7 +60,7 @@ export function useInspectionActions() {
     },
     async arrived(i: Inspection) {
       await up(i, { receivedAt: today() });
-      await notify({ role: 'warehouse' }, `${i.plate} 已送到厂，请开保养工作表`, `${i.customer} · ${fmtMD(i.date)} 验车`, `/worksheets/new?inspection=${i.id}`, 'amber');
+      await notifyT({ role: 'warehouse' }, 'insp.arrived', { 车牌: i.plate, 顾客: i.customer, 日期: fmtMD(i.date) }, `/worksheets/new?inspection=${i.id}`, 'amber');
       toast('已记录车辆送到厂，已提醒货仓管理员开保养工作表');
     },
     async toInspect(i: Inspection) {
@@ -79,8 +79,8 @@ export function useInspectionActions() {
       await up(i, { result: 'pass', stage, history, renew, note: o.note || '通过', nextExpiry: o.nextExpiry });
       // 通过就把下一次到期日记进顾客名单，不用等开单
       if (o.nextExpiry) await store.set(`inspFleet/${plateKey(i.plate)}`, { plate: i.plate, customer: i.customer, customerCode: i.customerCode || '', model: i.model || '', phone: i.phone || '', expiry: o.nextExpiry, updatedAt: now() }, true);
-      await notify({ role: 'admin' }, `${i.plate} 验车通过`, `${i.customer} · ${staff!.name}`, `/inspections/${i.id}`, 'green');
-      if (stage === 'invoice') await notify({ role: 'clerk' }, `${i.plate} 验车通过，请开单`, i.worksheetId ? `${i.customer} · 在工作表开单` : i.customer, i.worksheetId ? `/worksheets/${i.worksheetId}` : `/inspections/${i.id}`, 'amber');
+      await notifyT({ role: 'admin' }, 'insp.pass', { 车牌: i.plate, 顾客: i.customer, 操作的人: staff!.name }, `/inspections/${i.id}`, 'green');
+      if (stage === 'invoice') await notifyT({ role: 'clerk' }, 'insp.passInvoice', { 车牌: i.plate, 顾客: i.customer, 开单提示: i.worksheetId ? '在工作表开单' : '' }, i.worksheetId ? `/worksheets/${i.worksheetId}` : `/inspections/${i.id}`, 'amber');
       toast(stage === 'renew' ? '已记录通过，下一步：更新保险 / 路税' : '已记录通过，下一步：开单');
     },
     // 8: failed → the clerk books a retest; the car stays here.
@@ -96,11 +96,11 @@ export function useInspectionActions() {
         await store.add(`worksheets/${ws.id}/entries`, { text: `验车不通过${o.note ? `：${o.note}` : ''}（复验前修好）`, photos: [], by: staff!.id, byName: staff!.name, role: staff!.role, at: t });
         await logChange(ws.id, staff!, `验车不通过${o.note ? `：${o.note}` : ''}，退回维修，复验费用合并在这张单`);
         if (ws.status !== 'repairing' && !HOLD_STATES.includes(ws.status)) await changeStatus(ws, 'repairing', staff!, statuses, '验车不通过，继续维修');
-        await notify({ role: 'warehouse' }, `${i.plate} 验车不通过，退回 ${ws.no} 继续维修`, `${o.note || ''} · 需要零件请在这张工作表准备`.replace(/^ · /, ''), `/worksheets/${ws.id}`, 'red');
+        await notifyT({ role: 'warehouse' }, 'insp.failBack', { 车牌: i.plate, 顾客: i.customer, 工作表号: ws.no, 原因: o.note }, `/worksheets/${ws.id}`, 'red');
       } else {
-        await notify({ role: 'warehouse' }, `${i.plate} 验车不通过，请开维修工作表`, o.note, `/worksheets/new?inspection=${i.id}`, 'red');
+        await notifyT({ role: 'warehouse' }, 'insp.failNew', { 车牌: i.plate, 顾客: i.customer, 原因: o.note }, `/worksheets/new?inspection=${i.id}`, 'red');
       }
-      await notify({ role: 'admin' }, `${i.plate} 验车不通过`, o.note ? `${i.customer} · ${o.note}` : i.customer, `/inspections/${i.id}`, 'red');
+      await notifyT({ role: 'admin' }, 'insp.fail', { 车牌: i.plate, 顾客: i.customer, 原因: o.note }, `/inspections/${i.id}`, 'red');
       toast(reopen && ws ? `已记录不通过：${ws.no} 退回维修中，复验费用合并在这张单；请重新预约复验` : '已记录不通过：请重新到 GiCheck 预约复验；已通知货仓管理员开维修工作表');
     },
     // 7: each of insurance / road tax is confirmed with one tap; when both are done the clerk invoices
@@ -108,7 +108,7 @@ export function useInspectionActions() {
       const renew = { ...(i.renew || {}), [k]: 'done' as const };
       const left = (['insurance', 'roadtax'] as const).some((x) => renew[x] === 'todo');
       await up(i, { renew, ...(left ? {} : { stage: 'invoice' as InspStage }) });
-      if (!left) await notify({ role: 'clerk' }, `${i.plate} 保险 / 路税已更新，请开单`, i.worksheetId ? `${i.customer} · 在工作表开单` : i.customer, i.worksheetId ? `/worksheets/${i.worksheetId}` : `/inspections/${i.id}`, 'amber');
+      if (!left) await notifyT({ role: 'clerk' }, 'insp.renewed', { 车牌: i.plate, 顾客: i.customer, 开单提示: i.worksheetId ? '在工作表开单' : '' }, i.worksheetId ? `/worksheets/${i.worksheetId}` : `/inspections/${i.id}`, 'amber');
       const label = k === 'insurance' ? '保险' : '路税';
       toast(left ? `${label}已更新` : `${label}已更新，下一步：开单`, () => up(i, { renew: i.renew, stage: 'renew' }));
     },

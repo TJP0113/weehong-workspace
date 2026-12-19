@@ -1,0 +1,114 @@
+/* 通知内容：每种推送通知的标题和内文，管理员自己改；没改的用系统默认（notifyTemplates.ts）。 */
+import { useMemo, useRef, useState } from 'react';
+import { useUi } from '../../components/ui';
+import { useApp } from '../../lib/app';
+import { NOTIFY_DEFS, NOTIFY_SAMPLE, fillNotify, type NotifyDef, type NotifyTemplates } from '../../lib/notifyTemplates';
+import { store } from '../../lib/store';
+
+const GROUPS = [...new Set(NOTIFY_DEFS.map((d) => d.group))];
+
+export function NotifyTemplatesCard() {
+  const { general, can } = useApp();
+  const { toast } = useUi();
+  const edit = can('settings.edit');
+  const [all, setAll] = useState<NotifyTemplates>(() => ({ ...(general.notifyTemplates || {}) }));
+  const [group, setGroup] = useState<NotifyDef['group']>('工作表');
+  const [key, setKey] = useState('ws.repaired');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const focus = useRef<'title' | 'body'>('body');
+  const tRef = useRef<HTMLInputElement>(null);
+  const bRef = useRef<HTMLTextAreaElement>(null);
+
+  const def = NOTIFY_DEFS.find((d) => d.key === key)!;
+  const title = all[key]?.title ?? def.title;
+  const body = all[key]?.body ?? def.body;
+  const isCustom = (d: NotifyDef) => { const s = all[d.key]; return !!s && ((s.title ?? d.title) !== d.title || (s.body ?? d.body) !== d.body); };
+  const dirty = useMemo(() => JSON.stringify(clean(all)) !== JSON.stringify(clean(general.notifyTemplates || {})), [all, general.notifyTemplates]);
+  const set = (part: 'title' | 'body', v: string) => setAll((a) => ({ ...a, [key]: { title, body, [part]: v } }));
+
+  const insert = (tag: string) => {
+    const part = focus.current;
+    const el = part === 'title' ? tRef.current : bRef.current;
+    const cur = part === 'title' ? title : body;
+    const at = el?.selectionStart ?? cur.length, end = el?.selectionEnd ?? cur.length;
+    set(part, cur.slice(0, at) + `{${tag}}` + cur.slice(end));
+    requestAnimationFrame(() => { if (el) { el.focus(); const p = at + tag.length + 2; el.setSelectionRange(p, p); } });
+  };
+  const pick = (d: NotifyDef) => setKey(d.key);
+  const pickGroup = (g: NotifyDef['group']) => { setGroup(g); setKey(NOTIFY_DEFS.find((d) => d.group === g)!.key); };
+
+  const save = async () => {
+    setBusy(true); setErr('');
+    try {
+      const c = clean(all);
+      await store.update('settings/general', { notifyTemplates: c }).catch(() => store.set('settings/general', { notifyTemplates: c }, true));
+      setAll(c);
+      toast('已保存通知内容，之后发出的通知会用新的文字');
+    } catch (x: any) { setErr(`保存失败：${x?.message || x}`); }
+    setBusy(false);
+  };
+
+  const pvTitle = fillNotify(title, NOTIFY_SAMPLE) || fillNotify(def.title, NOTIFY_SAMPLE);
+  const pvBody = fillNotify(body, NOTIFY_SAMPLE);
+  const items = NOTIFY_DEFS.filter((d) => d.group === group);
+
+  return (
+    <section className="card">
+      <div className="col" style={{ gap: 4 }}>
+        <h2>通知内容</h2>
+        <span className="k">手机和电脑弹出的通知用这里的文字。{'{车牌}'} 这样的资料会自动换成真的内容，没有资料就省略。</span>
+      </div>
+      <div className="field"><span className="lbl">类别</span>
+        <div className="seg" role="tablist" aria-label="类别">{GROUPS.map((g) => <button key={g} type="button" role="tab" aria-selected={group === g} className={group === g ? 'on' : ''} onClick={() => pickGroup(g)}>{g}{NOTIFY_DEFS.some((d) => d.group === g && isCustom(d)) ? ' •' : ''}</button>)}</div>
+      </div>
+      <div className="ntlist" role="listbox" aria-label="通知">
+        {items.map((d) => <button key={d.key} type="button" role="option" aria-selected={key === d.key} className={`ntrow ${key === d.key ? 'on' : ''}`} onClick={() => pick(d)}>
+          <span className="ntname">{d.label}</span>
+          <span className="small muted">{d.to}</span>
+          {isCustom(d) && <span className="choice-role">已修改</span>}
+        </button>)}
+      </div>
+
+      <div className="ntedit">
+        <div className="field">
+          <label htmlFor="nt-title">标题</label>
+          <input id="nt-title" ref={tRef} data-nocaps className="input" disabled={!edit} value={title} onFocus={() => { focus.current = 'title'; }} onChange={(e) => set('title', e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="nt-body">内文</label>
+          <textarea id="nt-body" ref={bRef} data-nocaps className="input" rows={3} disabled={!edit} value={body} onFocus={() => { focus.current = 'body'; }} onChange={(e) => set('body', e.target.value)} />
+        </div>
+        {edit && <div className="chips" role="group" aria-label="插入资料">
+          <span className="small muted">插入到游标位置：</span>
+          {def.vars.map((v) => <button key={v} type="button" className="btn ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => insert(v)}>{v}</button>)}
+        </div>}
+        <div className="field"><span className="lbl">预览（示范资料）</span>
+          <div className="ntpreview notranslate" translate="no" aria-live="polite">
+            <img src="/icon-192.png" alt="" width={38} height={38} />
+            <div className="ntpv-txt"><b>{pvTitle}</b>{pvBody && <span>{pvBody}</span>}</div>
+            <span className="ntpv-time">现在</span>
+          </div>
+        </div>
+      </div>
+
+      {err && <div className="small" role="alert" style={{ color: 'var(--red-ink, #B42318)' }}>{err}</div>}
+      {edit && <div className="chips">
+        <button className="btn" type="button" disabled={!dirty || busy} onClick={save}>{busy ? '保存中…' : '保存通知内容'}</button>
+        {isCustom(def) && <button className="btn ghost" type="button" onClick={() => setAll((a) => { const n = { ...a }; delete n[key]; return n; })}>这一则恢复默认</button>}
+      </div>}
+    </section>
+  );
+}
+
+/** 只保存和默认不一样的那几则 */
+function clean(all: NotifyTemplates): NotifyTemplates {
+  const out: NotifyTemplates = {};
+  for (const d of NOTIFY_DEFS) {
+    const s = all[d.key];
+    if (!s) continue;
+    const t = s.title ?? d.title, b = s.body ?? d.body;
+    if (t !== d.title || b !== d.body) out[d.key] = { title: t, body: b };
+  }
+  return out;
+}

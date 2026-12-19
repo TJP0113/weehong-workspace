@@ -3,6 +3,7 @@ import { playSound } from './prefs';
 import { store } from './store';
 import type { Role, Tone } from './types';
 import { now } from './utils';
+import { renderNotify, type NotifyTemplates } from './notifyTemplates';
 
 // push notifications are only needed by people who turn them on: the library is fetched then, not on every page load
 const messaging = () => import('firebase/messaging');
@@ -11,6 +12,16 @@ const messaging = () => import('firebase/messaging');
 export async function notify(to: string | { role: Role }, title: string, body: string, href: string, tone: Tone = 'blue', kind = 'mine') {
   const target = typeof to === 'string' ? to : `${to.role}@role`;
   await store.add('notifications', { to: target, title, body, href, tone, kind, createdAt: now(), readBy: [], pushed: false });
+}
+
+// 管理员在「设置 · 通知内容」改过的范本（AppProvider 读到 settings/general 后放进来）
+let saved: NotifyTemplates = {};
+export const setNotifyTemplates = (t?: NotifyTemplates) => { saved = t || {}; };
+
+/** 用范本发通知：key 见 notifyTemplates.ts 的 NOTIFY_DEFS，vars 填 {变数}。 */
+export function notifyT(to: string | { role: Role }, key: string, vars: Record<string, string | number | null | undefined>, href: string, tone: Tone = 'blue', kind = 'mine') {
+  const t = renderNotify(key, vars, saved);
+  return notify(to, t.title, t.body, href, tone, kind);
 }
 
 /** Registers this browser for pop-up notifications (phone and computer). */

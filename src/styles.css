@@ -1703,3 +1703,20 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-siz
 }
 .exportmenu summary.dbtn { width: auto; padding: 0 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 600; }
 @media (max-width: 760px) { .exportmenu summary.dbtn { height: 44px; } .exportmenu .menu { max-width: calc(100vw - 32px); } }
+
+/* 设置 · 通知内容：通知清单 + 编辑 + 像手机弹出通知的预览 */
+.ntlist { display: flex; flex-direction: column; border: 1px solid var(--line2); border-radius: 14px; overflow: hidden; }
+.ntrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 48px; padding: 8px 14px; border: 0; border-top: 1px solid var(--line2); background: transparent; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.ntrow:first-child { border-top: 0; }
+.ntrow .ntname { font-weight: 600; flex: 1 1 auto; }
+.ntrow:hover { background: rgba(255, 255, 255, 0.35); }
+.ntrow.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.ntrow:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ntedit { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; }
+.ntpreview { display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; align-items: start; max-width: 420px; padding: 11px 13px; border-radius: 20px; background: rgba(245, 247, 250, 0.82); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); border: 1px solid rgba(255, 255, 255, 0.7); box-shadow: 0 8px 28px rgba(7, 22, 40, 0.18); color: #0B1A2E; }
+.ntpreview img { border-radius: 9px; }
+.ntpv-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 0.93rem; line-height: 1.35; }
+.ntpv-txt b { font-weight: 600; }
+.ntpv-txt span { color: #2B3646; overflow-wrap: anywhere; }
+.ntpv-time { font-size: 0.8rem; color: #5E6878; }
+@media (max-width: 760px) { .ntedit .input { font-size: 16px; } }

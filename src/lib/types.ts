@@ -413,6 +413,8 @@ export interface GeneralSettings {
   gicheckQrUrl?: string;
   /** WhatsApp 讯息范本（kind.lang → 文字），空的用系统默认 */
   waTemplates?: Partial<Record<string, string>>;
+  /** 通知内容范本（key → 标题 / 内文），没改的用 notifyTemplates.ts 的默认 */
+  notifyTemplates?: Record<string, { title?: string; body?: string }>;
 }
 
 export type Perm =

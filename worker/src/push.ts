@@ -1,6 +1,7 @@
 import { addDays, myDate, nowIso, type Env } from './env';
 import { addDoc, deleteDoc, getDoc, patchDoc, query } from './firestore';
 import { serviceToken } from './google';
+import { renderNotify, type NotifyTemplates } from '../../src/lib/notifyTemplates';
 
 /** Sends pop-up notifications (phone + computer) for notification docs that haven't been pushed yet. */
 export async function sendPending(env: Env) {
@@ -66,26 +67,32 @@ export async function testPush(env: Env, email: string) {
 
 const note = (env: Env, to: string, title: string, body: string, href: string, tone: string, kind: string) =>
   addDoc(env, 'notifications', { to, title, body, href, tone, kind, createdAt: nowIso(), readBy: [], pushed: false });
+/** 用「设置 · 通知内容」的范本（和前端同一份 notifyTemplates.ts） */
+const noteT = (env: Env, tpl: NotifyTemplates, to: string, key: string, vars: Record<string, any>, href: string, tone: string, kind: string) => {
+  const t = renderNotify(key, vars, tpl);
+  return note(env, to, t.title, t.body, href, tone, kind);
+};
 
 /** Every morning (08:00 Malaysia time): due today, rentals ending, daily summary. */
 export async function dailyReminders(env: Env) {
   const today = myDate();
+  const tpl: NotifyTemplates = ((await getDoc(env, 'settings/general').catch(() => null)) as any)?.notifyTemplates || {};
   const open = await query(env, 'worksheets', [['status', 'NOT_EQUAL', 'closed']]);
 
   const insp = await query(env, 'inspections', [['date', 'EQUAL', today]]);
-  for (const i of insp) await note(env, 'clerk@role', `今天验车：${i.plate}`, `${i.customer}${i.place ? ` · ${i.place}` : ''}`, `/inspections/${i.id}`, 'amber', 'due');
+  for (const i of insp) await noteT(env, tpl, 'clerk@role', 'due.insp', { 车牌: i.plate, 顾客: i.customer, 验车地点: i.place }, `/inspections/${i.id}`, 'amber', 'due');
 
   const machines = await query(env, 'machines');
   for (const m of machines) {
     if (m.provider === 'own' && m.nextMaintenance && m.nextMaintenance <= addDays(today, 1) && m.nextMaintenance >= today) {
-      await note(env, 'mechanic@role', `${m.code} ${m.nextMaintenance === today ? '今天' : '明天'}要每月保养`, m.status === 'rented' ? `派人到现场：${m.location}` : `公司内保养 · ${m.location || ''}`, `/rentals/${m.code}`, 'amber', 'due');
+      await noteT(env, tpl, 'mechanic@role', 'due.maint', { 机械代号: m.code, 机械名称: m.name, 哪天: m.nextMaintenance === today ? '今天' : '明天', 保养方式: m.status === 'rented' ? `派人到现场：${m.location || ''}` : `公司内保养 · ${m.location || ''}` }, `/rentals/${m.code}`, 'amber', 'due');
     }
     if (m.status === 'rented' && m.rentEnd && (m.rentEnd === addDays(today, 3) || m.rentEnd === today)) {
-      await note(env, 'clerk@role', `${m.code} 租期${m.rentEnd === today ? '今天' : ' 3 天后'}到期`, `${m.client} · 可问顾客是否续租`, `/rentals/${m.code}`, 'amber', 'due');
+      await noteT(env, tpl, 'clerk@role', 'due.rentEnd', { 机械代号: m.code, 顾客: m.client, 哪天: m.rentEnd === today ? '今天' : ' 3 天后' }, `/rentals/${m.code}`, 'amber', 'due');
     }
   }
   const trips = await query(env, 'trips', [['date', 'EQUAL', today]]);
-  for (const t of trips) if (t.driver) await note(env, t.driver, `今天的行程 ${t.no}`, `${(t.stops || []).length} 个地点 · 点开查看 Google Maps 路线`, '/transport', 'blue', 'trip');
+  for (const t of trips) if (t.driver) await noteT(env, tpl, t.driver, 'due.trip', { 行程号: t.no, 行程标题: t.title, 地点数: (t.stops || []).length }, '/transport', 'blue', 'trip');
 
   const byRole: Record<string, number> = {
     mechanic: open.filter((w: any) => ['pending', 'repairing'].includes(w.status)).length,
@@ -94,5 +101,5 @@ export async function dailyReminders(env: Env) {
     warehouse: open.filter((w: any) => w.status === 'waiting_parts').length,
   };
   const label: Record<string, string> = { mechanic: '张工作表待维修', clerk: '张工作表等你处理', admin: '张工作表等你检查', warehouse: '张工作表在等零件' };
-  for (const [r, n] of Object.entries(byRole)) if (n) await note(env, `${r}@role`, `早安，今天有 ${n} ${label[r]}`, '点开看“我的工作”', '/', 'blue', 'digest');
+  for (const [r, n] of Object.entries(byRole)) if (n) await noteT(env, tpl, `${r}@role`, 'due.digest', { 数量: n, 事项: label[r] }, '/', 'blue', 'digest');
 }

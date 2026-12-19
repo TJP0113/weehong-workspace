@@ -8,7 +8,7 @@ import { CopyBtn } from '../components/CopyBtn';
 import { BackButton } from '../components/BackButton';
 import { Empty, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
-import { notify } from '../lib/notify';
+import { notifyT } from '../lib/notify';
 import { store, useCollection, useDoc } from '../lib/store';
 import { RATE_LABEL, wsTypesOf, type Machine, type MachineReturn, type MachineSwap, type Renewal, type RentRate, type RentalOrder, type Worksheet } from '../lib/types';
 import { addDays, addMonths, fmtDate, fmtTime, now, today } from '../lib/utils';
@@ -46,7 +46,7 @@ export default function RentalDetail() {
     }
     await store.update(`rentalOrders/${active.id}`, { step, log, ...(active.step === 2 ? { invoiceNo: orderInvoice.trim() } : {}) });
     setOrderInvoice('');
-    if (step === 2) await notify({ role: 'clerk' }, `${active.no} 检查完成，请开单并安排运输`, `${m.code} 交给 ${active.client} · ${fmtDate(active.start)}`, `/rentals/${m.code}`);
+    if (step === 2) await notifyT({ role: 'clerk' }, 'rent.ship', { 订单号: active.no, 机械代号: m.code, 机械名称: m.name, 顾客: active.client, 日期: fmtDate(active.start) }, `/rentals/${m.code}`);
     toast(step === 4 ? '已改为在出租' : `已完成「${ORDER_STEPS[step - 1]}」`);
   };
   const canAdvance = active && ((active.step === 1 && (role === 'mechanic' || role === 'admin' || role === 'warehouse')) || (active.step >= 2 && can('rent.ship')));
@@ -186,7 +186,7 @@ function RenewDialog({ m, onClose }: { m: Machine; onClose: () => void }) {
     const prev = { rentEnd: m.rentEnd || '', rate: m.rate || 'month', rentStart: m.rentStart || '' };
     const rid = await store.add(`machines/${m.code}/renewals`, { from, to: end, rate, note, by: staff!.name, at: now() });
     await store.update(`machines/${m.code}`, { rentEnd: end, rate, ...(first && first !== m.rentStart ? { rentStart: first } : {}) });
-    await notify({ role: 'clerk' }, `${m.code} 续租，请开单`, `${m.client} · ${fmtDate(from)} → ${fmtDate(end)} · 按${RATE_LABEL[rate]}`, `/rentals/${m.code}`);
+    await notifyT({ role: 'clerk' }, 'rent.renew', { 机械代号: m.code, 机械名称: m.name, 顾客: m.client, 起: fmtDate(from), 止: fmtDate(end), 计费: RATE_LABEL[rate] }, `/rentals/${m.code}`);
     toast(`已续租至 ${fmtDate(end)}`, async () => { await store.remove(`machines/${m.code}/renewals/${rid}`); await store.update(`machines/${m.code}`, prev); });
     setDoneId(rid);
   };
@@ -263,7 +263,7 @@ function SwapDialog({ m, onClose }: { m: Machine; onClose: () => void }) {
     await store.add(`machines/${n.code}/swaps`, rec);
     await store.update(`machines/${n.code}`, { status: 'rented', client: m.client || '', location: m.location || '', rentStart: date, rentEnd: m.rentEnd || '', rate: m.rate || 'month', nextMaintenance: n.provider === 'own' ? addMonths(date, 1) : '' });
     await store.update(`machines/${m.code}`, oldTo === 'repair' ? { status: 'repair', client: '', location: '公司维修场', rentStart: '', rentEnd: '' } : { status: 'idle', client: '', location: '公司场地', rentStart: '', rentEnd: '' });
-    await notify({ role: 'clerk' }, `${m.code} 换机为 ${n.code}`, `${m.client || ''} · ${reason.trim()}`, `/rentals/${n.code}`);
+    await notifyT({ role: 'clerk' }, 'rent.swap', { 机械代号: m.code, 新代号: n.code, 顾客: m.client, 原因: reason.trim() }, `/rentals/${n.code}`);
     toast(`已换机：${m.code} → ${n.code}`);
     setBusy(false);
     setDone(n);
