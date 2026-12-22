@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../lib/app';
 import { useCollection } from '../lib/store';
-import { qPartsByCode, qPartsByName, useDebounced } from '../lib/queries';
+import { qPartsByCode, qPartsByName, qWords, useDebounced } from '../lib/queries';
 import type { Part, WsPart } from '../lib/types';
 import { includesAny } from '../lib/utils';
 import { Icon } from './Icon';
@@ -104,7 +104,10 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
   const on = dq.trim().length >= 1;
   const byName = useCollection<Part>(on ? 'parts' : null, qPartsByName(dq));
   const byCode = useCollection<Part>(on ? 'parts' : null, qPartsByCode(dq));
-  const parts = on ? (byName && byCode ? [...byName, ...byCode.filter((p) => !byName.some((x) => x.id === p.id))] : null) : [];
+  // 名字中间的字（打 FILTER 找到 OIL FILTER）
+  const wq = qWords(dq, 20);
+  const byWord = useCollection<Part>(on && wq ? 'parts' : null, wq || {});
+  const parts = on ? (byName && byCode ? [...new Map([...byName, ...byCode, ...(byWord || []).filter((p) => includesAny([p.name, p.code], dq))].map((p) => [p.id, p])).values()] : null) : [];
   const [pick, setPick] = useState<Part | null>(null);
   const [sel, setSel] = useState<Record<string, string[]>>({});
   const [qty, setQty] = useState(1);

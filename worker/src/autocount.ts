@@ -1,4 +1,5 @@
 import { nowIso, type Env } from './env';
+import { searchWords } from '../../src/lib/searchWords';
 import { listAll, patchDoc, upsertMany } from './firestore';
 
 /*
@@ -93,7 +94,7 @@ export async function syncAutoCount(env: Env) {
         name: String(pick(d, 'CompanyName', 'Name', 'name') || '').trim(),
         phone: phoneOf(d),
       })).filter((d) => d.code && d.name);
-      const writes = changed(list.map((d) => ({ path: `customers/${safeId(d.code)}`, data: { code: d.code.toUpperCase(), name: d.name, nameLower: d.name.toLowerCase(), phone: d.phone, active: true, syncedAt: t } })));
+      const writes = changed(list.map((d) => ({ path: `customers/${safeId(d.code)}`, data: { code: d.code.toUpperCase(), name: d.name, nameLower: d.name.toLowerCase(), words: searchWords(d.name, d.code.toUpperCase()), phone: d.phone, active: true, syncedAt: t } })));
       // gone from AutoCount (or inactive): only when the list came back non-empty, so an API hiccup can't hide everyone
       const gone = list.length ? Object.keys(prev).filter((p) => p.startsWith('customers/') && !(p in next)) : [];
       if (!list.length) Object.keys(prev).filter((p) => p.startsWith('customers/')).forEach((p) => { next[p] = prev[p]; });

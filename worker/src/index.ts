@@ -5,6 +5,7 @@ import { nowIso, type Env } from './env';
 import { getDoc, patchDoc } from './firestore';
 import { authUrl, exchangeCode, verifyIdToken } from './google';
 import { dailyReminders, pushStatus, sendPending, testPush } from './push';
+import { backfillSearchWords } from './searchIndex';
 
 const json = (env: Env, data: any, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...cors(env) } });
 const cors = (env: Env) => ({ 'access-control-allow-origin': env.APP_URL, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS' });
@@ -118,6 +119,7 @@ async function scheduledJobs(event: ScheduledController, env: Env, ctx: Executio
     } else if (event.cron === '*/15 * * * *') {
       ctx.waitUntil((async () => {
         await syncAutoCount(env).catch((e) => console.error('autocount', e));
+        await backfillSearchWords(env).catch((e) => console.error('search words', e));
         // the calendar reads every machine, so it runs once an hour (on the hour's first 15-minute tick)
         if (new Date(event.scheduledTime).getUTCMinutes() < 15) await googleStep(env, '日历同步', () => syncCalendar(env));
         await googleStep(env, 'Drive 存档', () => archiveClosed(env));

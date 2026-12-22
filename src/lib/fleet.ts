@@ -1,5 +1,6 @@
 /* 验车顾客名单：从 Excel / CSV 导入车牌和验车到期日，到期前 3 个礼拜（21 天）提醒用 WhatsApp 通知顾客。 */
 import { stageOf } from './inspection';
+import { fleetWords } from './searchWords';
 import type { Inspection } from './types';
 import { store } from './store';
 import { daysBetween, now, today } from './utils';
@@ -17,6 +18,7 @@ export interface FleetCar {
   note?: string;
   importedAt?: string;
   updatedAt?: string;
+  words?: string[];
   /** 第一次加进名单：怎么加的、谁、什么时候（之后不会再改） */
   added?: FleetMark;
   /** 最近一次写入 */
@@ -29,7 +31,8 @@ export interface FleetMark { via: string; by: string; at: string }
 export async function saveFleet(id: string, data: Partial<FleetCar>, via: string, by: string, known?: FleetCar | null) {
   const old = known !== undefined ? known : await store.get<FleetCar>(`inspFleet/${id}`).catch(() => null);
   const mark: FleetMark = { via, by, at: now() };
-  await store.set(`inspFleet/${id}`, { ...data, changed: mark, ...(old || data.added ? {} : { added: mark }) }, true);
+  const words = fleetWords({ plate: data.plate ?? old?.plate, customer: data.customer ?? old?.customer, phone: data.phone ?? old?.phone });
+  await store.set(`inspFleet/${id}`, { ...data, words, changed: mark, ...(old || data.added ? {} : { added: mark }) }, true);
 }
 export interface ParsedCar { row: number; plate: string; customer: string; phone: string; model: string; expiry: string; contact?: string; remark?: string; note?: string; notified?: { at: string; by: string; kind: string }[]; sheet?: string }
 

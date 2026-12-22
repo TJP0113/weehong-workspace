@@ -10,11 +10,11 @@ import { Rows } from '../components/Rows';
 import { Loading } from '../components/ui';
 import { customerHref } from '../components/CustomerLink';
 import { useBackState } from '../lib/useBackState';
-import { useDebounced } from '../lib/queries';
+import { qWords, useDebounced } from '../lib/queries';
 import { customerPhone, qCustomersByCode, qCustomersByName } from '../lib/customers';
 import { useCollection, useCount, useDoc } from '../lib/store';
 import type { Customer, Worksheet } from '../lib/types';
-import { fmtDate } from '../lib/utils';
+import { fmtDate, includesAny } from '../lib/utils';
 
 interface Recent { id: string; name: string; raw?: string; plate: string; last: string; n: number }
 
@@ -25,7 +25,10 @@ export default function Customers() {
   const on = dq.trim().length >= 1;
   const byName = useCollection<Customer>(on ? 'customers' : null, qCustomersByName(dq, 20));
   const byCode = useCollection<Customer>(on ? 'customers' : null, qCustomersByCode(dq, 10));
-  const hits = on && byName && byCode ? [...byName, ...byCode.filter((c) => !byName.some((x) => x.id === c.id))].filter((c) => c.active !== false) : null;
+  // 名字中间的字（打 ENTERPRISE、货运也找得到）
+  const wq = on ? qWords(dq, 20) : null;
+  const byWord = useCollection<Customer>(wq ? 'customers' : null, wq || {});
+  const hits = on && byName && byCode ? [...new Map([...byName, ...byCode, ...(byWord || []).filter((c) => includesAny([c.name, c.code], dq))].map((c) => [c.id, c])).values()].filter((c) => c.active !== false) : null;
   // nothing typed: customers of the latest 60 worksheets (one small query, never the whole list)
   const latest = useCollection<Worksheet>(on ? null : 'worksheets', { orderBy: ['createdAt', 'desc'], limit: 60 });
   const recent = useMemo(() => {

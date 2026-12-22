@@ -1,5 +1,6 @@
 /* 从 AutoCount 导出的 Excel 导入机械或顾客。同一个编号再导入只会更新名称等资料，不会重复，也不会动到出租状态和 WhatsApp 电话。 */
 import { useMemo, useRef, useState } from 'react';
+import { searchWords } from '../lib/searchWords';
 import { COLS, guessHeader, looksLikeMachine, parseRows, safeId, machineId, type ImportKind, type Parsed } from '../lib/acImport';
 import { readSheet } from '../lib/fleet';
 import { useApp } from '../lib/app';
@@ -71,8 +72,8 @@ export function AcImportDialog({ kind, machines, onClose }: { kind: ImportKind; 
       return { p, id, isNew: !old, data: diff, prev: old };
     }
     const old = known.get(id);
-    const data = { code: p.code, name: p.name, nameLower: p.name.toLowerCase(), phone: p.phone, active: p.active };
-    const diff = !old ? data : Object.fromEntries(Object.entries(data).filter(([k, v]) => (old as any)[k] !== v && !(k === 'phone' && !v)));
+    const data = { code: p.code, name: p.name, nameLower: p.name.toLowerCase(), words: searchWords(p.name, p.code), phone: p.phone, active: p.active };
+    const diff = !old ? data : Object.fromEntries(Object.entries(data).filter(([k, v]) => (k === 'words' ? JSON.stringify((old as any)[k]) !== JSON.stringify(v) : (old as any)[k] !== v) && !(k === 'phone' && !v)));
     return { p, id, isNew: !old, data: diff, prev: old };
   });
   const nNew = plan.filter((x) => x.isNew).length;

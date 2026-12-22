@@ -11,10 +11,10 @@ import { Loading, Modal, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { bookToCars, dueCars, NOTIFY_DAYS, plateKey, readBook, readSheet, rowsToCars, saveFleet, TEMPLATE_CSV, type FleetCar, type ParsedCar } from '../lib/fleet';
 import { stageLabel, stageOf } from '../lib/inspection';
-import { store, useCollection, useCount } from '../lib/store';
+import { store, useCollection, useCount, useDoc } from '../lib/store';
 import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPhone } from '../lib/customers';
 import { CustomerInput } from '../components/CustomerInput';
-import { qFleetDue, upperPrefix, useDebounced } from '../lib/queries';
+import { plateAlt, qFleetDue, qWords, upperPrefix, useDebounced } from '../lib/queries';
 import type { Customer, Inspection } from '../lib/types';
 import { addDays, daysBetween, fmtDate, fmtMD, fmtTime, includesAny, now, today } from '../lib/utils';
 import { WhatsAppDialog } from './Inspections';
@@ -55,7 +55,12 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const titleQ = dq.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
   const custRows2 = useCollection<FleetCar>(byText && titleQ !== dq.toUpperCase() ? 'inspFleet' : null, { where: [['customer', '>=', titleQ], ['customer', '<=', `${titleQ}\uf8ff`]], orderBy: ['customer', 'asc'], limit: 10 * more });
   const phoneRows = useCollection<FleetCar>(byText && /^[\d+]/.test(dq) ? 'inspFleet' : null, { where: [['phone', '>=', dq], ['phone', '<=', `${dq}\uf8ff`]], orderBy: ['phone', 'asc'], limit: 10 * more });
-  const allFound = byText ? (allRows && custRows ? [...new Map([...allRows, ...custRows, ...(custRows2 || []), ...(phoneRows || [])].map((c) => [c.id, c])).values()] : null) : allRows;
+  // 车牌另一种写法（JWA6889 ↔ JWA 6889）、名字中间的字、只打车牌号码（6889）
+  const alt = byText ? plateAlt(dq) : '';
+  const altRows = useCollection<FleetCar>(alt ? 'inspFleet' : null, { where: upperPrefix('plate', alt), orderBy: ['plate', 'asc'], limit: 10 * more });
+  const wq = byText ? qWords(dq, 20 * more) : null;
+  const wordRows = useCollection<FleetCar>(wq ? 'inspFleet' : null, wq || {});
+  const allFound = byText ? (allRows && custRows ? [...new Map([...allRows, ...custRows, ...(custRows2 || []), ...(phoneRows || []), ...(altRows || []), ...(wordRows || []).filter((c) => includesAny([c.plate, c.customer, c.phone, c.model], dq))].map((c) => [c.id, c])).values()] : null) : allRows;
   // 上传完、加一辆完都重新数一次（不然要等一分钟才更新）
   const [ver, setVer] = useState(0);
   const total = useCount('inspFleet', undefined, ver);
@@ -84,8 +89,12 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const loadPages = Math.max(more, Math.max(allRows?.length || 0, custRows?.length || 0, custRows2?.length || 0, phoneRows?.length || 0) >= 10 * more ? more + 1 : more, dq ? 1 : Math.ceil((total || 0) / 10));
   // whoever handles inspections (admins and clerks by default) sends the WhatsApp
   const isAdmin = can('inspection.edit');
-  const [sel, setSel] = useState<string | null>(null);
-  const selCar = [...shown, ...all].find((c) => c.id === sel);
+  // 全局搜索点进来：?view=fleet&car=JWA6889 直接打开这辆车
+  const [sel, setSelRaw] = useState<string | null>(params.get('car'));
+  const setSel = (v: string | null) => { setSelRaw(v); if (!v && params.get('car')) { params.delete('car'); setParams(params, { replace: true }); } };
+  const listed = [...shown, ...all].find((c) => c.id === sel);
+  const linked = useDoc<FleetCar>(sel && !listed ? `inspFleet/${sel}` : null);
+  const selCar = listed || linked || undefined;
   const statusText = (c: FleetCar) => {
     const left = daysBetween(t0, c.expiry);
     const act = activeOf(c);

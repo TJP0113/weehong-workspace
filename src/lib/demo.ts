@@ -1,4 +1,5 @@
 import { SEED_PARTS, seedPart } from './seedParts';
+import { fleetWords, searchWords } from './searchWords';
 import { DEFAULT_FIELDS, DEFAULT_GENERAL, DEFAULT_PERMISSIONS, DEFAULT_POSITIONS, DEFAULT_STATUSES } from './defaults';
 
 const day = (offset: number) => {
@@ -171,7 +172,8 @@ function addSearchFields(D: Record<string, any>) {
   Object.entries(D).forEach(([p, d]) => {
     if (/^(worksheets|inspections|inspFleet)\/[^/]+$/.test(p) && codes.has(d.customer)) d.customerCode = codes.get(d.customer);
     if (/^rentalOrders\/[^/]+$/.test(p) && codes.has(d.client)) d.customerCode = codes.get(d.client);
-    if (/^(parts|customers)\/[^/]+$/.test(p)) d.nameLower = String(d.name || '').toLowerCase();
+    if (/^(parts|customers)\/[^/]+$/.test(p)) { d.nameLower = String(d.name || '').toLowerCase(); d.words = searchWords(d.name, d.code); }
+    if (/^inspFleet\/[^/]+$/.test(p) && !d.words) d.words = fleetWords(d);
     if (/^(parts)\/[^/]+$/.test(p)) d.hasPos = (d.groups || []).length > 0;
     if (/^worksheets\/[^/]+$/.test(p)) d.customerLower = String(d.customer || '').toLowerCase();
   });
@@ -184,9 +186,9 @@ function addBigData(D: Record<string, any>) {
   const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   for (let i = 0; i < 3000; i++) {
     const name = `${words[i % 20]} ${words[(i * 7) % 20]} ${100 + (i % 900)}`;
-    D[`parts/BIG-${i}`] = { code: `BIG-${i}`, name, nameLower: name.toLowerCase(), spec: '', unit: '个', groups: [], hasPos: false, category: cats[i % 3] };
+    D[`parts/BIG-${i}`] = { code: `BIG-${i}`, name, nameLower: name.toLowerCase(), words: searchWords(name, `BIG-${i}`), spec: '', unit: '个', groups: [], hasPos: false, category: cats[i % 3] };
   }
-  for (let i = 0; i < 1500; i++) { const n = `Customer ${i} Sdn Bhd`; D[`customers/300-B${i}`] = { code: `300-B${i}`, name: n, nameLower: n.toLowerCase(), phone: '', active: true }; }
+  for (let i = 0; i < 1500; i++) { const n = `Customer ${i} Sdn Bhd`; D[`customers/300-B${i}`] = { code: `300-B${i}`, name: n, nameLower: n.toLowerCase(), words: searchWords(n, `300-B${i}`), phone: '', active: true }; }
   for (let i = 0; i < 2000; i++) D[`inspections/old${i}`] = { plate: `JZ${String(1000 + i)}`, customer: `Customer ${i % 1500} Sdn Bhd`, result: 'pass', stage: 'done', attempt: 1, history: [{ date: day(-30 - i), result: 'pass' }], invoicedAt: `${day(-30 - (i % 700))}T10:00:00.000Z`, createdAt: `${day(-40 - i)}T10:00:00.000Z` };
   for (let i = 0; i < 2500; i++) D[`inspFleet/JF${1000 + i}`] = { plate: `JF ${1000 + i}`, customer: `Customer ${i % 1500} Sdn Bhd`, phone: '012-000 0000', model: 'Isuzu NPR', expiry: day(20 + (i % 365)), notified: [] };
   for (let i = 0; i < 3000; i++) D[`worksheets/old${i}`] = { no: `JS-2025-${String(i).padStart(4, '0')}`, type: 'repair', types: ['repair'], status: 'closed', statusSince: `${day(-20 - (i % 600))}T10:00:00.000Z`, updatedAt: `${day(-20 - (i % 600))}T10:00:00.000Z`, createdAt: `${day(-25 - (i % 600))}T10:00:00.000Z`, plate: `JW ${1000 + i}`, customer: `Customer ${i % 1500} Sdn Bhd`, customerLower: `customer ${i % 1500} sdn bhd`, model: 'Hino 300', fields: {}, partsCount: 3, waitingParts: 0 };

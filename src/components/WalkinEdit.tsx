@@ -5,6 +5,7 @@
    新名称如果是另一个 AutoCount 顾客，就是合并到那个顾客（对上它的编号）。
    删除：还有任何记录就不能删（先删单或合并到别的顾客），免得留下找不到顾客的历史。 */
 import { useState } from 'react';
+import { fleetWords, searchWords } from '../lib/searchWords';
 import { Modal, useUi } from './ui';
 import { CustomerInput } from './CustomerInput';
 import { fetchAll, store, type Q } from '../lib/store';
@@ -86,11 +87,11 @@ export function WalkinEditDialog({ name, names, walkin, cust, onClose, onRenamed
           step();
         }
         for (const i of r.insp) { await store.update(`inspections/${i.id}`, { customer: next, ...cc }); step(); }
-        for (const f of r.fleet) { await store.update(`inspFleet/${f.id}`, { customer: next, ...cc, changed: { via: `顾客改名（原 ${name}）`, by: staff!.name, at: now() } }); step(); }
+        for (const f of r.fleet) { await store.update(`inspFleet/${f.id}`, { customer: next, ...cc, words: fleetWords({ ...f, customer: next }), changed: { via: `顾客改名（原 ${name}）`, by: staff!.name, at: now() } }); step(); }
         for (const o of r.orders) { await store.update(`rentalOrders/${o.id}`, { client: next, ...cc }); step(); }
         for (const m of r.machines) { await store.update(`machines/${m.id}`, { client: next }); step(); }
         if (ac && !merge) {
-          await store.update(`customers/${cust!.id}`, { name: next, nameLower: next.toLowerCase() });
+          await store.update(`customers/${cust!.id}`, { name: next, nameLower: next.toLowerCase(), words: searchWords(next, cust!.code) });
           if (phone.trim() !== oldPhone) await savePhone(next);
         } else if (!ac) {
           // 电话跟着新名称走；旧的那笔删掉

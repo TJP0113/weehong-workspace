@@ -62,6 +62,8 @@ export interface Part {
   lastUsedIn?: string;
   /** lower-case name, for search */
   nameLower?: string;
+  /** 搜索关键字（searchWords） */
+  words?: string[];
   hasPos?: boolean;
   updatedAt?: string;
   updatedBy?: string;
@@ -388,6 +390,8 @@ export interface Customer {
   code?: string;
   name: string;
   nameLower?: string;
+  /** 搜索关键字（searchWords） */
+  words?: string[];
   /** phone from AutoCount */
   phone?: string;
   /** WhatsApp number kept in this system only (filled in when AutoCount has none or a different one); never written back */

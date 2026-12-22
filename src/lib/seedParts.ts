@@ -1,5 +1,6 @@
 /* The part names already in use (kept when parts stopped coming from AutoCount).
    Used by the demo data and by the one-time import on the warehouse page of the real system. */
+import { searchWords } from './searchWords';
 import type { Part } from './types';
 
 /** [code, name, spec, unit, position groups, category] */
@@ -32,5 +33,5 @@ export const SEED_PARTS: [string, string, string, string, string[], string][] = 
 ];
 
 export const seedPart = ([code, name, spec, unit, groups, category]: (typeof SEED_PARTS)[number]): Omit<Part, 'id'> => ({
-  code, name, spec, unit, groups, category, nameLower: name.toLowerCase(), hasPos: groups.length > 0,
+  code, name, spec, unit, groups, category, nameLower: name.toLowerCase(), words: searchWords(name, code), hasPos: groups.length > 0,
 });

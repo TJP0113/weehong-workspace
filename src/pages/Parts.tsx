@@ -11,10 +11,10 @@ import { Sheet, SheetRow } from '../components/Sheet';
 import { Loading, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { prefix, store, useCollection, useCount, type Where } from '../lib/store';
-import { upperPrefix, useDebounced } from '../lib/queries';
+import { qWords, upperPrefix, useDebounced } from '../lib/queries';
 import { useBackState } from '../lib/useBackState';
 import type { Part } from '../lib/types';
-import { fmtTime, now } from '../lib/utils';
+import { fmtTime, includesAny, now } from '../lib/utils';
 import { SEED_PARTS, seedPart } from '../lib/seedParts';
 
 type Tab = 'all' | 'pos' | 'none';
@@ -35,7 +35,10 @@ export default function Parts() {
   const posW: Where[] = tab === 'all' ? [] : [['hasPos', '==', tab === 'pos']];
   const byName = useCollection<Part>('parts', dq ? { where: [...posW, ...prefix('nameLower', dq)], orderBy: ['nameLower', 'asc'], limit: 50 * more } : { where: posW, orderBy: ['nameLower', 'asc'], limit: 50 * more });
   const byCode = useCollection<Part>(dq ? 'parts' : null, { where: [...posW, ...upperPrefix('code', dq)], orderBy: ['code', 'asc'], limit: 20 });
-  const parts = byName && (byCode || !dq) ? [...byName, ...(byCode || []).filter((p) => !byName.some((x) => x.id === p.id))] : null;
+  const wq = dq ? qWords(dq, 50) : null;
+  const byWord = useCollection<Part>(wq ? 'parts' : null, wq || {});
+  const wordHits = (byWord || []).filter((p) => (tab === 'all' || !!p.hasPos === (tab === 'pos')) && includesAny([p.name, p.code], dq));
+  const parts = byName && (byCode || !dq) ? [...new Map([...byName, ...(byCode || []), ...wordHits].map((p) => [p.id, p])).values()] : null;
   const nAll = useCount('parts', undefined, byName?.length); // refreshed when the list changes (add, delete, import)
   const nPos = useCount('parts', { where: [['hasPos', '==', true]] }, byName?.length);
   const canMore = !!byName && byName.length >= 50 * more;

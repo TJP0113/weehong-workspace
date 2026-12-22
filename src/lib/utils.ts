@@ -62,7 +62,9 @@ const HAN = /[\u3400-\u9fff]/;
 export const includesAny = (hay: (string | undefined)[], q: string) => {
   const s = flat(q.trim());
   if (!s) return true;
-  return hay.some((h) => !!h && (flat(h).includes(s) || (!HAN.test(s) && HAN.test(h) && flat(tr(h)).includes(s))));
+  // 车牌、电话不管有没有空格 / 横线：JWA6889 找得到 JWA 6889，0123384512 找得到 012-338 4512
+  const c = HAN.test(s) ? '' : s.replace(/[^a-z0-9]/g, '');
+  return hay.some((h) => !!h && (flat(h).includes(s) || (c.length >= 3 && flat(h).replace(/[^a-z0-9]/g, '').includes(c)) || (!HAN.test(s) && HAN.test(h) && flat(tr(h)).includes(s))));
 };
 
 /** 进厂天数: from the worksheet's 送修日期 (the field marked as "date" in settings; the day it was

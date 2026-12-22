@@ -1,5 +1,6 @@
 /* Add or edit a part. Parts are kept in this system (not synced from AutoCount). */
 import { useState } from 'react';
+import { searchWords } from '../lib/searchWords';
 import { useApp } from '../lib/app';
 import { store } from '../lib/store';
 import type { Part } from '../lib/types';
@@ -16,7 +17,7 @@ export async function savePart(p: Partial<Part> & { name: string }, by: string, 
   const name = p.name.trim();
   const groups = p.groups || [];
   const data = {
-    name, nameLower: name.toLowerCase(), code: (p.code || '').trim(), spec: (p.spec || '').trim(), unit: (p.unit || '').trim(),
+    name, nameLower: name.toLowerCase(), words: searchWords(name, p.code), code: (p.code || '').trim(), spec: (p.spec || '').trim(), unit: (p.unit || '').trim(),
     category: p.category || '', groups, hasPos: groups.length > 0, updatedAt: now(), updatedBy: by,
   };
   if (id) {
