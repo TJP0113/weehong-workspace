@@ -1,5 +1,5 @@
 import { SEED_PARTS, seedPart } from './seedParts';
-import { fleetWords, searchWords } from './searchWords';
+import { fleetWords, inspWords, searchWords, wsWords } from './searchWords';
 import { DEFAULT_FIELDS, DEFAULT_GENERAL, DEFAULT_PERMISSIONS, DEFAULT_POSITIONS, DEFAULT_STATUSES } from './defaults';
 
 const day = (offset: number) => {
@@ -175,7 +175,8 @@ function addSearchFields(D: Record<string, any>) {
     if (/^(parts|customers)\/[^/]+$/.test(p)) { d.nameLower = String(d.name || '').toLowerCase(); d.words = searchWords(d.name, d.code); }
     if (/^inspFleet\/[^/]+$/.test(p) && !d.words) d.words = fleetWords(d);
     if (/^(parts)\/[^/]+$/.test(p)) d.hasPos = (d.groups || []).length > 0;
-    if (/^worksheets\/[^/]+$/.test(p)) d.customerLower = String(d.customer || '').toLowerCase();
+    if (/^worksheets\/[^/]+$/.test(p)) { d.customerLower = String(d.customer || '').toLowerCase(); d.words = wsWords(d); }
+    if (/^inspections\/[^/]+$/.test(p)) d.words = inspWords(d);
   });
 }
 

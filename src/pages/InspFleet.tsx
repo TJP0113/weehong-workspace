@@ -1,5 +1,6 @@
 /* 验车顾客名单：Excel 上传车牌和到期日；到期前 3 个礼拜（21 天），管理员可以用 WhatsApp 通知顾客，通知后自动进入验车流程。 */
 import { useEffect, useRef, useState } from 'react';
+import { inspWords } from '../lib/searchWords';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
@@ -104,7 +105,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
 
   const sent = (c: FleetCar) => async (kind: string, phone: string) => {
     const mark = { at: now(), by: staff!.name, kind };
-    const id = await store.add('inspections', { plate: c.plate, customer: c.customer, customerCode: c.customerCode || await customerCodeOf(c.customer), model: c.model || '', phone, expiry: c.expiry, date: '', place: '', result: 'unbooked', stage: 'book', note: '', attempt: 1, history: [], notified: [mark], createdAt: now() });
+    const id = await store.add('inspections', { plate: c.plate, customer: c.customer, words: inspWords({ ...c, phone }), customerCode: c.customerCode || await customerCodeOf(c.customer), model: c.model || '', phone, expiry: c.expiry, date: '', place: '', result: 'unbooked', stage: 'book', note: '', attempt: 1, history: [], notified: [mark], createdAt: now() });
     await store.update(`inspFleet/${c.id}`, { phone, notified: [...(c.notified || []), mark], updatedAt: now() });
     toast(`已通知 ${c.plate}，已加入验车流程（等顾客确认日期）`);
     return void id;

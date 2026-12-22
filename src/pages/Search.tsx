@@ -6,7 +6,7 @@ import { Loading, Pill } from '../components/ui';
 import { useApp } from '../lib/app';
 import { stageLabel, stageOf } from '../lib/inspection';
 import { prefix, useCollection } from '../lib/store';
-import { plateAlt, qInspActive, qPartsByCode, qPartsByName, qWords, upperPrefix } from '../lib/queries';
+import { plateAlt, qPartsByCode, qPartsByName, qWords, upperPrefix } from '../lib/queries';
 import type { FleetCar } from '../lib/fleet';
 import { customerPhone, qCustomersByCode, qCustomersByName } from '../lib/customers';
 import { customerHref } from '../components/CustomerLink';
@@ -40,20 +40,18 @@ export default function Search() {
   const alt = on ? plateAlt(t) : '';
   const wsAlt = useCollection<Worksheet>(alt ? 'worksheets' : null, { where: upperPrefix('plate', alt), orderBy: ['plate', 'asc'], limit: n });
   const inspAlt = useCollection<Inspection>(alt ? 'inspections' : null, { where: upperPrefix('plate', alt), orderBy: ['plate', 'asc'], limit: n });
-  // 名字中间的字、只打车牌号码：顾客、零件、验车名单用搜索关键字查
+  // 名字、车牌里的任何一段（PRISE → ENTERPRISE、6889 → JWA 6889）：用搜索关键字查
   const wq = on ? qWords(t, 20) : null;
   const cWord = useCollection<Customer>(wq ? 'customers' : null, wq || {});
   const pWord = useCollection<Part>(wq ? 'parts' : null, wq || {});
   const fWord = useCollection<FleetCar>(wq ? 'inspFleet' : null, wq || {});
   const fPlate = useCollection<FleetCar>(on ? 'inspFleet' : null, { where: upperPrefix('plate', alt || t), orderBy: ['plate', 'asc'], limit: n });
-  // 只打号码（1182）：工作表、验车没有关键字，就在还没结案的工作表和进行中的验车里找（和列表页同一份资料）
-  const digitsOnly = on && /^\d{2,}$/.test(t);
-  const wsOpen = useCollection<Worksheet>(digitsOnly ? 'worksheets' : null, { where: [['status', '!=', 'closed']] });
-  const inspOpen = useCollection<Inspection>(digitsOnly ? 'inspections' : null, qInspActive);
+  const wsWord = useCollection<Worksheet>(wq ? 'worksheets' : null, wq || {});
+  const inspWord = useCollection<Inspection>(wq ? 'inspections' : null, wq || {});
   const uniq = <X extends { id: string }>(...l: (X[] | null)[]) => (l.every(Boolean) ? [...new Map((l as X[][]).flat().map((x) => [x.id, x])).values()] : null);
   const opt = <X,>(l: X[] | null, need: unknown) => (need ? l : []);
-  const ws = uniq(wsPlate, wsNo, wsCust, opt(wsAlt, alt), opt(wsOpen, digitsOnly));
-  const insps = uniq(insp, opt(inspAlt, alt), opt(inspOpen, digitsOnly));
+  const ws = uniq(wsPlate, wsNo, wsCust, opt(wsAlt, alt), opt(wsWord, wq));
+  const insps = uniq(insp, opt(inspAlt, alt), opt(inspWord, wq));
   const parts = uniq(pName, pCode, opt(pWord, wq));
   const custs = uniq(cName, cCode, opt(cWord, wq));
   const fleet = uniq(fPlate, opt(fWord, wq));
@@ -77,7 +75,7 @@ export default function Search() {
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} aria-label="全局搜索" style={{ fontSize: '1.2rem', fontWeight: 600 }} placeholder="车牌、机械代号、工作表号、顾客、零件" />
           {term && ready && <span className="small muted">{total} 个结果</span>}
         </label>
-        <span className="small muted">可以搜车牌（有没有空格都可以，或只打号码）、机械代号、工作表号、顾客公司、AutoCount 顾客编号、零件名称、验车名单</span>
+        <span className="small muted">打名字、车牌、编号里的任何一段都可以，例如车牌、机械代号、工作表号、顾客公司、AutoCount 顾客编号、零件名称、验车名单</span>
       </form>
       {!ready ? <Loading /> : !term.trim() ? null : total === 0 ? <div className="empty">找不到「{term}」</div> : groups.map((g) => (
         <section key={g.name} className="card" style={{ gap: 8 }}>

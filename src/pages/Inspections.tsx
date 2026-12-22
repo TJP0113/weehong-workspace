@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { inspWords } from '../lib/searchWords';
 import { t } from '../lib/i18n';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useOpenWorksheets } from '../components/Layout';
@@ -337,7 +338,7 @@ function AddInspection({ onClose }: { onClose: () => void }) {
     const stage: InspStage = f.date ? 'service' : told ? 'book' : 'notify';
     const plate = f.plate.trim().toUpperCase();
     const customerCode = cust && cust.name === f.customer ? cust.code || '' : await customerCodeOf(f.customer);
-    await store.add('inspections', { ...f, plate, customerCode, result: f.date ? 'booked' : 'unbooked', stage, note: '', attempt: 1, history: [], notified: [], createdAt: now(), ...(f.date ? { bookedAt: now() } : {}), ...(told && !f.date ? { notified: [{ at: now(), by: staff?.name || '', kind: 'expiry' }] } : {}) });
+    await store.add('inspections', { ...f, plate, words: inspWords({ ...f, plate }), customerCode, result: f.date ? 'booked' : 'unbooked', stage, note: '', attempt: 1, history: [], notified: [], createdAt: now(), ...(f.date ? { bookedAt: now() } : {}), ...(told && !f.date ? { notified: [{ at: now(), by: staff?.name || '', kind: 'expiry' }] } : {}) });
     if (f.expiry) await saveFleet(plateKey(plate), { plate, customer: f.customer, customerCode, phone: f.phone, model: f.model, expiry: f.expiry, updatedAt: now() }, '登记验车', staff?.name || '');
     // the service worksheet is opened when the car comes in, so nobody is told at registration
     toast(f.date ? '已登记 PUSPAKOM 预约，车会在验车前一两天送到厂' : told ? '已登记，下一步：记录顾客要的日期，再到 PUSPAKOM 预约' : '已登记，下一步：WhatsApp 通知顾客');

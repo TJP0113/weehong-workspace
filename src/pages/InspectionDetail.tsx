@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { inspWords } from '../lib/searchWords';
 import { CustomerLink } from '../components/CustomerLink';
 import { CustomerInput } from '../components/CustomerInput';
 import { customerCodeOf, phoneAfterPick, rememberPhone } from '../lib/customers';
@@ -164,7 +165,7 @@ function EditInfo({ i, onClose }: { i: Inspection; onClose: () => void }) {
         <div className="field"><label htmlFor="e-x">验车到期日</label><DateInput id="e-x" value={f.expiry} onChange={(v) => set('expiry', v)} /></div>
         <div className="field"><label htmlFor="e-pl">验车地点</label><input id="e-pl" className="input" value={f.place} onChange={(e) => set('place', e.target.value)} /></div>
       </div>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate.trim() || !f.customer.trim()} onClick={async () => { await store.update(`inspections/${i.id}`, { ...f, plate: f.plate.trim().toUpperCase(), customerCode: f.customer === i.customer && i.customerCode ? i.customerCode : await customerCodeOf(f.customer) }); rememberPhone(f.customer, f.phone, staff?.name || ''); toast('已保存'); onClose(); }}>保存</button></div>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate.trim() || !f.customer.trim()} onClick={async () => { await store.update(`inspections/${i.id}`, { ...f, plate: f.plate.trim().toUpperCase(), words: inspWords(f), customerCode: f.customer === i.customer && i.customerCode ? i.customerCode : await customerCodeOf(f.customer) }); rememberPhone(f.customer, f.phone, staff?.name || ''); toast('已保存'); onClose(); }}>保存</button></div>
     </Modal>
   );
 }

@@ -1,4 +1,5 @@
 import { checkEntriesFor } from './partTemplates';
+import { wsWords } from './searchWords';
 import { notifyShort } from './partsNotify';
 import { customerCodeOf } from './customers';
 import { callApi, notifyT } from './notify';
@@ -34,7 +35,7 @@ export async function createWorksheet(opts: {
   const no = await nextNo('JS');
   const t = now();
   const customerCode = await customerCodeOf(byRole(fields, values, 'customer'));
-  const id = await store.add('worksheets', {
+  const wsData = {
     no, type: opts.types[0], types: opts.types, status: 'pending', statusSince: t, fields: values,
     plate: byRole(fields, values, 'plate'), customer: byRole(fields, values, 'customer'), location: opts.location || 'shop', site: needsSite(opts.location) ? (opts.site || '').trim() : '', vehicleType: opts.vehicleType || '', customerLower: byRole(fields, values, 'customer').toLowerCase(), customerCode, model: byRole(fields, values, 'model'),
     serial: byRole(fields, values, 'serial'), mileage: byRole(fields, values, 'mileage'),
@@ -42,7 +43,8 @@ export async function createWorksheet(opts: {
     assignee: opts.assignees?.[0]?.id || null, assignees: (opts.assignees || []).map((a) => a.id), assigneeName: (opts.assignees || []).map((a) => a.name).join('、') || null,
     source: opts.source || null, machineCode: opts.machineCode || null,
     partsCount: opts.parts.length, waitingParts: opts.parts.filter((p) => p.state === 'waiting').length, photos: [],
-  } as any);
+  };
+  const id = await store.add('worksheets', { ...wsData, words: wsWords(wsData) } as any);
   await Promise.all(opts.parts.map((p) => store.add(`worksheets/${id}/parts`, p)));
   await store.add(`worksheets/${id}/logs`, { to: 'pending', by: staff.id, byName: staff.name, at: t });
   // the fault / request box: one line = one job (维修事项); times a millisecond apart keep the typed order

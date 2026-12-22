@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { wsWords } from '../lib/searchWords';
 
 /* The floating 下一步 bar covers the bottom of the page: keep its real height (it changes with the
    language and the number of buttons) in --abh, so the page leaves that much room under the last card. */
@@ -243,7 +244,7 @@ export default function WorksheetDetail() {
     const merged = { ...ws.fields, ...vals };
     const diff = fields.filter((f) => (ws.fields?.[f.id] || '') !== (merged[f.id] || '')).map((f) => `${f.label}：${ws.fields?.[f.id] || '—'} → ${merged[f.id] || '—'}`);
     const byRole = (r: string) => { const f = fields.find((x) => x.role === r); return f ? (merged[f.id] || '').trim() : ''; };
-    await store.update(`worksheets/${ws.id}`, { fields: merged, plate: byRole('plate'), customer: byRole('customer'), customerLower: byRole('customer').toLowerCase(), customerCode: await customerCodeOf(byRole('customer')), model: byRole('model'), serial: byRole('serial'), mileage: byRole('mileage'), updatedAt: new Date().toISOString() });
+    await store.update(`worksheets/${ws.id}`, { fields: merged, plate: byRole('plate'), customer: byRole('customer'), customerLower: byRole('customer').toLowerCase(), customerCode: await customerCodeOf(byRole('customer')), model: byRole('model'), serial: byRole('serial'), mileage: byRole('mileage'), words: wsWords({ no: ws.no, plate: byRole('plate'), customer: byRole('customer'), model: byRole('model'), serial: byRole('serial') }), updatedAt: new Date().toISOString() });
     if (diff.length) await logChange(ws.id, staff!, `修改资料 · ${diff.join('；')}`);
     setEditInfo(false);
     toast('已保存资料');
