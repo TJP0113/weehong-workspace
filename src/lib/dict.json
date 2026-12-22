@@ -1643,5 +1643,17 @@
   "改为需要保养": ["Needs service after all", "Perlu servis juga"],
   "改为需要维修": ["Needs repair after all", "Perlu pembaikan juga"],
   "已改为需要{0}，请开工作表": ["Changed to needing {0}, please open a job sheet", "Ditukar kepada perlu {0}, sila buka job sheet"],
-  "翻页": ["Pages", "Halaman"]
+  "翻页": ["Pages", "Halaman"],
+  "默认清单规格": ["Default list options", "Pilihan senarai lalai"],
+  "加入零件时，项目下面可以点选的规格，例如 ENGINE OIL 的 4L / 5L / 18L": ["Options you can tap under an item when adding parts, e.g. 4L / 5L / 18L for ENGINE OIL", "Pilihan yang boleh ditekan di bawah item semasa menambah alat ganti, cth. 4L / 5L / 18L untuk ENGINE OIL"],
+  "组别": ["Group", "Kumpulan"],
+  "没有规格": ["No options", "Tiada pilihan"],
+  "规格（选一个）": ["Options (pick one)", "Pilihan (pilih satu)"],
+  "规格 {0}（选一个）": ["Options {0} (pick one)", "Pilihan {0} (pilih satu)"],
+  "新选项，例如 32L": ["New option, e.g. 32L", "Pilihan baharu, cth. 32L"],
+  "{0} 新选项": ["{0} new option", "{0} pilihan baharu"],
+  "加一组规格": ["Add an option group", "Tambah kumpulan pilihan"],
+  "恢复默认": ["Restore default", "Pulihkan lalai"],
+  "改了之后，新加入的零件才会用新的选项；已经加在工作表里的零件不会变。": ["Changes apply to parts added from now on; parts already on job sheets stay the same.", "Perubahan hanya untuk alat ganti yang ditambah selepas ini; yang sudah ada dalam job sheet tidak berubah."],
+  "已保存默认清单规格": ["Default list options saved", "Pilihan senarai lalai disimpan"]
 }

@@ -6,7 +6,7 @@ import { useApp } from '../lib/app';
 import { useCollection } from '../lib/store';
 import { UomInput } from './UomInput';
 import { Icon } from './Icon';
-import { TPL_CATEGORIES, TPL_GROUPS, tplGroupsFor, tplName, withCustomParts, type TplGroup, type TplItem } from '../lib/partTemplates';
+import { TPL_CATEGORIES, TPL_GROUPS, tplGroupsFor, tplName, withCustomParts, withSpecs, type TplGroup, type TplItem } from '../lib/partTemplates';
 import type { Part, WorksheetType, WsEntry, WsPart } from '../lib/types';
 import type { NewLine } from './AddPartDialog';
 
@@ -19,13 +19,13 @@ const ready = (it: TplItem, p: Pick) => isService(it) || ((it.specs || []).every
 
 /** 勾选状态和加入前的检查；面板底部的按钮用它算出要加入的零件和服务事项。 */
 export function useTplPick(types: WorksheetType[], parts: WsPart[], entries: WsEntry[]) {
-  const { uoms, general } = useApp();
+  const { uoms, general, partSpecs } = useApp();
   // 仓库新增、选了分类的零件也列进对应的组（旧资料的分类可能是 Repair、Repair Wheel Brake 这种大小写）
   const catVals = useMemo(() => [...new Set([...TPL_CATEGORIES, ...general.partCategories.filter((c) => TPL_CATEGORIES.includes(c.trim().toUpperCase()))])], [general.partCategories]);
   const custom = useCollection<Part>('parts', { where: [['category', 'in', catVals]] });
-  const groups = useMemo(() => withCustomParts(tplGroupsFor(types), custom || []), [types.join('|'), custom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => withCustomParts(withSpecs(tplGroupsFor(types), partSpecs), custom || []), [types.join('|'), custom, partSpecs]); // eslint-disable-line react-hooks/exhaustive-deps
   // 搜索时用全部分组（不限这张工作表的类型），例如保养单也能搜到 DRAG LINK
-  const allGroups = useMemo(() => withCustomParts(TPL_GROUPS, custom || []), [custom]);
+  const allGroups = useMemo(() => withCustomParts(withSpecs(TPL_GROUPS, partSpecs), custom || []), [custom, partSpecs]);
   const [sel, setSel] = useState<Record<string, Pick>>({});
   // 只有一组时直接展开；多组时默认收起，同时只展开一组
   const [open, setOpen] = useState<string | null>(groups.length === 1 ? groups[0].key : null);

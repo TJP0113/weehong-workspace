@@ -34,8 +34,8 @@ service cloud.firestore {
       allow read: if staff() || (id == 'maintenance' && active());
       // 角色权限表属于「人员与角色」；维护模式只有管理员能开关；其他设置属于「设置」
       allow write: if id == 'permissions' ? can('users.edit', ['admin']) : id == 'maintenance' ? isAdmin()
-        // 常用单位（UOM）由仓库自己管理
-        : id == 'uoms' ? can('parts.edit', ['admin', 'warehouse']) : can('settings.edit', ['admin']);
+        // 常用单位（UOM）和默认清单的规格选项由仓库自己管理
+        : id in ['uoms', 'partSpecs'] ? can('parts.edit', ['admin', 'warehouse']) : can('settings.edit', ['admin']);
     }
     match /counters/{id} {
       allow read, write: if staff();

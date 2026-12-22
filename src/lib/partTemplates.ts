@@ -96,6 +96,18 @@ export const DEFAULT_UOMS = ['PC', 'SET', 'TIN', 'LTR', 'CAN', 'LENGTH'];
 export const catKey = (s?: string) => (s || '').trim().toUpperCase();
 export const TPL_CATEGORIES = TPL_GROUPS.map((g) => g.name);
 
+/** 仓库在「仓库 · 默认清单规格」改过的规格（item key → 规格组）；没改的照用上面的默认 */
+export type SpecOverrides = Record<string, string[][]>;
+export const cleanSpecs = (specs: string[][]) => specs.map((o) => [...new Set(o.map((v) => v.trim().toUpperCase()).filter(Boolean))]).filter((o) => o.length);
+export function withSpecs(groups: TplGroup[], over: SpecOverrides): TplGroup[] {
+  if (!Object.keys(over).length) return groups;
+  return groups.map((g) => ({ ...g, items: g.items.map((it) => {
+    if (!(it.key in over)) return it;
+    const specs = cleanSpecs(over[it.key] || []);
+    return { ...it, specs: specs.length ? specs : undefined };
+  }) }));
+}
+
 /** 把仓库新增、有分类的零件放进对应的组（名字和清单里已有的重复就不再加） */
 export function withCustomParts(groups: TplGroup[], parts: Part[]): TplGroup[] {
   return groups.map((g) => {

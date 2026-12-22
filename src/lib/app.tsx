@@ -8,6 +8,13 @@ import { retryReads, store, useDoc, useReadErrors } from './store';
 import type { FieldDef, GeneralSettings, Maintenance, Perm, Permissions, PositionGroup, Role, Staff, StatusDef } from './types';
 import { now } from './utils';
 
+// Firestore 不能直接存「阵列里的阵列」，所以每个项目存成 { specs: [{ o: [...] }] }
+function specsFromDoc(d: any): Record<string, string[][]> {
+  const out: Record<string, string[][]> = {};
+  for (const [k, v] of Object.entries(d?.items || {})) out[k] = ((v as any)?.specs || []).map((g: any) => (Array.isArray(g) ? g : g?.o || []));
+  return out;
+}
+
 interface AppCtx {
   ready: boolean;
   /** verified: email 已验证（Google 账号一定是；email + 密码要点过验证信） */
@@ -22,6 +29,8 @@ interface AppCtx {
   general: GeneralSettings;
   /** 常用单位（UOM），仓库可自己增减 */
   uoms: string[];
+  /** 仓库改过的默认清单规格（settings/partSpecs） */
+  partSpecs: Record<string, string[][]>;
   /** 维护模式；没开就是 { on: false } */
   maintenance: Maintenance;
   signIn: (demoEmail?: string) => Promise<void>;
@@ -80,6 +89,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const sGeneral = useDoc<GeneralSettings>(okUser ? 'settings/general' : null);
   const sMaint = useDoc<Maintenance>(okUser ? 'settings/maintenance' : null);
   const sUoms = useDoc<{ list: string[] }>(okUser ? 'settings/uoms' : null);
+  const sSpecs = useDoc<{ items?: Record<string, { specs: string[][] } | string[][]> }>(okUser ? 'settings/partSpecs' : null);
   // 维护开关读不到（例如规则还没部署）就当作没开，不能让系统卡在载入
   const readErrs = useReadErrors();
   const maintFailed = readErrs.some((e) => e.path === 'settings/maintenance');
@@ -126,6 +136,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       general: { ...DEFAULT_GENERAL, ...(sGeneral || {}) },
       maintenance: { on: false, ...(sMaint || {}) },
       uoms: sUoms?.list?.length ? sUoms.list : DEFAULT_UOMS,
+      partSpecs: specsFromDoc(sSpecs),
       async signIn(demoEmail) {
         if (DEMO) {
           sessionStorage.setItem(DEMO_KEY, demoEmail!);
@@ -172,7 +183,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await fbSignOut(auth!);
       },
     };
-  }, [authReady, authUser, staff, staffDoc, sFields, sStatuses, sPositions, sPerms, sGeneral, sMaint, sUoms, maintFailed]);
+  }, [authReady, authUser, staff, staffDoc, sFields, sStatuses, sPositions, sPerms, sGeneral, sMaint, sUoms, sSpecs, maintFailed]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

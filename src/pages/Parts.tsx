@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { UomManager } from '../components/UomManager';
+import { SpecManager } from '../components/SpecManager';
 import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glass';
 import { PartForm } from '../components/PartForm';
 import { Rows } from '../components/Rows';
@@ -23,6 +24,7 @@ export default function Parts() {
   const { toast, confirm } = useUi();
   const edit = can('parts.edit');
   const [uomOpen, setUomOpen] = useState(false);
+  const [specOpen, setSpecOpen] = useState(false);
   const [tab, setTab] = useBackState<Tab>('parts.tab', 'all');
   const [q, setQ] = useState('');
   const [more, setMore] = useState(1);
@@ -68,6 +70,7 @@ export default function Parts() {
         sub="零件在工作表里按「加入零件」添加；前后、左右等位置在加入时选择"
         actions={<>
           {edit && <button className="btn ghost" type="button" onClick={() => setUomOpen(true)}>常用单位</button>}
+          {edit && <button className="btn ghost" type="button" onClick={() => setSpecOpen(true)}>默认清单规格</button>}
           {can('settings.edit') && <Link className="btn ghost" to="/settings/positions">设定位置区分</Link>}
         </>}
         side={<GlassStat title="零件概况" items={[
@@ -122,6 +125,7 @@ export default function Parts() {
       )}
       {form && <PartForm part={form === 'new' ? undefined : form} initialName={form === 'new' ? q.trim() : ''} onClose={() => setForm(null)} onSaved={(p) => setSel(p.id)} />}
       {uomOpen && <UomManager onClose={() => setUomOpen(false)} />}
+      {specOpen && <SpecManager onClose={() => setSpecOpen(false)} />}
     </>
   );
 }

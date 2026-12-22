@@ -1723,3 +1723,12 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-siz
 /* 列表底部的页码（手机、和列表自己分页时）：置中，按钮 44px 以上 */
 .pager.pager-bottom { margin: 10px auto 0; align-self: center; justify-content: center; gap: 12px; }
 .pager.pager-bottom .dbtn { min-width: 48px; min-height: 48px; }
+
+/* 仓库 · 默认清单规格 */
+.speclist { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.specitem + .specitem { border-top: 1px solid var(--line); }
+.specrow { width: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 48px; padding: 8px 14px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.specrow b { flex: 1 1 auto; }
+.specitem.on { background: var(--accent-soft); }
+.specedit { display: flex; flex-direction: column; gap: 12px; padding: 4px 14px 14px; }
+.specedit > * { flex-shrink: 0; }
