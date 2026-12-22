@@ -1639,5 +1639,8 @@
   "早安摘要（早上 8 点）": ["Morning summary (8 am)", "Ringkasan pagi (8 pagi)"],
   "已记录不用预约，往下一步": ["No booking needed, moved to the next step", "Tiada tempahan diperlukan, ke langkah seterusnya"],
   "没有指定日期": ["No date set", "Tiada tarikh ditetapkan"],
-  "不用预约 · 车到了送去验": ["No booking needed · send for inspection when the car arrives", "Tiada tempahan · hantar untuk pemeriksaan bila kenderaan tiba"]
+  "不用预约 · 车到了送去验": ["No booking needed · send for inspection when the car arrives", "Tiada tempahan · hantar untuk pemeriksaan bila kenderaan tiba"],
+  "改为需要保养": ["Needs service after all", "Perlu servis juga"],
+  "改为需要维修": ["Needs repair after all", "Perlu pembaikan juga"],
+  "已改为需要{0}，请开工作表": ["Changed to needing {0}, please open a job sheet", "Ditukar kepada perlu {0}, sila buka job sheet"]
 }

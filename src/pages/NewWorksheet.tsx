@@ -62,7 +62,7 @@ export default function NewWorksheet() {
       if (!i) return;
       setLookup(i.plate);
       setTypes(['inspection']);
-      setSource({ kind: 'inspection', id: i.id, label: `验车服务 · ${i.date ? `预约 ${fmtDate(i.date)} 验车` : '未预约验车日期'}` });
+      setSource({ kind: 'inspection', id: i.id, label: `验车服务 · ${i.date ? `${i.noBooking ? '' : '预约 '}${fmtDate(i.date)} 验车` : i.noBooking ? '不用预约' : '未预约验车日期'}` });
       fill({ plate: i.plate, customer: i.customer, model: i.model || '' });
     });
     if (rid) store.get<RentalOrder>(`rentalOrders/${rid}`).then(async (o) => {

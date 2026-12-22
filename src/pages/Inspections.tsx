@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../lib/i18n';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useOpenWorksheets } from '../components/Layout';
 import { qFleetDue, qInspActive, qInspDone } from '../lib/queries';
 import { Icon } from '../components/Icon';
@@ -69,6 +69,11 @@ export function useInspectionActions() {
       await up(i, { stage: 'inspect', sentAt: '' });
       toast('维修 / 保养完成，等送去验车');
     },
+    /** 选了「不用保养，直接验车」后反悔：回到维修 / 保养这一步，可以开工作表 */
+    async needService(i: Inspection) {
+      await up(i, { stage: 'service', sentAt: '', receivedAt: i.receivedAt || today() });
+      toast(`已改为需要${failedBefore(i) ? '维修' : '保养'}，请开工作表`, () => up(i, { stage: i.stage, sentAt: i.sentAt || '', receivedAt: i.receivedAt || '' }));
+    },
     async sent(i: Inspection) {
       await up(i, { stage: 'inspect', sentAt: now() });
       toast('已送去验车，验完记录结果');
@@ -129,6 +134,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   const act = useInspectionActions();
   const [dlg, setDlg] = useState<'wa' | 'want' | 'book' | 'rebook' | 'result' | 'invoice' | null>(null);
   const { confirm } = useUi();
+  const nav = useNavigate();
   const s = stageOf(i);
   const edit = can('inspection.edit');
   const cls = `btn ${big ? 'big' : ''}`;
@@ -178,6 +184,8 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
     else if (!edit) note('wait', i.sentAt ? '验车中，等结果' : '今天验车');
     else if (!i.sentAt) btns.push(<button key="se" className={cls} type="button" onClick={() => act.sent(i)}>已送去验车</button>);
     else btns.push(<button key="rs" className={cls} type="button" onClick={() => setDlg('result')}>记录{retest ? '复验' : '验车'}结果</button>);
+    // 选了不用保养 / 维修，之后发现要做：改回来并开工作表（还没有工作表时才显示）
+    if (!cur && edit && big) btns.push(<button key="ns" className="btn ghost" type="button" onClick={async () => { await act.needService(i); if (can('ws.create')) nav(`/worksheets/new?inspection=${i.id}`); }}>改为需要{retest ? '维修' : '保养'}</button>);
   }
   if (edit) {
     if (s === 'renew') (['insurance', 'roadtax'] as const).filter((k) => i.renew?.[k] === 'todo').forEach((k) => btns.push(
