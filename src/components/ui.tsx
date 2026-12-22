@@ -151,7 +151,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
     const id = ++seq.current;
     // 旧的呼叫没有写 tone：文字讲到失败、没有网络等就当作提醒
     const t0 = tone || (/失败|没有完成|没有网络|不能|不可以|读不到|出错/.test(text) ? 'error' : 'ok');
-    setToasts((t) => [...t.filter((x) => x.text !== text), { id, text, undo, tone: t0 }]);
+    // 一次只显示一则：新的通知取代旧的，不往上叠
+    setToasts([{ id, text, undo, tone: t0 }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), undo ? 6000 : t0 === 'error' ? 7000 : 3500);
   }, []);
   // 任何操作出错（例如没有权限、断网时保存）都要说出来，不能按了没反应
