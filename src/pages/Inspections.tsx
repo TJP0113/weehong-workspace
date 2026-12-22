@@ -56,7 +56,9 @@ export function useInspectionActions() {
     },
     async book(i: Inspection, date: string, place: string, noBooking = false) {
       await up(i, { date, place, bookedAt: now(), bookedBy: staff!.name, result: 'booked', stage: 'service', sentAt: '', ...(noBooking ? { noBooking: true, bookingNo: '' } : {}) });
-      toast(noBooking ? `不用预约，验车日期 ${fmtDate(date)}` : failedBefore(i) ? `已记录 ${date} 复验，修好后送验` : `已记录 PUSPAKOM 预约 ${date}，车会在前一两天送到厂保养`);
+      // 不用预约：按一下就往下一步，不用填任何东西；可以撤销
+      if (noBooking) { toast(date ? `不用预约，验车日期 ${fmtDate(date)}` : '已记录不用预约，往下一步', () => up(i, { date: i.date || '', place: i.place || '', bookedAt: i.bookedAt || '', bookedBy: i.bookedBy || '', result: i.result, stage: i.stage, sentAt: i.sentAt || '', noBooking: !!i.noBooking })); return; }
+      toast( failedBefore(i) ? `已记录 ${date} 复验，修好后送验` : `已记录 PUSPAKOM 预约 ${date}，车会在前一两天送到厂保养`);
     },
     async arrived(i: Inspection) {
       await up(i, { receivedAt: today() });
@@ -125,7 +127,7 @@ export function useInspectionActions() {
 export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big?: boolean }) {
   const { can, statuses, general } = useApp();
   const act = useInspectionActions();
-  const [dlg, setDlg] = useState<'wa' | 'want' | 'book' | 'nobook' | 'rebook' | 'result' | 'invoice' | null>(null);
+  const [dlg, setDlg] = useState<'wa' | 'want' | 'book' | 'rebook' | 'result' | 'invoice' | null>(null);
   const { confirm } = useUi();
   const s = stageOf(i);
   const edit = can('inspection.edit');
@@ -151,8 +153,8 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
       btns.push(<a key="pk" className={`btn ghost ${big ? 'big' : ''}`} href={bookingUrl(general.puspakomUrl)} target="_blank" rel="noreferrer"><Icon name="ext" />打开 GiCheck 预约网站</a>);
       btns.push(<button key="bk" className={cls} type="button" onClick={() => setDlg('book')}>预约好了，记录日期</button>);
     }
-    // 不用在 PUSPAKOM 预约（例如顾客自己约好、或直接去验）：填验车日期就往下走
-    if (edit) btns.push(<button key="nb" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => setDlg('nobook')}>不用预约</button>);
+    // 不用在 PUSPAKOM 预约（例如顾客自己约好、或直接去验）：按一下就往下一步，不用填东西（有顾客要的日期就带过去）
+    if (edit) btns.push(<button key="nb" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.book(i, i.wantDate || '', i.place || '', true)}>不用预约</button>);
     if (!edit) note('bk', i.wantDate ? `顾客要 ${fmtMD(i.wantDate)} · 等 CLERK 到 PUSPAKOM 预约` : '等顾客确认日期');
     // 8: after a failed test the car stays here and the further repair starts while the retest is being booked
     if (retest) {
@@ -197,7 +199,6 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
       {dlg === 'wa' && <WhatsAppDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'want' && <WantDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'book' && <BookDialog i={i} onClose={() => setDlg(null)} />}
-      {dlg === 'nobook' && <BookDialog i={i} noBooking onClose={() => setDlg(null)} />}
       {dlg === 'rebook' && <BookDialog i={i} edit onClose={() => setDlg(null)} />}
       {dlg === 'result' && <ResultDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'invoice' && <InvoiceDialog i={i} onClose={() => setDlg(null)} />}

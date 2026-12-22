@@ -1636,5 +1636,8 @@
   "每月保养（早上 8 点）": ["Monthly service (8 am)", "Servis bulanan (8 pagi)"],
   "租期快到（早上 8 点）": ["Rental ending soon (8 am)", "Sewa hampir tamat (8 pagi)"],
   "今天的行程（早上 8 点）": ["Today's trips (8 am)", "Perjalanan hari ini (8 pagi)"],
-  "早安摘要（早上 8 点）": ["Morning summary (8 am)", "Ringkasan pagi (8 pagi)"]
+  "早安摘要（早上 8 点）": ["Morning summary (8 am)", "Ringkasan pagi (8 pagi)"],
+  "已记录不用预约，往下一步": ["No booking needed, moved to the next step", "Tiada tempahan diperlukan, ke langkah seterusnya"],
+  "没有指定日期": ["No date set", "Tiada tarikh ditetapkan"],
+  "不用预约 · 车到了送去验": ["No booking needed · send for inspection when the car arrives", "Tiada tempahan · hantar untuk pemeriksaan bila kenderaan tiba"]
 }

@@ -50,7 +50,7 @@ export default function InspectionDetail() {
     steps.push({ k: !current || idx > 1 || !!i.wantDate ? 'done' : booking ? 'cur' : '', title: n ? '确认复验日期' : '顾客确认要验车和日期', who: 'CLERK',
       note: current ? (i.wantDate ? `顾客要 ${fmtDate(i.wantDate)}${i.wantNote ? ` · ${i.wantNote}` : ''}` : idx > 1 ? '—' : '等顾客回复') : undefined });
     steps.push({ k: !current || idx > 1 ? 'done' : booking && i.wantDate ? 'cur' : '', title: `PUSPAKOM 预约${re}`, who: current && i.noBooking ? '不用预约' : 'CLERK 在 GiCheck 网站预约',
-      note: (current ? i.date : h?.date) ? `${re} ${fmtDate(current ? i.date : h!.date)}${current && i.place ? ` · ${i.place}` : ''}` : '还没预约',
+      note: (current ? i.date : h?.date) ? `${re} ${fmtDate(current ? i.date : h!.date)}${current && i.place ? ` · ${i.place}` : ''}` : current && i.noBooking ? '没有指定日期' : '还没预约',
       when: current && i.bookedAt ? fmtTime(i.bookedAt) : undefined });
     const w = wsFor(n);
     const svcDone = !current || idx > 2;
@@ -61,7 +61,7 @@ export default function InspectionDetail() {
     }
     steps.push({ k: svcDone ? 'done' : s === 'service' && (n > 0 || !!i.receivedAt || !!w) ? 'cur' : '', title: n ? '再维修' : '维修 / 保养', who: w ? `维修员 · ${w.assigneeName || '未派工'}` : svcDone ? '—' : '货仓管理员开工作表', note: w ? `${w.no} · ${statusOf(statuses, w.status).label}` : svcDone ? '没有开工作表，直接验车' : current && n === 0 && !i.receivedAt ? '车送到厂当天开保养工作表' : '还没开工作表', when: n === 0 && i.receivedAt ? `到场 ${fmtDate(i.receivedAt)}` : undefined, ws: w });
     if (h) steps.push({ k: h.result === 'pass' ? 'done' : 'fail', title: re, who: `CLERK 记录结果${h.by ? ` · ${h.by}` : ''}`, note: h.result === 'pass' ? `通过${h.note ? ` · ${h.note}` : ''}` : h.note ? `不通过：${h.note}` : '不通过', when: fmtDate(h.date), files: h.reports });
-    else steps.push({ k: s === 'inspect' ? 'cur' : '', title: re, who: '送去验车 · CLERK 记录结果', note: i.date ? `预约 ${fmtDate(i.date)}${i.place ? ` · ${i.place}` : ''}${s === 'inspect' ? (i.sentAt ? ` · 已送验 ${fmtTime(i.sentAt)}，等结果` : ' · 待送验') : ''}` : '还没预约日期' });
+    else steps.push({ k: s === 'inspect' ? 'cur' : '', title: re, who: '送去验车 · CLERK 记录结果', note: i.date ? `预约 ${fmtDate(i.date)}${i.place ? ` · ${i.place}` : ''}${s === 'inspect' ? (i.sentAt ? ` · 已送验 ${fmtTime(i.sentAt)}，等结果` : ' · 待送验') : ''}` : i.noBooking ? '不用预约 · 车到了送去验' : '还没预约日期' });
     if (!h || h.result === 'pass') break;
   }
   const passed = idx >= 4;
@@ -88,7 +88,7 @@ export default function InspectionDetail() {
           <h1 className="plate-big">{i.plate.split(/\s+/).map((x, n) => <span key={n} style={{ display: 'block' }}>{x}</span>)}</h1>
           <div className="chips">
             <div className="infochip"><span>验车到期日</span><b>{i.expiry ? `${fmtMD(i.expiry)}${left !== null && left >= 0 && idx < 4 ? ` · 还有 ${left} 天` : ''}` : '—'}</b></div>
-            <div className="infochip"><span>{failedBefore(i) && idx < 4 ? '复验日期' : '验车日期'}</span><b>{i.date ? fmtMD(i.date) : '未预约'}</b></div>
+            <div className="infochip"><span>{failedBefore(i) && idx < 4 ? '复验日期' : '验车日期'}</span><b>{i.date ? fmtMD(i.date) : i.noBooking ? '不用预约' : '未预约'}</b></div>
             {i.place && <div className="infochip"><span>地点</span><b>{i.place}</b></div>}
             <div className="infochip"><span>工作表</span><b>{linked.length ? `${linked.length} 张` : '还没开'}</b></div>
           </div>
