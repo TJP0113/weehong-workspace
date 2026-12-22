@@ -100,7 +100,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
     const left = daysBetween(t0, c.expiry);
     const act = activeOf(c);
     const last = c.notified?.length ? c.notified[c.notified.length - 1] : null;
-    return act ? `流程中 · ${stageLabel(act)}` : last ? `已通知 ${fmtMD(last.at)}` : left <= NOTIFY_DAYS ? (isAdmin ? '待通知' : '等文员 / 管理员通知') : `${fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可通知`;
+    return act ? `流程中 · ${stageLabel(act)}` : c.cancelledFor && c.cancelledFor === c.expiry ? '这次验车已取消' : last ? `已通知 ${fmtMD(last.at)}` : left <= NOTIFY_DAYS ? (isAdmin ? '待通知' : '等文员 / 管理员通知') : `${fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可通知`;
   };
 
   const sent = (c: FleetCar) => async (kind: string, phone: string) => {

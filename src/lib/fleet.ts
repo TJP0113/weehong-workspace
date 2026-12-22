@@ -19,6 +19,8 @@ export interface FleetCar {
   importedAt?: string;
   updatedAt?: string;
   words?: string[];
+  /** 这个到期日的验车取消了：到期日没改之前不再出现在「待通知」 */
+  cancelledFor?: string;
   /** 第一次加进名单：怎么加的、谁、什么时候（之后不会再改） */
   added?: FleetMark;
   /** 最近一次写入 */
@@ -222,5 +224,5 @@ export const TEMPLATE_CSV = '﻿车牌,顾客公司,WhatsApp电话,车型,验车
 /** Roster cars due for 验车 within the reminder window that are not already in the inspection flow. */
 export function dueCars(cars: FleetCar[], insp: Inspection[]) {
   const active = new Set(insp.filter((i) => stageOf(i) !== 'done').map((i) => plateKey(i.plate)));
-  return cars.filter((c) => !active.has(c.id) && daysBetween(today(), c.expiry) <= NOTIFY_DAYS);
+  return cars.filter((c) => !active.has(c.id) && c.cancelledFor !== c.expiry && daysBetween(today(), c.expiry) <= NOTIFY_DAYS);
 }

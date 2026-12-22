@@ -80,7 +80,7 @@ export default function InspectionDetail() {
       <div className="wshead">
         <BackButton fallback="/inspections" />
         <span className="gchip">验车服务</span>
-        <span className="gchip dark"><i style={{ background: `var(--${red ? 'red' : s === 'done' ? 'green' : 'blue'})` }} />{stageLabel(i)}</span>
+        <span className="gchip dark"><i style={{ background: `var(--${i.cancelled ? 'muted' : red ? 'red' : s === 'done' ? 'green' : 'blue'})` }} />{stageLabel(i)}</span>
         {(i.attempt || 1) > 1 && <span className="gchip">第 {i.attempt} 次</span>}
       </div>
       <section className="hero" aria-label="车辆概要">

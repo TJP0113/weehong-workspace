@@ -37,6 +37,7 @@ export const needsRetest = (i: Inspection) => failedBefore(i) && !['renew', 'han
 /** Stage label, with 验车 split into 待送验 / 验车中 and retests marked. */
 export function stageLabel(i: Inspection) {
   const s = stageOf(i);
+  if (i.cancelled) return '已取消';
   if (s === 'inspect') return `${failedBefore(i) ? '复验' : '验车'} · ${i.sentAt ? '验车中' : '待送验'}`;
   if (s === 'book') return `${i.wantDate ? '待 PUSPAKOM 预约' : '等顾客确认日期'}${failedBefore(i) ? '（复验）' : ''}`;
   if (s === 'service' && !i.receivedAt && !i.worksheetId && !failedBefore(i)) return '等车到厂';

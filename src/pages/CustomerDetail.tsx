@@ -187,7 +187,7 @@ export default function CustomerDetail() {
             onOpen={(i) => nav(`/inspections/${i.id}`)} rowLabel={(i) => `${i.plate}，打开验车记录`}
             cols={[
               { h: '车牌', w: '112px', m: 'main', sk: 'plate', c: (i) => <span className="dplate">{i.plate}</span> },
-              { h: '阶段', w: 'minmax(140px, 1.3fr)', m: 'main', c: (i) => { const s = stageOf(i); return <Dot tone={STAGES.find((x) => x.k === s)?.tone || 'grey'}>{stageLabel(i)}</Dot>; } },
+              { h: '阶段', w: 'minmax(140px, 1.3fr)', m: 'main', c: (i) => { const s = stageOf(i); return <Dot tone={i.cancelled ? 'grey' : STAGES.find((x) => x.k === s)?.tone || 'grey'}>{stageLabel(i)}</Dot>; } },
               { h: '验车日期', w: 'minmax(100px, 1fr)', cls: 'k', sk: 'date', c: (i) => <span className="num">{i.date ? fmtDate(i.date) : '—'}</span> },
               { h: '结果', w: 'minmax(120px, 1fr)', cls: 'k', c: (i) => { const h = i.history || []; return h.length ? `${h.filter((x) => x.result === 'pass').length ? '通过' : '未通过'}${h.length > 1 ? ` · 验了 ${h.length} 次` : ''}` : '—'; } },
               { h: '到期日', w: 'minmax(100px, 1fr)', m: 'side', cls: 'k', sk: 'expiry', c: (i) => { const l = expiryLeft(i); return <span className={`num ${l !== null && l < 0 && stageOf(i) !== 'done' ? 'red' : ''}`}>{i.expiry ? fmtDate(i.expiry) : '—'}</span>; } },

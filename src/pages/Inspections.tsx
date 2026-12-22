@@ -61,6 +61,17 @@ export function useInspectionActions() {
       if (noBooking) { toast(date ? `不用预约，验车日期 ${fmtDate(date)}` : '已记录不用预约，往下一步', () => up(i, { date: i.date || '', place: i.place || '', bookedAt: i.bookedAt || '', bookedBy: i.bookedBy || '', result: i.result, stage: i.stage, sentAt: i.sentAt || '', noBooking: !!i.noBooking })); return; }
       toast( failedBefore(i) ? `已记录 ${date} 复验，修好后送验` : `已记录 PUSPAKOM 预约 ${date}，车会在前一两天送到厂保养`);
     },
+    // 顾客这次不验了：结束这笔验车（保留记录），顾客名单在到期日改之前不再提醒；可以撤销
+    async cancel(i: Inspection) {
+      const fid = plateKey(i.plate);
+      const car = await store.get<FleetCar>(`inspFleet/${fid}`).catch(() => null);
+      await up(i, { stage: 'done', cancelled: { by: staff!.name, at: now() } });
+      if (car) await store.update(`inspFleet/${fid}`, { cancelledFor: car.expiry, changed: { via: '取消验车', by: staff!.name, at: now() } });
+      toast(`已取消 ${i.plate} 这次验车`, async () => {
+        await up(i, { stage: stageOf(i), cancelled: null });
+        if (car) await store.update(`inspFleet/${fid}`, { cancelledFor: car.cancelledFor || '' });
+      });
+    },
     async arrived(i: Inspection) {
       await up(i, { receivedAt: today() });
       await notifyT({ role: 'warehouse' }, 'insp.arrived', { 车牌: i.plate, 顾客: i.customer, 日期: fmtMD(i.date) }, `/worksheets/new?inspection=${i.id}`, 'amber');
@@ -160,8 +171,8 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
       btns.push(<a key="pk" className={`btn ghost ${big ? 'big' : ''}`} href={bookingUrl(general.puspakomUrl)} target="_blank" rel="noreferrer"><Icon name="ext" />打开 GiCheck 预约网站</a>);
       btns.push(<button key="bk" className={cls} type="button" onClick={() => setDlg('book')}>预约好了，记录日期</button>);
     }
-    // 不用在 PUSPAKOM 预约（例如顾客自己约好、或直接去验）：按一下就往下一步，不用填东西（有顾客要的日期就带过去）
-    if (edit) btns.push(<button key="nb" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.book(i, i.wantDate || '', i.place || '', true)}>不用预约</button>);
+    // 顾客这次不验了：取消这笔验车（按一下就取消，提示里可以撤销）
+    if (edit) btns.push(<button key="cx" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.cancel(i)}>取消验车</button>);
     if (!edit) note('bk', i.wantDate ? `顾客要 ${fmtMD(i.wantDate)} · 等 CLERK 到 PUSPAKOM 预约` : '等顾客确认日期');
     // 8: after a failed test the car stays here and the further repair starts while the retest is being booked
     if (retest) {
@@ -533,8 +544,8 @@ function inspInfo(i: Inspection, w: Worksheet | undefined, statuses: ReturnType<
     : ['notify', 'book'].includes(s)
     ? (i.expiry ? `到期 ${fmtMD(i.expiry)}${left !== null ? (left < 0 ? ` · 已过期 ${-left} 天` : ` · 还有 ${left} 天`) : ''}` : '没有到期日')
     : i.date && s !== 'done' && !['renew', 'invoice'].includes(s) ? `${fmtMD(i.date)} 验车${dateLeft === 0 ? ' · 今天' : dateLeft !== null && dateLeft > 0 ? ` · 还有 ${dateLeft} 天` : ''}` : '';
-  const meta = s === 'done' ? `${fmtMD(i.invoicedAt || i.handedAt)} 完成` : w && ['service', 'inspect'].includes(s) ? `${w.no} · ${statusOf(statuses, w.status).label}` : (i.notified?.length ? `已 WhatsApp 通知 ${i.notified.length} 次 · ${fmtMD(i.notified[i.notified.length - 1].at)}` : '还没通知顾客');
-  const tone = red ? 'red' : s === 'done' ? 'green' : (left !== null && left <= 7 && idx < 2) ? 'amber' : 'blue';
+  const meta = i.cancelled ? `${fmtMD(i.cancelled.at)} 取消 · ${i.cancelled.by}` : s === 'done' ? `${fmtMD(i.invoicedAt || i.handedAt)} 完成` : w && ['service', 'inspect'].includes(s) ? `${w.no} · ${statusOf(statuses, w.status).label}` : (i.notified?.length ? `已 WhatsApp 通知 ${i.notified.length} 次 · ${fmtMD(i.notified[i.notified.length - 1].at)}` : '还没通知顾客');
+  const tone = i.cancelled ? 'grey' : red ? 'red' : s === 'done' ? 'green' : (left !== null && left <= 7 && idx < 2) ? 'amber' : 'blue';
   return { s, idx, left, red, when, meta, tone };
 }
 

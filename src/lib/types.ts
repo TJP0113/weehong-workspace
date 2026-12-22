@@ -328,6 +328,8 @@ export interface Inspection {
   bookedBy?: string;
   /** kept for the calendar and older screens: booked = has a test date and not passed yet */
   result: InspectionResult;
+  /** 取消这次验车（顾客不验了）：stage 变成 done */
+  cancelled?: { by: string; at: string } | null;
   stage?: InspStage;
   note?: string;
   attempt: number;
