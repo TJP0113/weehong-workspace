@@ -20,6 +20,7 @@ export function SpecManager({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const specsOf = (it: TplItem) => over[it.key] ?? it.specs ?? [];
+  const summary = (it: TplItem) => cleanSpecs(specsOf(it)).map((o) => o.join(' / ')).join('　') || '没有规格';
   const changed = (it: TplItem) => it.key in over && !same(over[it.key], it.specs || []);
   const setSpecs = (it: TplItem, specs: string[][]) => setOver((o) => ({ ...o, [it.key]: specs }));
   const addOpt = (it: TplItem, gi: number) => {
@@ -60,7 +61,7 @@ export function SpecManager({ onClose }: { onClose: () => void }) {
             <div key={it.key} className={`specitem ${on ? 'on' : ''}`}>
               <button type="button" className="specrow" aria-expanded={on} onClick={() => setOpen(on ? null : it.key)}>
                 <b>{it.name}</b>
-                <span className="small muted">{specs.length ? specs.map((o) => o.join(' / ')).join('　') : '没有规格'}</span>
+                <span className="small muted">{summary(it)}</span>
                 {changed(it) && <span className="choice-role">已修改</span>}
                 <Icon name={on ? 'up' : 'down'} size={14} />
               </button>
