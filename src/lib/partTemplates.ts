@@ -22,7 +22,7 @@ const L = 'lighting';
 export const TPL_GROUPS: TplGroup[] = [
   { key: S, name: 'SERVICES', items: [
     it(S, 'AIR FILTER'), it(S, 'OIL FILTER'), it(S, 'FUEL FILTER'),
-    it(S, 'ENGINE OIL', { specs: [['4L', '5L', '18L']] }),
+    it(S, 'ENGINE OIL', { specs: [['4L', '5L', '18L', '32L']] }),
     it(S, 'GEAR OIL 80W90'), it(S, 'GEAR OIL 140'), it(S, 'BATTERY WATER'), it(S, 'GREASING'),
     it(S, 'POWER STEERING FLUID'),
     it(S, 'TRANSMISSION OIL', { specs: [['ATF', 'CVT', 'DEXRON']] }),
