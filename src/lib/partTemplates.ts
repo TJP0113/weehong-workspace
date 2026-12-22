@@ -1,5 +1,5 @@
 // 默认零件清单（来自 ITEM.docx）。每种工作表类型对应几组；在工作表里勾选后加入零件清单（状态：待料）。
-// specs：每一组只能选一个（例如机油 4L / 5L / 18L）；pos：位置，可多选，每个位置各加一行。
+// specs：每一组只能选一个（例如变速箱油 ATF / CVT / DEXRON）；pos：位置，可多选，每个位置各加一行。
 import type { Part, WorksheetType } from './types';
 
 /** kind 'service'：服务 / 工作项目（例如洗车、喷漆、检查线路），勾选后加入维修事项，不进零件清单 */
@@ -22,7 +22,7 @@ const L = 'lighting';
 export const TPL_GROUPS: TplGroup[] = [
   { key: S, name: 'SERVICES', items: [
     it(S, 'AIR FILTER'), it(S, 'OIL FILTER'), it(S, 'FUEL FILTER'),
-    it(S, 'ENGINE OIL', { specs: [['4L', '5L', '18L']] }),
+    it(S, 'ENGINE OIL'),
     it(S, 'GEAR OIL 80W90'), it(S, 'GEAR OIL 140'), it(S, 'BATTERY WATER'), it(S, 'GREASING'),
     it(S, 'POWER STEERING FLUID'),
     it(S, 'TRANSMISSION OIL', { specs: [['ATF', 'CVT', 'DEXRON']] }),
