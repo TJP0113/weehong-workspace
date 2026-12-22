@@ -47,10 +47,18 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const yy = year || (month ? String(thisYear) : '');
   const range = yy ? (month ? [`${yy}-${month}-01`, Number(month) === 12 ? `${Number(yy) + 1}-01-01` : `${yy}-${String(Number(month) + 1).padStart(2, '0')}-01`] : [`${yy}-01-01`, `${Number(yy) + 1}-01-01`]) : null;
   const allRows = useCollection<FleetCar>(f === 'all' ? 'inspFleet' : null, range ? { where: [['expiry', '>=', range[0]], ['expiry', '<', range[1]]], orderBy: ['expiry', 'asc'], limit: 600 } : dq ? { where: upperPrefix('plate', dq), orderBy: ['plate', 'asc'], limit: 20 * more } : { orderBy: ['expiry', 'asc'], limit: 20 * more });
+  // 全部名单里搜索：资料库只能比对开头，所以车牌、顾客、电话各查一次再合并（以前只查车牌，打顾客名字找不到）
+  const byText = f === 'all' && !range && !!dq;
+  const custRows = useCollection<FleetCar>(byText ? 'inspFleet' : null, { where: upperPrefix('customer', dq), orderBy: ['customer', 'asc'], limit: 20 * more });
+  // 导入的 Excel 不一定是全大写：再查一次「每个字首大写」（Ezen Engineering）
+  const titleQ = dq.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
+  const custRows2 = useCollection<FleetCar>(byText && titleQ !== dq.toUpperCase() ? 'inspFleet' : null, { where: [['customer', '>=', titleQ], ['customer', '<=', `${titleQ}\uf8ff`]], orderBy: ['customer', 'asc'], limit: 20 * more });
+  const phoneRows = useCollection<FleetCar>(byText && /^[\d+]/.test(dq) ? 'inspFleet' : null, { where: [['phone', '>=', dq], ['phone', '<=', `${dq}\uf8ff`]], orderBy: ['phone', 'asc'], limit: 20 * more });
+  const allFound = byText ? (allRows && custRows ? [...new Map([...allRows, ...custRows, ...(custRows2 || []), ...(phoneRows || [])].map((c) => [c.id, c])).values()] : null) : allRows;
   // 上传完、加一辆完都重新数一次（不然要等一分钟才更新）
   const [ver, setVer] = useState(0);
   const total = useCount('inspFleet', undefined, ver);
-  const cars = f === 'due' ? dueRows : f === 'flow' ? (flowPlates.length ? (flow1 && flow2 ? [...flow1, ...flow2] : null) : []) : allRows;
+  const cars = f === 'due' ? dueRows : f === 'flow' ? (flowPlates.length ? (flow1 && flow2 ? [...flow1, ...flow2] : null) : []) : allFound;
   const [edit, setEdit] = useState<FleetCar | 'new' | null>(null);
   const [wa, setWa] = useState<FleetCar | null>(null);
   const t0 = today();
@@ -72,7 +80,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const loadMode = f === 'all' && !range;
   const shown = loadMode ? sortedList.slice((more - 1) * 20, more * 20) : paged;
   // 名单数目一分钟才更新一次（刚导入完可能还是旧数字）：这一页读满了就一定还有下一页
-  const loadPages = Math.max(more, (allRows?.length || 0) >= 20 * more ? more + 1 : more, dq ? 1 : Math.ceil((total || 0) / 20));
+  const loadPages = Math.max(more, Math.max(allRows?.length || 0, custRows?.length || 0, custRows2?.length || 0, phoneRows?.length || 0) >= 20 * more ? more + 1 : more, dq ? 1 : Math.ceil((total || 0) / 20));
   // whoever handles inspections (admins and clerks by default) sends the WhatsApp
   const isAdmin = can('inspection.edit');
   const [sel, setSel] = useState<string | null>(null);
