@@ -134,33 +134,41 @@ export function useIsPhone() {
   return m;
 }
 
-/** 列表底部的「再显示 N 张」：手机不用翻页，往下滑、按一下接着看 */
-export function MoreButton({ left, per, unit = '项', onMore }: { left: number; per: number; unit?: string; onMore: () => void }) {
-  if (left <= 0) return null;
-  return <button className="morebtn" type="button" onClick={onMore}><Icon name="down" /><span>{`再显示 ${Math.min(per, left)} ${unit}`}</span><span className="kd">{`还有 ${left} ${unit}`}</span></button>;
+/** 所有列表一页 10 行 */
+export const PAGE_SIZE = 10;
+
+/** 翻页后回到列表顶端（留出上方导航列的高度） */
+function scrollToList(from: HTMLElement | null) {
+  const zone = from?.closest('.darkzone, .card, section') as HTMLElement | null;
+  const list = (zone?.querySelector('.xrows') as HTMLElement | null) || zone;
+  if (!list) return;
+  const top = list.getBoundingClientRect().top + window.scrollY - 96;
+  if (top < window.scrollY) window.scrollTo({ top, behavior: 'smooth' });
 }
 
-/** 电脑：上方页码翻页；手机：一路往下接着显示，列表底部放「再显示」按钮（more） */
-export function usePaged<T>(list: T[], per = 8, unit = '项') {
+/** 分页：电脑页码在上方工具列（pager），手机放在列表底部（more）；一页 PAGE_SIZE 行 */
+export function usePaged<T>(list: T[], _per = PAGE_SIZE, _unit = '项') {
   const phone = useIsPhone();
   const [page, setPage] = useState(0);
+  const per = PAGE_SIZE;
   const pages = Math.max(1, Math.ceil(list.length / per));
   const pg = Math.min(page, pages - 1);
-  if (phone) {
-    const shown = list.slice(0, (pg + 1) * per);
-    return { shown, pager: null, more: <MoreButton left={list.length - shown.length} per={per} unit={unit} onMore={() => setPage(pg + 1)} />, reset: () => setPage(0) };
-  }
-  return { shown: list.slice(pg * per, pg * per + per), pager: <Pager page={pg} pages={pages} onChange={setPage} />, more: null, reset: () => setPage(0) };
+  const shown = list.slice(pg * per, pg * per + per);
+  if (phone) return { shown, pager: null, more: <Pager page={pg} pages={pages} onChange={setPage} bottom />, reset: () => setPage(0) };
+  return { shown, pager: <Pager page={pg} pages={pages} onChange={setPage} />, more: null, reset: () => setPage(0) };
 }
-export function Pager({ page, pages, onChange }: { page: number; pages: number; onChange: (p: number) => void }) {
+/** 页码：01 / 05 + 上一页 / 下一页；bottom = 放在列表底部（翻页后捲回列表顶端） */
+export function Pager({ page, pages, onChange, bottom }: { page: number; pages: number; onChange: (p: number) => void; bottom?: boolean }) {
   // 只有一页就不显示页码，省一行
   if (pages <= 1) return null;
+  const go = (p: number, e: { currentTarget: HTMLElement }) => { const el = e.currentTarget; onChange(p); if (bottom) requestAnimationFrame(() => scrollToList(el)); };
   return (
-    <div className="pager">
-      <span className="pgno num">{String(page + 1).padStart(2, '0')}</span><span className="kd num">/ {String(pages).padStart(2, '0')}</span>
-      <button className="dbtn" type="button" aria-label="上一页" disabled={page === 0} onClick={() => onChange(page - 1)}><Icon name="left" /></button>
-      <button className="dbtn" type="button" aria-label="下一页" disabled={page >= pages - 1} onClick={() => onChange(page + 1)}><Icon name="right" /></button>
-    </div>
+    <nav className={`pager ${bottom ? 'pager-bottom' : ''}`} aria-label="翻页">
+      {bottom && <button className="dbtn" type="button" aria-label="上一页" disabled={page === 0} onClick={(e) => go(page - 1, e)}><Icon name="left" /></button>}
+      <span className="pgno num" aria-current="page">{String(page + 1).padStart(2, '0')}</span><span className="kd num">/ {String(pages).padStart(2, '0')}</span>
+      {!bottom && <button className="dbtn" type="button" aria-label="上一页" disabled={page === 0} onClick={(e) => go(page - 1, e)}><Icon name="left" /></button>}
+      <button className="dbtn" type="button" aria-label="下一页" disabled={page >= pages - 1} onClick={(e) => go(page + 1, e)}><Icon name="right" /></button>
+    </nav>
   );
 }
 

@@ -1642,5 +1642,6 @@
   "不用预约 · 车到了送去验": ["No booking needed · send for inspection when the car arrives", "Tiada tempahan · hantar untuk pemeriksaan bila kenderaan tiba"],
   "改为需要保养": ["Needs service after all", "Perlu servis juga"],
   "改为需要维修": ["Needs repair after all", "Perlu pembaikan juga"],
-  "已改为需要{0}，请开工作表": ["Changed to needing {0}, please open a job sheet", "Ditukar kepada perlu {0}, sila buka job sheet"]
+  "已改为需要{0}，请开工作表": ["Changed to needing {0}, please open a job sheet", "Ditukar kepada perlu {0}, sila buka job sheet"],
+  "翻页": ["Pages", "Halaman"]
 }

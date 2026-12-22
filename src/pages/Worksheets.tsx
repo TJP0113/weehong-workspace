@@ -27,7 +27,7 @@ export default function Worksheets() {
   // system order: urgent ones first
   const ordered = urgentFirst(list);
   const sorter = useWsSort('worksheets');
-  const { shown, pager, more: moreBtn, reset } = usePaged(sorter.apply(ordered), 20, '张');
+  const { shown, pager, more: moreBtn, reset } = usePaged(sorter.apply(ordered), 10, '张');
   const month = today().slice(0, 7);
   const o = openRows || [];
   return (

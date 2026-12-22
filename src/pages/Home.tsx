@@ -9,7 +9,7 @@ import { Dot, Rows } from '../components/Rows';
 import { Sheet } from '../components/Sheet';
 import { useMyNotifications, useOpenWorksheets } from '../components/Layout';
 import { Empty, Loading, Pill, useUi } from '../components/ui';
-import { MoreButton, useIsPhone } from '../components/glass';
+import { PAGE_SIZE, Pager, useIsPhone } from '../components/glass';
 import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { NOTIFY_DAYS, type FleetCar } from '../lib/fleet';
@@ -165,12 +165,11 @@ export default function Home() {
   const people = [...new Set(ws.flatMap((w) => (w.assigneeName || '').split('、')).filter(Boolean))];
   const list = scoped.filter((w) => (!typeF || wsTypesOf(w).includes(typeF as any)) && (!whoF || (w.assigneeName || '').split('、').includes(whoF)) && (!stF || w.status === stF))
     .sort((a, b) => (a.statusSince > b.statusSince ? 1 : -1));
-  const PER = 8;
+  const PER = PAGE_SIZE;
   const pages = Math.max(1, Math.ceil(list.length / PER));
   const pg = Math.min(page, pages - 1);
   const sortedWs = wsSort.apply(urgentFirst(list));
-  // 手机不翻页：一路往下，底部按「再显示」
-  const shown = phone ? sortedWs.slice(0, (pg + 1) * PER) : sortedWs.slice(pg * PER, pg * PER + PER);
+  const shown = sortedWs.slice(pg * PER, pg * PER + PER);
   const types = [...new Set(ws.flatMap((w) => wsTypesOf(w)))];
 
   return (
@@ -275,7 +274,7 @@ export default function Home() {
         ))}
 
         {curTab === 'ws' && (!open ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的工作表</p> : (
-          <><WsRows rows={shown} sort={wsSort.sort} onSort={(k) => { wsSort.choose(k); setPage(0); }} />{phone && <MoreButton left={sortedWs.length - shown.length} per={PER} unit="张" onMore={() => setPage(pg + 1)} />}</>
+          <><WsRows rows={shown} sort={wsSort.sort} onSort={(k) => { wsSort.choose(k); setPage(0); }} />{phone && <Pager page={pg} pages={pages} onChange={setPage} bottom />}</>
         ))}
 
         {curTab === 'notes' && (

@@ -62,7 +62,7 @@ export default function Rentals() {
     { k: 'no', l: '单号', v: (o) => o.no, dir: 'desc' },
     { k: 'step', l: '步骤', v: (o) => o.step },
   ]);
-  const { shown, pager, more, reset } = usePaged(mSort.apply(list), 20, '台');
+  const { shown, pager, more, reset } = usePaged(mSort.apply(list), 10, '台');
   return (
     <>
       <PageHero label="机械租赁"

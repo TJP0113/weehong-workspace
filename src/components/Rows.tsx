@@ -1,7 +1,8 @@
 /* One-row-per-item list used on every page (the board keeps its columns). Tapping a row opens
    the slide-out Sheet. On phones each row folds into two lines: `main` + `side` on top, the
    `sub` columns underneath, `none` columns hidden. */
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { PAGE_SIZE, Pager } from './glass';
 import { Icon } from './Icon';
 import type { SortState } from '../lib/useSort';
 
@@ -32,7 +33,14 @@ export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone
   onSort?: (k: string) => void;
 }) {
   const grid = { gridTemplateColumns: `${cols.map((c) => c.w).join(' ')} 20px` };
+  // 一页 10 行：超过的在列表底部翻页（页面自己已经分好页的，传进来不会超过 10 行，就不会出现）
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const pg = Math.min(page, pages - 1);
+  useEffect(() => { setPage(0); }, [rows.length, sort?.k, sort?.dir]);
+  const shown = pages > 1 ? rows.slice(pg * PAGE_SIZE, pg * PAGE_SIZE + PAGE_SIZE) : rows;
   return (
+    <>
     <div className="xrows" role="table" aria-label={label}>
       <div className="xrow xhead" role="row" style={grid}>
         {cols.map((c, i) => {
@@ -49,7 +57,7 @@ export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone
         })}
         <span />
       </div>
-      {rows.map((r) => (
+      {shown.map((r) => (
         <button key={r.id} type="button" role="row" className={`xrow ${tone?.(r) || ''}`} style={grid} onClick={() => onOpen(r)} aria-label={rowLabel?.(r)}>
           {cols.map((c, i) => <span key={i} role="cell" className={`xc m-${c.m || 'sub'} ${c.cls || ''}`}>{c.c(r)}</span>)}
           <i className="xbr" aria-hidden="true" />
@@ -57,6 +65,8 @@ export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone
         </button>
       ))}
     </div>
+    <Pager page={pg} pages={pages} onChange={setPage} bottom />
+    </>
   );
 }
 

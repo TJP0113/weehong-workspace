@@ -1720,3 +1720,6 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-siz
 .ntpv-txt span { color: #2B3646; overflow-wrap: anywhere; }
 .ntpv-time { font-size: 0.8rem; color: #5E6878; }
 @media (max-width: 760px) { .ntedit .input { font-size: 16px; } }
+/* 列表底部的页码（手机、和列表自己分页时）：置中，按钮 44px 以上 */
+.pager.pager-bottom { margin: 10px auto 0; align-self: center; justify-content: center; gap: 12px; }
+.pager.pager-bottom .dbtn { min-width: 48px; min-height: 48px; }

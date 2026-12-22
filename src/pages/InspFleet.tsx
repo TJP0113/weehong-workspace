@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
-import { DarkZone, DSearch, DSeg, FSelect, Pager, usePaged } from '../components/glass';
+import { DarkZone, DSearch, DSeg, FSelect, Pager, useIsPhone, usePaged } from '../components/glass';
 import { Rows } from '../components/Rows';
 import { useSort } from '../lib/useSort';
 import { Sheet, SheetRow } from '../components/Sheet';
@@ -35,9 +35,10 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   // 按到期的年份 / 月份看（像旧名单每个月一张）；只选月份时用今年
   const [year, setYear] = useState('');
   const [month, setMonth] = useState('');
-  // 全部名单：每页 20 辆，翻到哪一页才多读那一页
+  // 全部名单：每页 10 辆，翻到哪一页才多读那一页
   const [more, setMore] = useState(1);
   const dq = useDebounced(q.trim());
+  const phone = useIsPhone();
   // three small queries instead of the whole roster:
   const dueRows = useCollection<FleetCar>('inspFleet', qFleetDue(NOTIFY_DAYS));
   const flowPlates = [...new Set(insp.filter((i) => stageOf(i) !== 'done').map((i) => i.plate))].sort();
@@ -46,14 +47,14 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const thisYear = Number(today().slice(0, 4));
   const yy = year || (month ? String(thisYear) : '');
   const range = yy ? (month ? [`${yy}-${month}-01`, Number(month) === 12 ? `${Number(yy) + 1}-01-01` : `${yy}-${String(Number(month) + 1).padStart(2, '0')}-01`] : [`${yy}-01-01`, `${Number(yy) + 1}-01-01`]) : null;
-  const allRows = useCollection<FleetCar>(f === 'all' ? 'inspFleet' : null, range ? { where: [['expiry', '>=', range[0]], ['expiry', '<', range[1]]], orderBy: ['expiry', 'asc'], limit: 600 } : dq ? { where: upperPrefix('plate', dq), orderBy: ['plate', 'asc'], limit: 20 * more } : { orderBy: ['expiry', 'asc'], limit: 20 * more });
+  const allRows = useCollection<FleetCar>(f === 'all' ? 'inspFleet' : null, range ? { where: [['expiry', '>=', range[0]], ['expiry', '<', range[1]]], orderBy: ['expiry', 'asc'], limit: 600 } : dq ? { where: upperPrefix('plate', dq), orderBy: ['plate', 'asc'], limit: 10 * more } : { orderBy: ['expiry', 'asc'], limit: 10 * more });
   // 全部名单里搜索：资料库只能比对开头，所以车牌、顾客、电话各查一次再合并（以前只查车牌，打顾客名字找不到）
   const byText = f === 'all' && !range && !!dq;
-  const custRows = useCollection<FleetCar>(byText ? 'inspFleet' : null, { where: upperPrefix('customer', dq), orderBy: ['customer', 'asc'], limit: 20 * more });
+  const custRows = useCollection<FleetCar>(byText ? 'inspFleet' : null, { where: upperPrefix('customer', dq), orderBy: ['customer', 'asc'], limit: 10 * more });
   // 导入的 Excel 不一定是全大写：再查一次「每个字首大写」（Ezen Engineering）
   const titleQ = dq.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
-  const custRows2 = useCollection<FleetCar>(byText && titleQ !== dq.toUpperCase() ? 'inspFleet' : null, { where: [['customer', '>=', titleQ], ['customer', '<=', `${titleQ}\uf8ff`]], orderBy: ['customer', 'asc'], limit: 20 * more });
-  const phoneRows = useCollection<FleetCar>(byText && /^[\d+]/.test(dq) ? 'inspFleet' : null, { where: [['phone', '>=', dq], ['phone', '<=', `${dq}\uf8ff`]], orderBy: ['phone', 'asc'], limit: 20 * more });
+  const custRows2 = useCollection<FleetCar>(byText && titleQ !== dq.toUpperCase() ? 'inspFleet' : null, { where: [['customer', '>=', titleQ], ['customer', '<=', `${titleQ}\uf8ff`]], orderBy: ['customer', 'asc'], limit: 10 * more });
+  const phoneRows = useCollection<FleetCar>(byText && /^[\d+]/.test(dq) ? 'inspFleet' : null, { where: [['phone', '>=', dq], ['phone', '<=', `${dq}\uf8ff`]], orderBy: ['phone', 'asc'], limit: 10 * more });
   const allFound = byText ? (allRows && custRows ? [...new Map([...allRows, ...custRows, ...(custRows2 || []), ...(phoneRows || [])].map((c) => [c.id, c])).values()] : null) : allRows;
   // 上传完、加一辆完都重新数一次（不然要等一分钟才更新）
   const [ver, setVer] = useState(0);
@@ -75,12 +76,12 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
     { k: 'notified', l: '最近通知', v: (c) => (c.notified?.length ? c.notified[c.notified.length - 1].at : ''), dir: 'desc' },
   ]);
   const sortedList = sorter.apply(list);
-  const { shown: paged, pager, more: moreBtn, reset: resetPaged } = usePaged(sortedList, 20, '辆');
+  const { shown: paged, pager, more: moreBtn, reset: resetPaged } = usePaged(sortedList, 10, '辆');
   const reset = () => { resetPaged(); setMore(1); };
   const loadMode = f === 'all' && !range;
-  const shown = loadMode ? sortedList.slice((more - 1) * 20, more * 20) : paged;
+  const shown = loadMode ? sortedList.slice((more - 1) * 10, more * 10) : paged;
   // 名单数目一分钟才更新一次（刚导入完可能还是旧数字）：这一页读满了就一定还有下一页
-  const loadPages = Math.max(more, Math.max(allRows?.length || 0, custRows?.length || 0, custRows2?.length || 0, phoneRows?.length || 0) >= 20 * more ? more + 1 : more, dq ? 1 : Math.ceil((total || 0) / 20));
+  const loadPages = Math.max(more, Math.max(allRows?.length || 0, custRows?.length || 0, custRows2?.length || 0, phoneRows?.length || 0) >= 10 * more ? more + 1 : more, dq ? 1 : Math.ceil((total || 0) / 10));
   // whoever handles inspections (admins and clerks by default) sends the WhatsApp
   const isAdmin = can('inspection.edit');
   const [sel, setSel] = useState<string | null>(null);
@@ -116,7 +117,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
         <FSelect label="到期月份" value={month} onChange={(v) => { setMonth(v); if (v || year) setF('all'); reset(); }} all="全部月份" options={Array.from({ length: 12 }, (_, i) => ({ v: String(i + 1).padStart(2, '0'), l: `${i + 1} 月` }))} />
         {sorter.pill}
         {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setEdit('new')}>加一辆</button>}
-        {loadMode ? <Pager page={more - 1} pages={loadPages} onChange={(p) => setMore(p + 1)} /> : pager}
+        {loadMode ? !phone && <Pager page={more - 1} pages={loadPages} onChange={(p) => setMore(p + 1)} /> : pager}
       </>}>
       {!cars ? <Loading /> : shown.length === 0 ? (
         <p className="kd" style={{ margin: 0 }}>{total === 0 ? '名单还是空的。按上方「从 Excel 导入验车名单」导入车牌和验车到期日。' : range ? '这段时间没有到期的车辆' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>
@@ -133,7 +134,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
             { h: '状态', w: 'minmax(140px, 1.2fr)', cls: 'k', c: (c) => <span className="col" style={{ gap: 2 }}><span>{statusText(c)}</span>{c.note && <span className="small" style={{ opacity: 0.75 }}>{c.note}</span>}</span> },
           ]} />
       )}
-      {!loadMode && moreBtn}
+      {loadMode ? phone && <Pager page={more - 1} pages={loadPages} onChange={(p) => setMore(p + 1)} bottom /> : moreBtn}
       </DarkZone>
       {selCar && (() => {
         const c = selCar;
