@@ -86,7 +86,7 @@ export function WalkinEditDialog({ name, names, walkin, cust, onClose, onRenamed
           step();
         }
         for (const i of r.insp) { await store.update(`inspections/${i.id}`, { customer: next, ...cc }); step(); }
-        for (const f of r.fleet) { await store.update(`inspFleet/${f.id}`, { customer: next, ...cc }); step(); }
+        for (const f of r.fleet) { await store.update(`inspFleet/${f.id}`, { customer: next, ...cc, changed: { via: `顾客改名（原 ${name}）`, by: staff!.name, at: now() } }); step(); }
         for (const o of r.orders) { await store.update(`rentalOrders/${o.id}`, { client: next, ...cc }); step(); }
         for (const m of r.machines) { await store.update(`machines/${m.id}`, { client: next }); step(); }
         if (ac && !merge) {

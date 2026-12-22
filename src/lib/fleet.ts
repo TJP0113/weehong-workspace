@@ -1,7 +1,8 @@
 /* 验车顾客名单：从 Excel / CSV 导入车牌和验车到期日，到期前 3 个礼拜（21 天）提醒用 WhatsApp 通知顾客。 */
 import { stageOf } from './inspection';
 import type { Inspection } from './types';
-import { daysBetween, today } from './utils';
+import { store } from './store';
+import { daysBetween, now, today } from './utils';
 
 export interface FleetCar {
   id: string; // plate without spaces, upper case
@@ -16,6 +17,19 @@ export interface FleetCar {
   note?: string;
   importedAt?: string;
   updatedAt?: string;
+  /** 第一次加进名单：怎么加的、谁、什么时候（之后不会再改） */
+  added?: FleetMark;
+  /** 最近一次写入 */
+  changed?: FleetMark;
+}
+export interface FleetMark { via: string; by: string; at: string }
+
+/** 写入顾客名单都经过这里：新车记下加入方式（added），每次都记最后更新（changed）。
+ *  known：呼叫的地方已经读过旧资料就传进来（null = 确定没有），省一次读取 */
+export async function saveFleet(id: string, data: Partial<FleetCar>, via: string, by: string, known?: FleetCar | null) {
+  const old = known !== undefined ? known : await store.get<FleetCar>(`inspFleet/${id}`).catch(() => null);
+  const mark: FleetMark = { via, by, at: now() };
+  await store.set(`inspFleet/${id}`, { ...data, changed: mark, ...(old || data.added ? {} : { added: mark }) }, true);
 }
 export interface ParsedCar { row: number; plate: string; customer: string; phone: string; model: string; expiry: string; contact?: string; remark?: string; note?: string; notified?: { at: string; by: string; kind: string }[]; sheet?: string }
 

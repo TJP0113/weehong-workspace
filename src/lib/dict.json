@@ -1655,5 +1655,13 @@
   "加一组规格": ["Add an option group", "Tambah kumpulan pilihan"],
   "恢复默认": ["Restore default", "Pulihkan lalai"],
   "改了之后，新加入的零件才会用新的选项；已经加在工作表里的零件不会变。": ["Changes apply to parts added from now on; parts already on job sheets stay the same.", "Perubahan hanya untuk alat ganti yang ditambah selepas ini; yang sudah ada dalam job sheet tidak berubah."],
-  "已保存默认清单规格": ["Default list options saved", "Pilihan senarai lalai disimpan"]
+  "已保存默认清单规格": ["Default list options saved", "Pilihan senarai lalai disimpan"],
+  "加入名单": ["Added to list", "Ditambah ke senarai"],
+  "最后更新": ["Last updated", "Kemas kini terakhir"],
+  "验车开单完成": ["Inspection invoiced", "Pemeriksaan diinvois"],
+  "没有记录": ["No record", "Tiada rekod"],
+  "改车牌（原 {0}）": ["Plate changed (was {0})", "Nombor plat ditukar (asal {0})"],
+  "Excel 导入（{0}）": ["Excel import ({0})", "Import Excel ({0})"],
+  "顾客改名（原 {0}）": ["Customer renamed (was {0})", "Nama pelanggan ditukar (asal {0})"],
+  "没有记录（{0} 已在名单）": ["No record (on the list since {0})", "Tiada rekod (dalam senarai sejak {0})"]
 }

@@ -9,14 +9,14 @@ import { useSort } from '../lib/useSort';
 import { Sheet, SheetRow } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
-import { bookToCars, dueCars, NOTIFY_DAYS, plateKey, readBook, readSheet, rowsToCars, TEMPLATE_CSV, type FleetCar, type ParsedCar } from '../lib/fleet';
+import { bookToCars, dueCars, NOTIFY_DAYS, plateKey, readBook, readSheet, rowsToCars, saveFleet, TEMPLATE_CSV, type FleetCar, type ParsedCar } from '../lib/fleet';
 import { stageLabel, stageOf } from '../lib/inspection';
 import { store, useCollection, useCount } from '../lib/store';
 import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPhone } from '../lib/customers';
 import { CustomerInput } from '../components/CustomerInput';
 import { qFleetDue, upperPrefix, useDebounced } from '../lib/queries';
 import type { Customer, Inspection } from '../lib/types';
-import { addDays, daysBetween, fmtDate, fmtMD, includesAny, now, today } from '../lib/utils';
+import { addDays, daysBetween, fmtDate, fmtMD, fmtTime, includesAny, now, today } from '../lib/utils';
 import { WhatsAppDialog } from './Inspections';
 
 type F = 'due' | 'all' | 'flow';
@@ -160,6 +160,9 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
               {c.note && <SheetRow k="备注">{c.note}</SheetRow>}
               <SheetRow k="通知记录">{c.notified?.length ? c.notified.map((n) => `${fmtMD(n.at)} ${n.by || ''}`).join('、') : '还没通知过'}</SheetRow>
               {act && <SheetRow k="验车流程">{stageLabel(act)}</SheetRow>}
+              {/* 这辆车怎么进到名单的：这个功能加入前就在名单里的车没有记录 */}
+              <SheetRow k="加入名单">{c.added ? [c.added.via, c.added.by, c.added.at && fmtTime(c.added.at)].filter(Boolean).join(' · ') : `没有记录${c.importedAt ? `（${fmtDate(c.importedAt)} 已在名单）` : ''}`}</SheetRow>
+              {c.changed && (!c.added || c.changed.at !== c.added.at) && <SheetRow k="最后更新">{[c.changed.via, c.changed.by, fmtTime(c.changed.at)].filter(Boolean).join(' · ')}</SheetRow>}
             </div>
           </Sheet>
         );
@@ -173,6 +176,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
 
 function UploadDialog({ onClose, onTemplate }: { onClose: () => void; onTemplate: () => void }) {
   const { toast } = useUi();
+  const { staff } = useApp();
   const ref = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -217,7 +221,7 @@ function UploadDialog({ onClose, onTemplate }: { onClose: () => void; onTemplate
       // 旧名单里「WA 07/12」这种通知记录也一起存（已经有的不重复）
       const had = old?.notified || [];
       const notified = [...had, ...(c.notified || []).filter((n) => !had.some((h) => h.at.slice(0, 10) === n.at.slice(0, 10)))];
-      await store.set(`inspFleet/${id}`, { plate: c.plate, customer: c.customer || old?.customer || '', customerCode: ac?.code || old?.customerCode || '', phone: c.phone || old?.phone || customerPhone(ac) || '', model: c.model || old?.model || '', expiry: c.expiry, note: c.note || old?.note || '', notified, updatedAt: t, ...(old ? {} : { importedAt: t }) }, true);
+      await saveFleet(id, { plate: c.plate, customer: c.customer || old?.customer || '', customerCode: ac?.code || old?.customerCode || '', phone: c.phone || old?.phone || customerPhone(ac) || '', model: c.model || old?.model || '', expiry: c.expiry, note: c.note || old?.note || '', notified, updatedAt: t, ...(old ? {} : { importedAt: t }) }, `Excel 导入${name ? `（${name}）` : ''}`, staff?.name || '', old || null);
     }
     toast(`已导入 ${res.cars.length} 辆：新增 ${fresh.length}，更新 ${changed.length}`);
     setBusy(false);
@@ -269,7 +273,9 @@ function EditCar({ car, onClose }: { car: FleetCar | null; onClose: () => void }
   const save = async () => {
     const id = plateKey(f.plate);
     if (car && car.id !== id) await store.remove(`inspFleet/${car.id}`);
-    await store.set(`inspFleet/${id}`, { ...f, plate: f.plate.trim().toUpperCase(), customerCode: await customerCodeOf(f.customer), updatedAt: now(), ...(car ? {} : { importedAt: now(), notified: [] }) }, true);
+    // 改了车牌就是新的一笔：记下原来的车牌，免得以后看到「名单里没有的车」不知道从哪来
+    const via = !car ? '加一辆' : car.id !== id ? `改车牌（原 ${car.plate}）` : '修改资料';
+    await saveFleet(id, { ...f, plate: f.plate.trim().toUpperCase(), customerCode: await customerCodeOf(f.customer), updatedAt: now(), ...(car ? {} : { importedAt: now(), notified: [] }), ...(car && car.id !== id ? { notified: car.notified || [], added: { ...(car.added || { via: '没有记录', by: '', at: car.importedAt || '' }) } } : {}) }, via, staff?.name || '', car && car.id === id ? car : car ? null : undefined);
     rememberPhone(f.customer, f.phone, staff?.name || '');
     toast('已保存');
     onClose();

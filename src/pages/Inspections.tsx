@@ -15,7 +15,7 @@ import { useBackState } from '../lib/useBackState';
 import { getPrefs } from '../lib/prefs';
 import { useApp } from '../lib/app';
 import { defaultNextExpiry, qrUrl, bookingUrl, expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, WA_LANGS, type WaKind, type WaLang } from '../lib/inspection';
-import { NOTIFY_DAYS, plateKey, type FleetCar } from '../lib/fleet';
+import { NOTIFY_DAYS, plateKey, saveFleet, type FleetCar } from '../lib/fleet';
 import { notifyT } from '../lib/notify';
 import { store, useCollection } from '../lib/store';
 import { changeStatus, logChange, shrink } from '../lib/actions';
@@ -85,7 +85,7 @@ export function useInspectionActions() {
       const stage: InspStage = o.insurance || o.roadtax ? 'renew' : 'invoice';
       await up(i, { result: 'pass', stage, history, renew, note: o.note || '通过', nextExpiry: o.nextExpiry });
       // 通过就把下一次到期日记进顾客名单，不用等开单
-      if (o.nextExpiry) await store.set(`inspFleet/${plateKey(i.plate)}`, { plate: i.plate, customer: i.customer, customerCode: i.customerCode || '', model: i.model || '', phone: i.phone || '', expiry: o.nextExpiry, updatedAt: now() }, true);
+      if (o.nextExpiry) await saveFleet(plateKey(i.plate), { plate: i.plate, customer: i.customer, customerCode: i.customerCode || '', model: i.model || '', phone: i.phone || '', expiry: o.nextExpiry, updatedAt: now() }, '验车通过', staff!.name);
       await notifyT({ role: 'admin' }, 'insp.pass', { 车牌: i.plate, 顾客: i.customer, 操作的人: staff!.name }, `/inspections/${i.id}`, 'green');
       if (stage === 'invoice') await notifyT({ role: 'clerk' }, 'insp.passInvoice', { 车牌: i.plate, 顾客: i.customer, 开单提示: i.worksheetId ? '在工作表开单' : '' }, i.worksheetId ? `/worksheets/${i.worksheetId}` : `/inspections/${i.id}`, 'amber');
       toast(stage === 'renew' ? '已记录通过，下一步：更新保险 / 路税' : '已记录通过，下一步：开单');
@@ -122,7 +122,7 @@ export function useInspectionActions() {
     // 10: invoicing also records the next 验车到期日, so the roster reminds again 3 weeks before it
     async invoice(i: Inspection, no: string, nextExpiry: string) {
       await up(i, { stage: 'done', invoiceNo: no, invoicedAt: now(), nextExpiry });
-      await store.set(`inspFleet/${plateKey(i.plate)}`, { plate: i.plate, customer: i.customer, customerCode: i.customerCode || '', model: i.model || '', phone: i.phone || '', expiry: nextExpiry, notified: [], updatedAt: now() }, true);
+      await saveFleet(plateKey(i.plate), { plate: i.plate, customer: i.customer, customerCode: i.customerCode || '', model: i.model || '', phone: i.phone || '', expiry: nextExpiry, notified: [], updatedAt: now() }, '验车开单完成', staff!.name);
       toast(`已开单 ${no}，这次验车完成；下一次到期 ${nextExpiry} 已记在顾客名单`);
     },
   };
@@ -338,7 +338,7 @@ function AddInspection({ onClose }: { onClose: () => void }) {
     const plate = f.plate.trim().toUpperCase();
     const customerCode = cust && cust.name === f.customer ? cust.code || '' : await customerCodeOf(f.customer);
     await store.add('inspections', { ...f, plate, customerCode, result: f.date ? 'booked' : 'unbooked', stage, note: '', attempt: 1, history: [], notified: [], createdAt: now(), ...(f.date ? { bookedAt: now() } : {}), ...(told && !f.date ? { notified: [{ at: now(), by: staff?.name || '', kind: 'expiry' }] } : {}) });
-    if (f.expiry) await store.set(`inspFleet/${plateKey(plate)}`, { plate, customer: f.customer, customerCode, phone: f.phone, model: f.model, expiry: f.expiry, updatedAt: now() }, true);
+    if (f.expiry) await saveFleet(plateKey(plate), { plate, customer: f.customer, customerCode, phone: f.phone, model: f.model, expiry: f.expiry, updatedAt: now() }, '登记验车', staff?.name || '');
     // the service worksheet is opened when the car comes in, so nobody is told at registration
     toast(f.date ? '已登记 PUSPAKOM 预约，车会在验车前一两天送到厂' : told ? '已登记，下一步：记录顾客要的日期，再到 PUSPAKOM 预约' : '已登记，下一步：WhatsApp 通知顾客');
     onClose();
