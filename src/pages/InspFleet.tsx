@@ -140,7 +140,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
             { h: '车型', w: 'minmax(90px, 0.9fr)', m: 'none', cls: 'k', sk: 'model', c: (c) => c.model || '—' },
             { h: 'WhatsApp', w: 'minmax(110px, 0.9fr)', m: 'none', cls: 'k', c: (c) => c.phone || '—' },
             { h: '到期日', w: '104px', sk: 'expiry', c: (c) => fmtDate(c.expiry) },
-            { h: '剩余', w: '88px', m: 'side', sk: 'expiry', c: (c) => { const left = daysBetween(t0, c.expiry); return <b className={`num ${left < 0 ? 'red' : left <= NOTIFY_DAYS && !activeOf(c) ? 'amber-t' : ''}`}>{left < 0 ? `过期 ${-left} 天` : left === 0 ? '今天' : `${left} 天`}</b>; } },
+            { h: '剩余', w: '112px', m: 'side', sk: 'expiry', c: (c) => { const left = daysBetween(t0, c.expiry); return <b className={`num ${left < 0 ? 'red' : left <= NOTIFY_DAYS && !activeOf(c) ? 'amber-t' : ''}`}>{left < 0 ? `过期 ${-left} 天` : left === 0 ? '今天' : `${left} 天`}</b>; } },
             { h: '状态', w: 'minmax(140px, 1.2fr)', cls: 'k', c: (c) => <span className="col" style={{ gap: 2 }}><span>{statusText(c)}</span>{c.note && <span className="small" style={{ opacity: 0.75 }}>{c.note}</span>}</span> },
           ]} />
       )}

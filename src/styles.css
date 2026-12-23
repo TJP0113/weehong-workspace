@@ -714,6 +714,8 @@ button.dkcard { font: inherit; text-align: left; width: 100%; cursor: pointer; }
 .xrow > .xc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xrow > .xc.b { font-weight: 600; }
 .xrow > .xc.k { color: rgba(241, 244, 249, 0.62); }
+/* 次要资讯（日期、进度）窄的时候换第二行，不要被「…」切掉；最多两行 */
+.xrow > .xc.k { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.35; }
 .xrow > .xc.r { text-align: right; }
 .xrow .xgo { color: rgba(241, 244, 249, 0.45); display: grid; place-items: center; }
 .xrow .xbr { display: none; }

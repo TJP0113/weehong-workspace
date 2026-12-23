@@ -520,16 +520,22 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const [no, setNo] = useState('');
   // 10: the next 验车到期日 (half a year after this one by default) goes to the customer roster
   const [next, setNext] = useState(defaultNextExpiry(i));
+  // 验车通过时已经填了下一次到期日：这里不用再填，只显示出来
+  const known = !!i.nextExpiry;
   const ok = !!no.trim() && !!next;
   const done = async () => { if (!ok) return; await invoice(i, no.trim(), next); onClose(); };
   return (
     <Modal title={`开单 · ${i.plate}`} sub={`${i.customer} · 验车通过${i.history?.length ? ` · ${fmtMD(i.history[i.history.length - 1].date)}` : ''}`} onClose={onClose}>
-      <span className="small muted">在 AutoCount 开好单后，把开单号码填在这里，再确认下一次验车到期日，这次验车就完成了。</span>
-      <div className="grid2">
+      <span className="small muted">{known ? '在 AutoCount 开好单后，把开单号码填在这里，这次验车就完成了。' : '在 AutoCount 开好单后，把开单号码填在这里，再确认下一次验车到期日，这次验车就完成了。'}</span>
+      {known ? (
         <div className="field"><label htmlFor="iv-no">开单号码</label><input id="iv-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：INV-2026-0123" onKeyDown={(e) => { if (e.key === 'Enter') done(); }} /></div>
-        <div className="field"><label htmlFor="iv-next">下一次验车到期日</label><DateInput id="iv-next" value={next} onChange={(v) => setNext(v)} /></div>
-      </div>
-      <span className="small muted">会记进顾客名单，到期前 3 个礼拜提醒通知顾客。</span>
+      ) : (
+        <div className="grid2">
+          <div className="field"><label htmlFor="iv-no">开单号码</label><input id="iv-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：INV-2026-0123" onKeyDown={(e) => { if (e.key === 'Enter') done(); }} /></div>
+          <div className="field"><label htmlFor="iv-next">下一次验车到期日</label><DateInput id="iv-next" value={next} onChange={(v) => setNext(v)} /></div>
+        </div>
+      )}
+      <span className="small muted">{known ? `下一次验车到期日 ${fmtDate(next)}（验车通过时已填写，已记在顾客名单）` : '会记进顾客名单，到期前 3 个礼拜提醒通知顾客。'}</span>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!ok} onClick={done}>完成开单</button></div>
     </Modal>
   );
@@ -565,8 +571,8 @@ function InspRows({ rows, wsOf, sort, onSort }: { rows: Inspection[]; wsOf: (i: 
         cols={[
           { h: '车牌', w: '112px', m: 'main', sk: 'plate', c: (i) => <span className="dplate">{i.plate}</span> },
           { h: '顾客', w: 'minmax(130px, 1.1fr)', m: 'main', cls: 'b', sk: 'customer', c: (i) => i.customer || '—' },
-          { h: '阶段', w: 'minmax(170px, 1.7fr)', sk: 'stage', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <Dot tone={f.tone}>{stageLabel(i)}{(i.attempt || 1) > 1 ? ` · 第 ${i.attempt} 次` : ''}</Dot>; } },
-          { h: '日期', w: 'minmax(140px, 1.1fr)', cls: 'k', sk: 'date', c: (i) => inspInfo(i, wsOf(i), statuses).when || '—' },
+          { h: '阶段', w: 'minmax(170px, 1.4fr)', sk: 'stage', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <Dot tone={f.tone}>{stageLabel(i)}{(i.attempt || 1) > 1 ? ` · 第 ${i.attempt} 次` : ''}</Dot>; } },
+          { h: '日期', w: 'minmax(190px, 1.4fr)', cls: 'k', sk: 'date', c: (i) => inspInfo(i, wsOf(i), statuses).when || '—' },
           { h: '进度', w: 'minmax(150px, 1.2fr)', m: 'none', cls: 'k', c: (i) => inspInfo(i, wsOf(i), statuses).meta },
           { h: '流程', w: '56px', m: 'side', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <b className={`num ${f.red ? 'red' : ''}`}>{f.s === 'done' ? '完成' : `${f.idx + 1}/${steps.length}`}</b>; } },
         ]} />

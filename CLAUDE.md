@@ -37,7 +37,7 @@ WEE HONG（马来西亚）设备与货车维修管理系统。永远用**中文*
 ## 测试
 - 示范模式（不连 Firebase，资料在浏览器里）：`./scripts/dev/preview.sh` → http://localhost:4173（预览常会停，重跑即可）。
 - 示范帐号（登录页按名字）：张 管理员、陈 货仓管理员、林 文员、黄 / 李 维修员。
-- 截图与检查用 `scripts/dev/pw.py`（`browser()`、`login()`、`shot()`、`overflow()`、`squashed()`）；改了版面要打开相关弹窗 / 侧栏，`squashed()` 回传空清单才对；云端环境用预装的 Chrome（`CHROME_PATH`）。
+- 截图与检查用 `scripts/dev/pw.py`（`browser()`、`login()`、`shot()`、`overflow()`、`squashed()`、`clipped()`、`overlaps()`、`hidden_at_end()`）；改了版面要打开相关弹窗 / 侧栏，`squashed()`、`clipped()`（文字超出框）、`overlaps()`（文字叠在一起 / 被盖住）、`hidden_at_end()`（捲到底还被底部导航盖住）都回传空清单才对；英文画面字比较长，中英文都要看；云端环境用预装的 Chrome（`CHROME_PATH`）。
 - 型别检查：`npx tsc --noEmit -p .`；正式版建置：`npx vite build`（需要 `.env.local` 的 Firebase 设定，没有就会自动变示范模式）。
 
 ## 机密
