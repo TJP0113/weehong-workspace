@@ -1708,5 +1708,13 @@
   "读取失败 ({0})": ["Read failed ({0})", "Gagal membaca ({0})"],
   "散客电话": ["Walk-in phones", "Telefon pelanggan walk-in"],
   "编号计数": ["Number counters", "Pembilang nombor"],
-  "运输行程": ["Transport trips", "Perjalanan pengangkutan"]
+  "运输行程": ["Transport trips", "Perjalanan pengangkutan"],
+  "{0} 年 {1} 月": ["{1}/{0}", "{1}/{0}"],
+  "到期：全部月份": ["Due: all months", "Tamat: semua bulan"],
+  "验车：全部月份": ["Inspection: all months", "Pemeriksaan: semua bulan"],
+  "验车月份": ["Inspection month", "Bulan pemeriksaan"],
+  "全部地点": ["All locations", "Semua lokasi"],
+  "清除筛选": ["Clear filters", "Kosongkan penapis"],
+  "到期 {0} 年 {1} 月": ["Due {1}/{0}", "Tamat {1}/{0}"],
+  "验车 {0} 年 {1} 月": ["Inspection {1}/{0}", "Pemeriksaan {1}/{0}"]
 }

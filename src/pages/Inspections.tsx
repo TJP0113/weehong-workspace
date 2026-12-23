@@ -6,7 +6,7 @@ import { useOpenWorksheets } from '../components/Layout';
 import { qFleetDue, qInspActive, qInspDone } from '../lib/queries';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
-import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
+import { DarkZone, DSearch, DSeg, FSelect, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
 import { ExportList, type ExportCol } from '../components/ExportList';
 import { Dot, Rows } from '../components/Rows';
 import { Sheet, SheetRow, Steps } from '../components/Sheet';
@@ -241,6 +241,10 @@ export default function Inspections() {
   const wss = useOpenWorksheets();
   const [tab, setTab] = useBackState<Tab | null>('insp.tab', null); // null = everything still in progress + finished in the last 3 days
   const [q, setQ] = useState('');
+  // 筛选：到期月份、验车月份（yyyy-mm）、验车地点
+  const [expM, setExpM] = useState('');
+  const [testM, setTestM] = useState('');
+  const [placeF, setPlaceF] = useState('');
   const [add, setAdd] = useState(false);
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'fleet' ? 'fleet' : 'flow';
@@ -265,7 +269,11 @@ export default function Inspections() {
   const soon = dueCars(fleet || [], rows || []).length; // roster vehicles inside the 14-day window, not yet notified
   const order = (x: Inspection) => `${String(stageIdx(stageOf(x)) === 7 ? 9 : 0)}${x.date || x.expiry || '9999'}`;
   const sorted = [...all].sort((a, b) => (order(a) > order(b) ? 1 : -1));
-  const list = sorted.filter((x) => inView(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
+  const months = (pre: string, pick: (x: Inspection) => string | undefined) => [...new Set(all.map((x) => (pick(x) || '').slice(0, 7)).filter(Boolean))].sort()
+    .map((m) => ({ v: m, l: `${pre} ${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月` }));
+  const places = [...new Set(all.map((x) => (x.place || '').trim()).filter(Boolean))].sort().map((p) => ({ v: p, l: p }));
+  const passF = (x: Inspection) => (!expM || (x.expiry || '').startsWith(expM)) && (!testM || (x.date || '').startsWith(testM)) && (!placeF || (x.place || '').trim() === placeF);
+  const list = sorted.filter((x) => inView(x) && passF(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
   const sorter = useSort<Inspection>('inspections', [
     { k: 'date', l: '验车日期', v: (x) => x.date },
     { k: 'expiry', l: '到期日', v: (x) => x.expiry },
@@ -324,6 +332,10 @@ export default function Inspections() {
           { k: 'retest', l: '需复验', n: n('retest'), red: true },
         ]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
+        <FSelect label="到期月份" value={expM} onChange={(v) => { setExpM(v); reset(); }} all="到期：全部月份" options={months('到期', (x) => x.expiry)} />
+        <FSelect label="验车月份" value={testM} onChange={(v) => { setTestM(v); reset(); }} all="验车：全部月份" options={months('验车', (x) => x.date)} />
+        {places.length > 0 && <FSelect label="验车地点" value={placeF} onChange={(v) => { setPlaceF(v); reset(); }} all="全部地点" options={places} />}
+        {(expM || testM || placeF) && <button className="fpill" type="button" onClick={() => { setExpM(''); setTestM(''); setPlaceF(''); reset(); }}><Icon name="x" size={14} />清除筛选</button>}
         {sorter.pill}
         {rows && <ExportList title={exportTitle} file={`inspections-${tab || 'all'}`} cols={exportCols} rows={visible} />}
         {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="登记验车" />}
