@@ -4,8 +4,7 @@ import { inspWords } from '../lib/searchWords';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
-import { DarkZone, DSearch, DSeg, Pager, useIsPhone, usePaged } from '../components/glass';
-import { FilterButton } from '../components/FilterSheet';
+import { DarkZone, DSearch, DSeg, FSelect, Pager, useIsPhone, usePaged } from '../components/glass';
 import { Rows } from '../components/Rows';
 import { useSort } from '../lib/useSort';
 import { Sheet, SheetRow } from '../components/Sheet';
@@ -24,7 +23,7 @@ import { WhatsAppDialog } from './Inspections';
 type F = 'due' | 'all' | 'flow';
 
 /** Vehicles that are inside the 14-day window and not yet in the inspection flow. */
-export function FleetView({ insp }: { insp: Inspection[] }) {
+export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JSX.Element }) {
   const { role, can, staff } = useApp();
   const { toast, confirm } = useUi();
   const [f, setF] = useState<F>('due');
@@ -130,20 +129,12 @@ export function FleetView({ insp }: { insp: Inspection[] }) {
   return (
     <>
       <DarkZone label="验车顾客名单" bar={<>
+        {switcher}
         <DSeg value={f} onChange={(k) => { setF(k); setMore(1); reset(); }} label="名单筛选" tabs={[{ k: 'due', l: `${NOTIFY_DAYS} 天内到期`, n: due.length, red: true }, { k: 'flow', l: '流程中', n: flowPlates.length }, { k: 'all', l: '全部名单', n: total ?? undefined }]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
-        <FilterButton sorter={sorter} active={(year ? 1 : 0) + (month ? 1 : 0)} onClear={() => { setYear(''); setMonth(''); reset(); }}>
-          <div className="grid2">
-            <div className="field"><label htmlFor="ff-y">到期年份</label>
-              <select id="ff-y" className="input" value={year} onChange={(e) => { setYear(e.target.value); if (e.target.value || month) setF('all'); reset(); }}>
-                <option value="">全部年份</option>{[thisYear - 2, thisYear - 1, thisYear, thisYear + 1, thisYear + 2].map((y) => <option key={y} value={y}>{y} 年</option>)}
-              </select></div>
-            <div className="field"><label htmlFor="ff-m">到期月份</label>
-              <select id="ff-m" className="input" value={month} onChange={(e) => { setMonth(e.target.value); if (e.target.value || year) setF('all'); reset(); }}>
-                <option value="">全部月份</option>{Array.from({ length: 12 }, (_, i) => <option key={i} value={String(i + 1).padStart(2, '0')}>{i + 1} 月</option>)}
-              </select></div>
-          </div>
-        </FilterButton>
+        <FSelect label="到期年份" value={year} onChange={(v) => { setYear(v); if (v || month) setF('all'); reset(); }} all="全部年份" options={[thisYear - 2, thisYear - 1, thisYear, thisYear + 1, thisYear + 2].map((y) => ({ v: String(y), l: `${y} 年` }))} />
+        <FSelect label="到期月份" value={month} onChange={(v) => { setMonth(v); if (v || year) setF('all'); reset(); }} all="全部月份" options={Array.from({ length: 12 }, (_, i) => ({ v: String(i + 1).padStart(2, '0'), l: `${i + 1} 月` }))} />
+        {sorter.pill}
         {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setEdit('new')}>加一辆</button>}
         {loadMode ? !phone && <Pager page={more - 1} pages={loadPages} onChange={(p) => setMore(p + 1)} /> : pager}
       </>}>

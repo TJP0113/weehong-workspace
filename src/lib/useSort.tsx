@@ -68,9 +68,7 @@ export function useSort<T>(id: string, opts: SortOpt<T>[]) {
     }).map((x) => x.r);
   };
   const pill = <SortPill opts={opts} sort={st} mine={mine} isDefault={isDefault} canSave={!!staff} onSave={saveDefault} onPick={choose} onFlip={() => st && set({ ...st, dir: st.dir === 'asc' ? 'desc' : 'asc' })} />;
-  /** set the direction directly (筛选面板的「由小到大 / 由大到小」) */
-  const setDir = (dir: Dir) => { if (st) set({ ...st, dir }); };
-  return { sort: st, choose, apply, pill, opts, mine, isDefault, saveDefault, setDir, canSave: !!staff, reset: () => set(mine) };
+  return { sort: st, choose, apply, pill };
 }
 
 function SortPill<T>({ opts, sort, mine, isDefault, canSave, onSave, onPick, onFlip }: { opts: SortOpt<T>[]; sort: SortState | null; mine: SortState | null; isDefault: boolean; canSave: boolean; onSave: () => void; onPick: (k: string) => void; onFlip: () => void }) {

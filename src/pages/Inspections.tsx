@@ -6,8 +6,7 @@ import { useOpenWorksheets } from '../components/Layout';
 import { qFleetDue, qInspActive, qInspDone } from '../lib/queries';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
-import { DarkZone, DSearch, DSeg, GlassStat, PageHero, usePaged } from '../components/glass';
-import { FilterButton } from '../components/FilterSheet';
+import { DarkZone, DSearch, DSeg, FSelect, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
 import { ExportList, type ExportCol } from '../components/ExportList';
 import { Dot, Rows } from '../components/Rows';
 import { Sheet, SheetRow, Steps } from '../components/Sheet';
@@ -230,7 +229,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   );
 }
 
-type Tab = 'today' | 'notify' | 'book' | 'booked' | 'service' | 'inspect' | 'after' | 'retest' | 'invoice' | 'done';
+type Tab = 'today' | 'notify' | 'book' | 'booked' | 'service' | 'inspect' | 'after' | 'retest' | 'done';
 
 export default function Inspections() {
   const { can, statuses } = useApp();
@@ -242,6 +241,8 @@ export default function Inspections() {
   const wss = useOpenWorksheets();
   const [tab, setTab] = useBackState<Tab | null>('insp.tab', null); // null = everything still in progress + finished in the last 3 days
   const [q, setQ] = useState('');
+  // 筛选：阶段
+  const [stageF, setStageF] = useState('');
   const [add, setAdd] = useState(false);
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'fleet' ? 'fleet' : 'flow';
@@ -266,7 +267,12 @@ export default function Inspections() {
   const soon = dueCars(fleet || [], rows || []).length; // roster vehicles inside the 14-day window, not yet notified
   const order = (x: Inspection) => `${String(stageIdx(stageOf(x)) === 7 ? 9 : 0)}${x.date || x.expiry || '9999'}`;
   const sorted = [...all].sort((a, b) => (order(a) > order(b) ? 1 : -1));
-  const list = sorted.filter((x) => inView(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
+  // 阶段：七个步骤，加上「已取消」（取消的验车也算完成，分开列）
+  const stageKey = (x: Inspection) => (x.cancelled ? 'cancelled' : stageOf(x));
+  const stageOpts = [...STAGES.map((st) => ({ v: st.k as string, l: st.short })), { v: 'cancelled', l: '已取消' }]
+    .filter((o) => all.some((x) => stageKey(x) === o.v));
+  const passF = (x: Inspection) => !stageF || stageKey(x) === stageF;
+  const list = sorted.filter((x) => inView(x) && passF(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
   const sorter = useSort<Inspection>('inspections', [
     { k: 'date', l: '验车日期', v: (x) => x.date },
     { k: 'expiry', l: '到期日', v: (x) => x.expiry },
@@ -278,7 +284,7 @@ export default function Inspections() {
   const visible = sorter.apply(list);
   const { shown, pager, more, reset } = usePaged(visible, 10, '辆');
   // 导出：栏位跟着分页走（待预约要顾客想要的日期；预约后要验车日期、地点、编号）
-  const tabName: Record<string, string> = { today: '今天验车', notify: '待通知', book: '待预约', booked: '已预约', service: '维修保养', inspect: '验车', retest: '需复验', invoice: '待开单', done: '已完成' };
+  const tabName: Record<string, string> = { today: '今天验车', notify: '待通知', book: '待预约', booked: '已预约', service: '维修保养', inspect: '验车', retest: '需复验' };
   const exportTitle = `验车名单 · ${tab ? tabName[tab] || '' : '全部'}`;
   const xd = (d?: string) => (d ? fmtDate(d) : '');
   const exportCols: ExportCol<Inspection>[] = [
@@ -308,11 +314,7 @@ export default function Inspections() {
       <PageHero label="验车服务"
         kicker={<span className="datechip">通知顾客 → PUSPAKOM 预约 → 车送到厂 → 维修保养 → 验车 → 开单</span>}
         title={<span translate="no">{t('验车')}</span>}
-        actions={can('inspection.edit') && <>
-          <button className="btn" type="button" onClick={() => setAdd(true)}><Icon name="plus" />登记验车</button>
-          <button className="btn ghost hide-sm" type="button" onClick={() => setParams({ view: 'fleet', upload: '1' }, { replace: true })}><Icon name="folder" />从 Excel 导入验车名单</button>
-        </>}
-        left={<div className="herotabs">{switcher}</div>}
+        actions={can('inspection.edit') && <button className="btn ghost hide-sm" type="button" onClick={() => setParams({ view: 'fleet', upload: '1' }, { replace: true })}><Icon name="folder" />从 Excel 导入验车名单</button>}
         side={<GlassStat title="验车概况" items={[
           { n: n('today'), unit: '辆', label: '今天验车', tone: n('today') ? 'amber' : undefined, onClick: () => { setView('flow'); pick('today'); }, on: view === 'flow' && tab === 'today' },
           { n: n('book'), unit: '辆', label: '待预约', onClick: () => pick('book'), on: tab === 'book' },
@@ -320,19 +322,20 @@ export default function Inspections() {
           { n: n('retest'), unit: '辆', label: '需复验', tone: n('retest') ? 'red' : undefined, onClick: () => pick('retest'), on: tab === 'retest' },
         ]} />}
       />
-      {view === 'fleet' ? <FleetView insp={rows || []} /> : <DarkZone label="验车车辆" bar={<>
+      {view === 'fleet' ? <FleetView insp={rows || []} switcher={switcher} /> : <DarkZone label="验车车辆" bar={<>
+        {switcher}
         <DSeg value={(tab || '') as Tab} onChange={(k) => { if (k) pick(k); else { setTab(null); reset(); } }} label="验车阶段" tabs={[
           { k: '' as Tab, l: '全部', n: all.length },
           ...(n('notify') ? [{ k: 'notify' as Tab, l: '待通知', n: n('notify') }] : []), { k: 'book', l: '待预约', n: n('book') }, { k: 'booked', l: '已预约', n: n('booked') },
           { k: 'service', l: '维修保养', n: n('service') }, { k: 'inspect', l: '验车', n: n('inspect') },
-          { k: 'invoice', l: '待开单', n: n('invoice') }, { k: 'done', l: '已完成', n: n('done') },
-          // 需复验只在有车时出现（红色）
-          ...(n('retest') ? [{ k: 'retest' as Tab, l: '需复验', n: n('retest'), red: true }] : []),
+          { k: 'retest', l: '需复验', n: n('retest'), red: true },
         ]} />
-        <span className="dzbreak" aria-hidden="true" />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
-        <FilterButton sorter={sorter} />
+        <FSelect label="阶段" value={stageF} onChange={(v) => { setStageF(v); reset(); }} all="阶段：全部" options={stageOpts} />
+        {stageF && <button className="fpill" type="button" onClick={() => { setStageF(''); reset(); }}><Icon name="x" size={14} />清除筛选</button>}
+        {sorter.pill}
         {rows && <ExportList title={exportTitle} file={`inspections-${tab || 'all'}`} cols={exportCols} rows={visible} />}
+        {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="登记验车" />}
         {pager}
       </>}>
         {!rows || !wss ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的车辆</p> : (
