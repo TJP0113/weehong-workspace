@@ -1485,6 +1485,11 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
   .dzbar > .dzfilt { order: 1; } .dzbar > :is(label.fpill:has(select), .sortpill, button.fpill:not(.dzfilt)) { order: 2; } .dzbar > :is(.limebtn, .dbtn) { order: 3; } .dzbar > .pager { order: 4; }
 }
 @media (max-width: 760px) { .dzbar:not(:has(> :is(label.fpill:has(select), .sortpill))) > .dzfilt { display: none !important; } }
+/* 只有排序、没有其他筛选的列表（例如验车）：手机上直接显示排序，不用先按「筛选与排序」 */
+@media (max-width: 760px) {
+  .dzbar:not(:has(> label.fpill:not(.dsearch))) > .sortpill { display: inline-flex !important; }
+  .dzbar:not(:has(> label.fpill:not(.dsearch))) > .dzfilt { display: none !important; }
+}
 
 /* 顶栏搜索：电脑版照旧是一条搜索栏（放大镜按了会把光标放进去）；
    手机版收成一个圆形按钮，按下后往左展开成搜索栏，标志同时让位；清空后离开就收回 */
