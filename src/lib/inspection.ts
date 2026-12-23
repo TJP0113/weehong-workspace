@@ -18,7 +18,7 @@ export const STAGES: { k: InspStage; label: string; short: string; tone: Tone }[
   { k: 'service', label: '维修 / 保养', short: '维修保养中', tone: 'blue' },
   { k: 'inspect', label: '验车', short: '验车', tone: 'blue' },
   { k: 'renew', label: '更新保险 / 路税', short: '更新保险路税', tone: 'blue' },
-  { k: 'invoice', label: '开单', short: '待开单', tone: 'amber' },
+  { k: 'invoice', label: '开单 / 完成', short: '待开单', tone: 'amber' },
   { k: 'done', label: '已完成', short: '已完成', tone: 'green' },
 ];
 export const stageIdx = (k: InspStage) => STAGES.findIndex((s) => s.k === k);

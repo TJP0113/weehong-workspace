@@ -209,7 +209,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
     // 有保养 / 维修工作表的：在工作表开单（文员处理那一步），这里只带过去；没开工作表的才在这里开单
     if (s === 'invoice') btns.push(i.worksheetId
       ? <Link key="iv" className={cls} to={`/worksheets/${i.worksheetId}`}>到工作表开单</Link>
-      : <button key="iv" className={cls} type="button" onClick={() => setDlg('invoice')}>开单</button>);
+      : <button key="iv" className={cls} type="button" onClick={() => setDlg('invoice')}>开单 / 完成</button>);
   }
   // 已预约、还没送验：去 GiCheck 拿验车当天要出示的 QR Code（谁送车去都可能要用）
   if (i.date && (s === 'service' || (s === 'inspect' && !i.sentAt))) btns.push(<a key="qr" className={`btn ghost ${big ? 'big' : ''}`} href={qrUrl(general)} target="_blank" rel="noreferrer"><Icon name="ext" />拿验车 QR Code</a>);
