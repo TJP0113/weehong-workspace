@@ -1,4 +1,5 @@
 import { syncAutoCount } from './autocount';
+import { backupCollections, backupPage, backupWrite } from './backup';
 import { syncCalendar } from './calendar';
 import { archiveClosed, deleteWsPhoto, purgeArchived } from './drive';
 import { nowIso, type Env } from './env';
@@ -77,6 +78,22 @@ async function handle(req: Request, env: Env): Promise<Response> {
       if (url.pathname === '/api/push/status' && req.method === 'POST') {
         await staffOf(env, bearer, ['admin']);
         return json(env, await pushStatus(env));
+      }
+      // 备份与还原：只有管理员
+      if (url.pathname === '/api/backup/collections' && req.method === 'POST') {
+        await staffOf(env, bearer, ['admin']);
+        return json(env, await backupCollections(env));
+      }
+      if (url.pathname === '/api/backup/page' && req.method === 'POST') {
+        await staffOf(env, bearer, ['admin']);
+        const b: any = await req.json().catch(() => ({}));
+        const r = await backupPage(env, String(b.id || ''), !!b.group, String(b.after || ''));
+        return new Response(r.body, { headers: { 'content-type': 'application/json', ...cors(env) } });
+      }
+      if (url.pathname === '/api/backup/write' && req.method === 'POST') {
+        const u = await staffOf(env, bearer, ['admin']);
+        const b: any = await req.json().catch(() => ({}));
+        return json(env, await backupWrite(env, u.id, b));
       }
       if (url.pathname === '/api/push/test' && req.method === 'POST') {
         const u = await staffOf(env, bearer);

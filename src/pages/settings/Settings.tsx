@@ -11,6 +11,7 @@ import Positions from './Positions';
 import Statuses from './Statuses';
 import Users from './Users';
 import MaintenanceSettings from './MaintenanceSettings';
+import BackupSettings from './BackupSettings';
 import { WaTemplatesCard } from './WaTemplatesCard';
 import { NotifyTemplatesCard } from './NotifyTemplatesCard';
 
@@ -21,7 +22,7 @@ const GROUPS: { g: string; items: [string, string, Who][] }[] = [
   { g: '我的', items: [['display', '显示与语言', 'all']] },
   { g: '公司', items: [['general', '公司资料', 'admin'], ['users', '人员与权限', 'admin'], ['messages', '讯息范本', 'admin'], ['notify', '通知内容', 'admin']] },
   { g: '工作表', items: [['fields', '字段', 'admin'], ['statuses', '工作状态', 'admin'], ['positions', '零件位置', 'admin']] },
-  { g: '系统', items: [['integrations', '连接', 'admin'], ['maintenance', '网站维护', 'owner']] },
+  { g: '系统', items: [['integrations', '连接', 'admin'], ['maintenance', '网站维护', 'owner'], ['backup', '备份与还原', 'owner']] },
 ];
 
 export default function Settings() {
@@ -59,6 +60,7 @@ export default function Settings() {
             <Route path="display" element={<Display />} />
             <Route path="integrations" element={<Integrations />} />
             <Route path="maintenance" element={<MaintenanceSettings />} />
+            <Route path="backup" element={<BackupSettings />} />
             <Route path="*" element={<Navigate to={home} replace />} />
           </Routes>
         </div>

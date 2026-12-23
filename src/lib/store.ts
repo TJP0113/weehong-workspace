@@ -224,6 +224,10 @@ const demoStore: Store = {
 
 export const store: Store = DEMO ? demoStore : firestoreStore;
 export const resetDemo = () => { docs = demoSeed(); persist(); };
+/** Demo only: every document (full path -> data), for 备份 */
+export const demoDump = (): Record<string, any> => JSON.parse(JSON.stringify(docs));
+/** Demo only: replace every document (还原备份) */
+export const demoLoad = (all: Record<string, any>) => { docs = JSON.parse(JSON.stringify(all)); persist(); };
 
 /* ---------------- Shared listeners ----------------
    One listener per distinct query, however many components use it (the nav badges and the page often

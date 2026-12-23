@@ -3,7 +3,7 @@ import { serviceToken } from './google';
 
 /* Minimal Firestore REST client (service account, bypasses security rules). */
 
-const base = (env: Env) => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`;
+export const base = (env: Env) => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`;
 
 function enc(v: any): any {
   if (v === null || v === undefined) return { nullValue: null };
@@ -28,7 +28,7 @@ function dec(v: any): any {
 export const fields = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc(v)]));
 export const fromDoc = (d: any) => ({ id: d.name.split('/').pop(), _path: d.name.split('/documents/')[1], ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, dec(v)])) });
 
-async function call(env: Env, url: string, init: RequestInit = {}) {
+export async function call(env: Env, url: string, init: RequestInit = {}) {
   const token = await serviceToken(env);
   const r = await fetch(url, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...(init.headers || {}) } });
   if (r.status === 404) return null;

@@ -1736,3 +1736,10 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-siz
 .specitem.on { background: var(--accent-soft); }
 .specedit { display: flex; flex-direction: column; gap: 12px; padding: 4px 14px 14px; }
 .specedit > * { flex-shrink: 0; }
+
+/* 设置 · 备份与还原：选好的备份档摘要 */
+.bkfile { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 14px; background: rgba(255, 255, 255, 0.5); border: 1px solid var(--line); min-width: 0; }
+.bkfile > b { overflow-wrap: anywhere; }
+.bkcount { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 16px; }
+.bkcount li { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; min-width: 0; }
+.bkcount li span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
