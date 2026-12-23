@@ -47,7 +47,8 @@ export function useInspectionActions() {
     // 2: the customer confirms and says which day they want; the clerk then books it on the PUSPAKOM website
     async want(i: Inspection, date: string, note: string) {
       await up(i, { wantDate: date, wantNote: note });
-      toast(`已记录顾客要 ${date} 验车，下一步：到 GiCheck 网站预约`);
+      if (i.wantDate) toast(`顾客要的日期改为 ${fmtDate(date)}`, () => up(i, { wantDate: i.wantDate || '', wantNote: i.wantNote || '' }));
+      else toast(`已记录顾客要 ${date} 验车，下一步：到 GiCheck 网站预约`);
     },
     // 3: booked on the PUSPAKOM website; the car comes in a day or two before (a retest car is already here)
     /** change a booked date / place without moving the inspection to another step */
@@ -170,6 +171,8 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
     if (edit && i.wantDate) {
       btns.push(<a key="pk" className={`btn ghost ${big ? 'big' : ''}`} href={bookingUrl(general.puspakomUrl)} target="_blank" rel="noreferrer"><Icon name="ext" />打开 GiCheck 预约网站</a>);
       btns.push(<button key="bk" className={cls} type="button" onClick={() => setDlg('book')}>预约好了，记录日期</button>);
+      // 顾客改了想要的日期：还没预约之前可以改
+      btns.push(<button key="wd2" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => setDlg('want')}><Icon name="edit" size={16} />改顾客要的日期</button>);
     }
     // 顾客这次不验了：取消这笔验车（按一下就取消，提示里可以撤销）
     if (edit) btns.push(<button key="cx" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.cancel(i)}>取消验车</button>);

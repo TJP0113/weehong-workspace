@@ -1667,5 +1667,7 @@
   "取消验车": ["Cancel inspection", "Batal pemeriksaan"],
   "已取消 {0} 这次验车": ["Inspection for {0} cancelled", "Pemeriksaan {0} dibatalkan"],
   "{0} 取消 · {1}": ["Cancelled {0} · {1}", "Dibatalkan {0} · {1}"],
-  "这次验车已取消": ["Inspection cancelled this time", "Pemeriksaan kali ini dibatalkan"]
+  "这次验车已取消": ["Inspection cancelled this time", "Pemeriksaan kali ini dibatalkan"],
+  "改顾客要的日期": ["Change customer's date", "Tukar tarikh pelanggan"],
+  "顾客要的日期改为 {0}": ["Customer's date changed to {0}", "Tarikh pelanggan ditukar ke {0}"]
 }
