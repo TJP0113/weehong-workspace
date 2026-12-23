@@ -25,7 +25,7 @@ type F = 'due' | 'all' | 'flow';
 /** Vehicles that are inside the 14-day window and not yet in the inspection flow. */
 export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JSX.Element }) {
   const { role, can, staff } = useApp();
-  const { toast } = useUi();
+  const { toast, confirm } = useUi();
   const [f, setF] = useState<F>('due');
   const [params, setParams] = useSearchParams();
   const [upload, setUploadRaw] = useState(params.get('upload') === '1');
@@ -96,6 +96,15 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const listed = [...shown, ...all].find((c) => c.id === sel);
   const linked = useDoc<FleetCar>(sel && !listed ? `inspFleet/${sel}` : null);
   const selCar = listed || linked || undefined;
+  // 打错的资料：从顾客名单删掉这辆车（验车流程里的记录不受影响）；提示里可以撤销
+  const removeCar = async (c: FleetCar) => {
+    if (!(await confirm({ title: `删除 ${c.plate}？`, body: `从验车顾客名单删除这辆车（${c.customer || '没有顾客名'}）。验车流程里的记录不会删除。`, ok: '删除', danger: true }))) return;
+    const { id, ...data } = c;
+    await store.remove(`inspFleet/${id}`);
+    setSel(null);
+    setVer((n) => n + 1);
+    toast(`已删除 ${c.plate}`, async () => { await store.set(`inspFleet/${id}`, data); setVer((n) => n + 1); });
+  };
   const statusText = (c: FleetCar) => {
     const left = daysBetween(t0, c.expiry);
     const act = activeOf(c);
@@ -162,6 +171,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
                 : open && isAdmin ? <button className="btn" type="button" onClick={() => { setSel(null); setWa(c); }}><Icon name="bell" size={16} />WhatsApp 通知顾客</button>
                   : open ? <span className="qnote">到期前 {NOTIFY_DAYS} 天内由文员 / 管理员 WhatsApp 通知</span> : <span className="qnote">{fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可以通知顾客</span>}
               {can('inspection.edit') && <button className="btn ghost" type="button" onClick={() => { setSel(null); setEdit(c); }}><Icon name="edit" size={16} />修改资料</button>}
+              {can('inspection.edit') && <button className="btn ghost danger" type="button" onClick={() => removeCar(c)}><Icon name="trash" size={16} />删除</button>}
             </>}>
             <div>
               <SheetRow k="验车到期">{fmtDate(c.expiry)}</SheetRow>

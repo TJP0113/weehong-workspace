@@ -44,7 +44,7 @@ def login(pg, name, lang='zh'):
     """示范模式登录：在登录页按示范帐号的名字。"""
     pg.goto(BASE + '/'); pg.wait_for_timeout(600)
     pg.evaluate("l => localStorage.setItem('weehong-prefs', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('weehong-prefs')||'{}'),{lang:l})))", lang)
-    pg.evaluate("localStorage.removeItem('weehong-demo-user')")
+    pg.evaluate("localStorage.removeItem('weehong-demo-user'); sessionStorage.removeItem('weehong-demo-user')")
     pg.reload(); pg.wait_for_timeout(900)
     pg.get_by_role('button').filter(has_text=name).first.click(); pg.wait_for_timeout(1200)
 

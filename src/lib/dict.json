@@ -1670,5 +1670,7 @@
   "这次验车已取消": ["Inspection cancelled this time", "Pemeriksaan kali ini dibatalkan"],
   "改顾客要的日期": ["Change customer's date", "Tukar tarikh pelanggan"],
   "顾客要的日期改为 {0}": ["Customer's date changed to {0}", "Tarikh pelanggan ditukar ke {0}"],
-  "下一次验车到期日 {0}（验车通过时已填写，已记在顾客名单）": ["Next inspection due {0} (entered when it passed, already in the customer list)", "Pemeriksaan seterusnya {0} (diisi semasa lulus, sudah dalam senarai pelanggan)"]
+  "下一次验车到期日 {0}（验车通过时已填写，已记在顾客名单）": ["Next inspection due {0} (entered when it passed, already in the customer list)", "Pemeriksaan seterusnya {0} (diisi semasa lulus, sudah dalam senarai pelanggan)"],
+  "从验车顾客名单删除这辆车（{0}）。验车流程里的记录不会删除。": ["Removes this vehicle ({0}) from the inspection customer list. Records in the inspection flow are kept.", "Buang kenderaan ini ({0}) daripada senarai pelanggan pemeriksaan. Rekod dalam aliran pemeriksaan disimpan."],
+  "没有顾客名": ["no customer name", "tiada nama pelanggan"]
 }

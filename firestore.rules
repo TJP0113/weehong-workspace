@@ -154,7 +154,8 @@ service cloud.firestore {
     // 验车顾客名单（Excel 导入）；删除只限管理员
     match /inspFleet/{id} {
       allow read, create, update: if staff();
-      allow delete: if isAdmin();
+      // 打错的资料：有「验车资料」权限的人（默认管理员、文员）可以删除
+      allow delete: if can('inspection.edit', ['admin', 'clerk']);
     }
     match /inspections/{id} {
       allow read: if staff();
