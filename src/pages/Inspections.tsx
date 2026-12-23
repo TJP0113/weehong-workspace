@@ -245,6 +245,7 @@ export default function Inspections() {
   const [expM, setExpM] = useState('');
   const [testM, setTestM] = useState('');
   const [placeF, setPlaceF] = useState('');
+  const [stageF, setStageF] = useState('');
   const [add, setAdd] = useState(false);
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'fleet' ? 'fleet' : 'flow';
@@ -272,7 +273,11 @@ export default function Inspections() {
   const months = (pre: string, pick: (x: Inspection) => string | undefined) => [...new Set(all.map((x) => (pick(x) || '').slice(0, 7)).filter(Boolean))].sort()
     .map((m) => ({ v: m, l: `${pre} ${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月` }));
   const places = [...new Set(all.map((x) => (x.place || '').trim()).filter(Boolean))].sort().map((p) => ({ v: p, l: p }));
-  const passF = (x: Inspection) => (!expM || (x.expiry || '').startsWith(expM)) && (!testM || (x.date || '').startsWith(testM)) && (!placeF || (x.place || '').trim() === placeF);
+  // 阶段：七个步骤，加上「已取消」（取消的验车也算完成，分开列）
+  const stageKey = (x: Inspection) => (x.cancelled ? 'cancelled' : stageOf(x));
+  const stageOpts = [...STAGES.map((st) => ({ v: st.k as string, l: st.short })), { v: 'cancelled', l: '已取消' }]
+    .filter((o) => all.some((x) => stageKey(x) === o.v));
+  const passF = (x: Inspection) => (!stageF || stageKey(x) === stageF) && (!expM || (x.expiry || '').startsWith(expM)) && (!testM || (x.date || '').startsWith(testM)) && (!placeF || (x.place || '').trim() === placeF);
   const list = sorted.filter((x) => inView(x) && passF(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
   const sorter = useSort<Inspection>('inspections', [
     { k: 'date', l: '验车日期', v: (x) => x.date },
@@ -332,10 +337,11 @@ export default function Inspections() {
           { k: 'retest', l: '需复验', n: n('retest'), red: true },
         ]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
+        <FSelect label="阶段" value={stageF} onChange={(v) => { setStageF(v); reset(); }} all="阶段：全部" options={stageOpts} />
         <FSelect label="到期月份" value={expM} onChange={(v) => { setExpM(v); reset(); }} all="到期：全部月份" options={months('到期', (x) => x.expiry)} />
         <FSelect label="验车月份" value={testM} onChange={(v) => { setTestM(v); reset(); }} all="验车：全部月份" options={months('验车', (x) => x.date)} />
         {places.length > 0 && <FSelect label="验车地点" value={placeF} onChange={(v) => { setPlaceF(v); reset(); }} all="全部地点" options={places} />}
-        {(expM || testM || placeF) && <button className="fpill" type="button" onClick={() => { setExpM(''); setTestM(''); setPlaceF(''); reset(); }}><Icon name="x" size={14} />清除筛选</button>}
+        {(stageF || expM || testM || placeF) && <button className="fpill" type="button" onClick={() => { setStageF(''); setExpM(''); setTestM(''); setPlaceF(''); reset(); }}><Icon name="x" size={14} />清除筛选</button>}
         {sorter.pill}
         {rows && <ExportList title={exportTitle} file={`inspections-${tab || 'all'}`} cols={exportCols} rows={visible} />}
         {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="登记验车" />}

@@ -1716,5 +1716,6 @@
   "全部地点": ["All locations", "Semua lokasi"],
   "清除筛选": ["Clear filters", "Kosongkan penapis"],
   "到期 {0} 年 {1} 月": ["Due {1}/{0}", "Tamat {1}/{0}"],
-  "验车 {0} 年 {1} 月": ["Inspection {1}/{0}", "Pemeriksaan {1}/{0}"]
+  "验车 {0} 年 {1} 月": ["Inspection {1}/{0}", "Pemeriksaan {1}/{0}"],
+  "阶段：全部": ["Stage: all", "Peringkat: semua"]
 }
