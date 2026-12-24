@@ -1732,5 +1732,14 @@
   "在 AutoCount 开好单后，填开单号码和收费资料，这次验车就完成了。": ["After invoicing in AutoCount, enter the invoice number and billing details to finish this inspection.", "Selepas invois dalam AutoCount, masukkan nombor invois dan butiran bil untuk selesaikan pemeriksaan ini."],
   "{0} 完成 · {1}": ["Done {0} · {1}", "Selesai {0} · {1}"],
   "送车去验车的司机名字": ["Name of the driver who took the vehicle", "Nama pemandu yang membawa kenderaan"],
-  "收费资料（选填）": ["Billing details (optional)", "Butiran bil (pilihan)"]
+  "收费资料（选填）": ["Billing details (optional)", "Butiran bil (pilihan)"],
+  "已开单，交管理员检查；验车的单请到验车流程另外开": ["Invoiced and sent for admin check. Invoice the inspection separately in the inspection flow.", "Diinvois dan dihantar untuk semakan pentadbir. Invois pemeriksaan secara berasingan dalam aliran pemeriksaan."],
+  "在 AutoCount 开好保养 / 维修的单后填 DO 号码，工作表会交给管理员检查。": ["After invoicing the service / repair in AutoCount, enter the DO number. The job sheet goes to the admin for checking.", "Selepas invois servis / pembaikan dalam AutoCount, masukkan nombor DO. Helaian kerja dihantar kepada pentadbir untuk disemak."],
+  "验车的单分开算：请到验车流程按「开单 / 完成」另外开（收费资料、下一次到期日都在那里填）。": ["The inspection is invoiced separately: press \"Invoice / Done\" in the inspection flow (billing details and next due date go there).", "Pemeriksaan diinvois secara berasingan: tekan \"Invois / Selesai\" dalam aliran pemeriksaan (butiran bil dan tarikh tamat seterusnya diisi di situ)."],
+  "收费单": ["Billing slip", "Slip bil"],
+  "项目": ["Item", "Perkara"],
+  "金额": ["Amount", "Amaun"],
+  "导出单据": ["Export slip", "Eksport slip"],
+  "收费日期": ["Billing date", "Tarikh bil"],
+  "经手人": ["Handled by", "Dikendalikan oleh"]
 }

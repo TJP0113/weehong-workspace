@@ -23,7 +23,6 @@ import type { TplService } from '../components/PartTemplatePanel';
 import { checkEntriesFor, TPL_GROUPS, tplGroupsFor } from '../lib/partTemplates';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
-import { DateInput } from '../components/DateInput';
 import { BackButton } from '../components/BackButton';
 import { HeroVehicle } from '../components/TruckArt';
 import { RemarkField } from '../components/RemarkField';
@@ -32,8 +31,7 @@ import { VehicleDialog } from '../components/VehiclePicker';
 import { vehicleDef, vehicleFor } from '../lib/vehicles';
 import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Modal, Pill, useUi } from '../components/ui';
-import { useInspectionActions } from './Inspections';
-import { defaultNextExpiry, stageLabel, stageOf } from '../lib/inspection';
+import { stageLabel, stageOf } from '../lib/inspection';
 import { addEntry, addPhoto, changeStatus, confirmChecked, waitingCheck, returnToMechanic, deleteWorksheet, deleteWsPhoto, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
@@ -684,7 +682,7 @@ export default function WorksheetDetail() {
       {invoicing && insp && <InspInvoiceDialog ws={ws} i={insp} onClose={() => setInvoicing(false)} onDone={async () => {
         setInvoicing(false);
         await changeStatus(ws, 'review', staff!, statuses, '已开单');
-        toast(`已开单，交管理员检查；验车服务 ${insp.plate} 已完成`);
+        toast('已开单，交管理员检查；验车的单请到验车流程另外开');
       }} />}
       {adding && parts && <AddPartDialog title={`${ws.no} · ${ws.plate || ws.model || ''}`} onClose={() => setAdding(false)} onAdd={addParts}
         tpl={{ types: wsTypesOf(ws), parts, entries: entries || [], onAdd: addFromTemplate }} />}
@@ -692,14 +690,12 @@ export default function WorksheetDetail() {
   );
 }
 
-/** 验车保养工作表开单：DO 号码（存到工作表）+ 下一次验车到期日（记进顾客名单），验车服务同时完成。 */
+/** 验车保养工作表开单：只开保养 / 维修的单（DO 号码存到工作表）。验车的单分开算，在验车流程「开单 / 完成」另外开。 */
 function InspInvoiceDialog({ ws, i, onClose, onDone }: { ws: Worksheet; i: Inspection; onClose: () => void; onDone: () => Promise<void> }) {
   const { staff } = useApp();
-  const { invoice } = useInspectionActions();
   const [no, setNo] = useState(ws.remark || '');
-  const [next, setNext] = useState(defaultNextExpiry(i));
   const [busy, setBusy] = useState(false);
-  const ok = !!no.trim() && !!next && !busy;
+  const ok = !!no.trim() && !busy;
   const done = async () => {
     if (!ok) return;
     setBusy(true);
@@ -708,17 +704,13 @@ function InspInvoiceDialog({ ws, i, onClose, onDone }: { ws: Worksheet; i: Inspe
       await store.update(`worksheets/${ws.id}`, { remark: t, remarkBy: staff!.name, remarkById: staff!.id, remarkAt: now() });
       await logChange(ws.id, staff!, `DO 号码：${ws.remark || '—'} → ${t}`);
     }
-    if (stageOf(i) !== 'done') await invoice(i, t, next);
     await onDone();
   };
   return (
     <Modal title={`开单 · ${ws.no}`} sub={`${i.plate} · ${i.customer} · 验车已通过`} onClose={onClose}>
-      <span className="small muted">在 AutoCount 开好单后填 DO 号码，确认下一次验车到期日。工作表会交给管理员检查，验车服务同时完成。</span>
-      <div className="grid2">
-        <div className="field"><label htmlFor="ii-no">DO 号码</label><input id="ii-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：DO 2612 0001" onKeyDown={(e) => e.key === 'Enter' && done()} /></div>
-        <div className="field"><label htmlFor="ii-next">下一次验车到期日</label><DateInput id="ii-next" value={next} onChange={(v) => setNext(v)} /></div>
-      </div>
-      <span className="small muted">到期日会记进顾客名单，到期前 3 个礼拜提醒通知顾客。</span>
+      <span className="small muted">在 AutoCount 开好保养 / 维修的单后填 DO 号码，工作表会交给管理员检查。</span>
+      <div className="field"><label htmlFor="ii-no">DO 号码</label><input id="ii-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：DO 2612 0001" onKeyDown={(e) => e.key === 'Enter' && done()} /></div>
+      <span className="small muted">验车的单分开算：请到验车流程按「开单 / 完成」另外开（收费资料、下一次到期日都在那里填）。</span>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!ok} onClick={done}>开单，交管理员检查</button></div>
     </Modal>
   );

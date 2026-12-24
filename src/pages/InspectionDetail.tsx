@@ -15,7 +15,8 @@ import { expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, W
 import { store, useCollection, useDoc } from '../lib/store';
 import type { Inspection, InspFile, Worksheet } from '../lib/types';
 import { fmtDate, fmtMD, fmtTime, statusOf } from '../lib/utils';
-import { fmtRM, InspActions } from './Inspections';
+import { BILL_FIELDS, fmtRM, InspActions } from './Inspections';
+import { printBillSlip } from '../lib/billSlip';
 
 interface S { k: 'done' | 'fail' | 'cur' | ''; title: string; who: string; note?: string; when?: string; ws?: Worksheet; files?: InspFile[] }
 const READY = ['repaired', 'clerk', 'review', 'closed'];
@@ -133,18 +134,14 @@ export default function InspectionDetail() {
           </section>
           {i.billing && (
             <section className="card" aria-labelledby="bill-h">
-              <h2 id="bill-h">收费资料</h2>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <h2 id="bill-h">收费资料</h2>
+                <button className="btn ghost sm" type="button" onClick={() => printBillSlip(i)}><Icon name="print" size={15} />导出单据</button>
+              </div>
               <dl className="kv">
-                {i.billing.inspectionFee !== undefined && <div><dt>验车费</dt><dd className="num">{fmtRM(i.billing.inspectionFee)}</dd></div>}
-                {i.billing.serviceCharge !== undefined && <div><dt>服务费</dt><dd className="num">{fmtRM(i.billing.serviceCharge)}</dd></div>}
-                {i.billing.driver && <div><dt>司机</dt><dd>{i.billing.driver}</dd></div>}
-                {i.billing.other !== undefined && <div><dt>其他费用{i.billing.otherNote ? `（${i.billing.otherNote}）` : ''}</dt><dd className="num">{fmtRM(i.billing.other)}</dd></div>}
+                {BILL_FIELDS.map(([k, l]) => { const n = (i.billing as any)[k]; return typeof n === 'number' ? <div key={k}><dt>{l}{k === 'other' && i.billing!.otherNote ? `（${i.billing!.otherNote}）` : ''}</dt><dd className="num">{fmtRM(n)}</dd></div> : null; })}
                 <div className="full"><dt>合计</dt><dd className="num"><b>{fmtRM(i.billing.total)}</b></dd></div>
               </dl>
-              {(i.billing.receipt || i.billing.roadtax) && <div className="entryline" style={{ marginTop: 10 }}>
-                {i.billing.receipt && <a className="filechip" href={i.billing.receipt.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />第二张收据</a>}
-                {i.billing.roadtax && <a className="filechip" href={i.billing.roadtax.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />路税</a>}
-              </div>}
               <span className="small muted">{i.billing.by} · {fmtDate(i.billing.at.slice(0, 10))}</span>
             </section>
           )}
