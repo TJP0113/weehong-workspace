@@ -25,7 +25,7 @@ import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPh
 import { CustomerInput } from '../components/CustomerInput';
 import { FleetView } from './InspFleet';
 import { dueCars } from '../lib/fleet';
-import type { Customer, Inspection, InspBilling, InspFile, InspStage, Tone, Worksheet } from '../lib/types';
+import type { Customer, Inspection, InspBilling, InspFile, InspStage, Staff, Tone, Worksheet } from '../lib/types';
 import { addMonths, daysBetween, fmtDate, fmtMD, includesAny, now, relDay, statusOf, today } from '../lib/utils';
 
 /** Kept for older screens (search). */
@@ -304,7 +304,7 @@ export default function Inspections() {
       { l: '开单号码', v: (x: Inspection) => x.invoiceNo || '' },
       { l: '验车费', v: (x: Inspection) => x.billing?.inspectionFee ?? '' },
       { l: '服务费', v: (x: Inspection) => x.billing?.serviceCharge ?? '' },
-      { l: '司机费', v: (x: Inspection) => x.billing?.driver ?? '' },
+      { l: '司机', v: (x: Inspection) => x.billing?.driver ?? '' },
       { l: '其他费用', v: (x: Inspection) => x.billing?.other ?? '' },
       { l: '合计', v: (x: Inspection) => x.billing ? x.billing.total : '' },
     ]),
@@ -532,7 +532,7 @@ export function ResultDialog({ i, onClose }: { i: Inspection; onClose: () => voi
 
 const money = (v: string) => { const n = Number(v.replace(/[^\d.]/g, '')); return v.trim() && Number.isFinite(n) ? Math.round(n * 100) / 100 : undefined; };
 export const fmtRM = (n?: number) => (n === undefined || n === null ? '—' : `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-const BILL_FIELDS = [['inspectionFee', '验车费'], ['serviceCharge', '服务费'], ['driver', '司机费'], ['other', '其他费用']] as const;
+const BILL_FIELDS = [['inspectionFee', '验车费'], ['serviceCharge', '服务费'], ['other', '其他费用']] as const;
 
 /** 一个上传位置（第二张收据、路税）：照片或 PDF，一个文件 */
 function FileSlot({ id, label, insp, file, onChange }: { id: string; label: string; insp: string; file: InspFile | null; onChange: (f: InspFile | null) => void }) {
@@ -572,6 +572,9 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const known = !!i.nextExpiry;
   const [amt, setAmt] = useState<Record<string, string>>({});
   const [otherNote, setOtherNote] = useState('');
+  const [driver, setDriver] = useState('');
+  // 司机名字可以自己打，也可以从员工名单选
+  const people = useCollection<Staff>('users', { where: [['active', '==', true]] });
   const [receipt, setReceipt] = useState<InspFile | null>(null);
   const [roadtax, setRoadtax] = useState<InspFile | null>(null);
   const [busy, setBusy] = useState(false);
@@ -584,6 +587,7 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
     const billing: InspBilling = { total, by: staff!.name, at: new Date().toISOString(), receipt, roadtax };
     BILL_FIELDS.forEach(([k]) => { if (nums[k] !== undefined) (billing as any)[k] = nums[k]; });
     if (otherNote.trim()) billing.otherNote = otherNote.trim();
+    if (driver.trim()) billing.driver = driver.trim();
     try { await invoice(i, no.trim(), next, billing); onClose(); } finally { setBusy(false); }
   };
   return (
@@ -596,7 +600,7 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
           : <div className="field"><label htmlFor="iv-next">下一次验车到期日</label><DateInput id="iv-next" value={next} onChange={(v) => setNext(v)} /></div>}
       </div>
       <fieldset className="billset">
-        <legend>收费资料（RM，选填）</legend>
+        <legend>收费资料（选填）</legend>
         <div className="grid2">
           {BILL_FIELDS.map(([k, l]) => (
             <div key={k} className="field"><label htmlFor={`iv-${k}`}>{l}</label>
@@ -604,6 +608,9 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
                 onChange={(e) => setAmt({ ...amt, [k]: e.target.value.replace(/[^\d.]/g, '') })} /></div></div>
           ))}
         </div>
+        <div className="field"><label htmlFor="iv-dr">司机</label>
+          <input id="iv-dr" className="input" list="iv-dr-list" value={driver} onChange={(e) => setDriver(e.target.value)} placeholder="送车去验车的司机名字" />
+          <datalist id="iv-dr-list">{(people || []).map((x) => <option key={x.id} value={x.name} />)}</datalist></div>
         <div className="field"><label htmlFor="iv-on">其他是什么（选填）</label><input id="iv-on" className="input" value={otherNote} onChange={(e) => setOtherNote(e.target.value)} placeholder="例如：PUSPAKOM 复验费" /></div>
         <div className="billtotal"><span>合计</span><b className="num">{fmtRM(total)}</b></div>
         <div className="grid2">

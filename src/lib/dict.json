@@ -1730,5 +1730,7 @@
   "第二张收据": ["2nd receipt", "Resit kedua"],
   "上传照片或 PDF": ["Upload photo or PDF", "Muat naik foto atau PDF"],
   "在 AutoCount 开好单后，填开单号码和收费资料，这次验车就完成了。": ["After invoicing in AutoCount, enter the invoice number and billing details to finish this inspection.", "Selepas invois dalam AutoCount, masukkan nombor invois dan butiran bil untuk selesaikan pemeriksaan ini."],
-  "{0} 完成 · {1}": ["Done {0} · {1}", "Selesai {0} · {1}"]
+  "{0} 完成 · {1}": ["Done {0} · {1}", "Selesai {0} · {1}"],
+  "送车去验车的司机名字": ["Name of the driver who took the vehicle", "Nama pemandu yang membawa kenderaan"],
+  "收费资料（选填）": ["Billing details (optional)", "Butiran bil (pilihan)"]
 }

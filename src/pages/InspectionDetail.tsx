@@ -137,7 +137,7 @@ export default function InspectionDetail() {
               <dl className="kv">
                 {i.billing.inspectionFee !== undefined && <div><dt>验车费</dt><dd className="num">{fmtRM(i.billing.inspectionFee)}</dd></div>}
                 {i.billing.serviceCharge !== undefined && <div><dt>服务费</dt><dd className="num">{fmtRM(i.billing.serviceCharge)}</dd></div>}
-                {i.billing.driver !== undefined && <div><dt>司机费</dt><dd className="num">{fmtRM(i.billing.driver)}</dd></div>}
+                {i.billing.driver && <div><dt>司机</dt><dd>{i.billing.driver}</dd></div>}
                 {i.billing.other !== undefined && <div><dt>其他费用{i.billing.otherNote ? `（${i.billing.otherNote}）` : ''}</dt><dd className="num">{fmtRM(i.billing.other)}</dd></div>}
                 <div className="full"><dt>合计</dt><dd className="num"><b>{fmtRM(i.billing.total)}</b></dd></div>
               </dl>

@@ -305,7 +305,8 @@ export interface InspFile { url: string; path: string; name: string; type?: stri
 export interface InspBilling {
   inspectionFee?: number;
   serviceCharge?: number;
-  driver?: number;
+  /** 司机名字（送车去验车的人） */
+  driver?: string;
   other?: number;
   otherNote?: string;
   total: number;
