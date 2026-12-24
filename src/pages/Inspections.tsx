@@ -25,7 +25,7 @@ import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPh
 import { CustomerInput } from '../components/CustomerInput';
 import { FleetView } from './InspFleet';
 import { dueCars } from '../lib/fleet';
-import type { Customer, Inspection, InspFile, InspStage, Tone, Worksheet } from '../lib/types';
+import type { Customer, Inspection, InspBilling, InspFile, InspStage, Tone, Worksheet } from '../lib/types';
 import { addMonths, daysBetween, fmtDate, fmtMD, includesAny, now, relDay, statusOf, today } from '../lib/utils';
 
 /** Kept for older screens (search). */
@@ -133,8 +133,8 @@ export function useInspectionActions() {
       toast(left ? `${label}已更新` : `${label}已更新，下一步：开单`, () => up(i, { renew: i.renew, stage: 'renew' }));
     },
     // 10: invoicing also records the next 验车到期日, so the roster reminds again 3 weeks before it
-    async invoice(i: Inspection, no: string, nextExpiry: string) {
-      await up(i, { stage: 'done', invoiceNo: no, invoicedAt: now(), nextExpiry });
+    async invoice(i: Inspection, no: string, nextExpiry: string, billing?: InspBilling) {
+      await up(i, { stage: 'done', invoiceNo: no, invoicedAt: now(), nextExpiry, ...(billing ? { billing } : {}) });
       await saveFleet(plateKey(i.plate), { plate: i.plate, customer: i.customer, customerCode: i.customerCode || '', model: i.model || '', phone: i.phone || '', expiry: nextExpiry, notified: [], updatedAt: now() }, '验车开单完成', staff!.name);
       toast(`已开单 ${no}，这次验车完成；下一次到期 ${nextExpiry} 已记在顾客名单`);
     },
@@ -301,6 +301,12 @@ export default function Inspections() {
       { l: '地点', v: (x: Inspection) => x.place },
       { l: '预约编号', v: (x: Inspection) => x.bookingNo },
       { l: '阶段', v: (x: Inspection) => STAGES.find((st) => st.k === stageOf(x))?.short || '' },
+      { l: '开单号码', v: (x: Inspection) => x.invoiceNo || '' },
+      { l: '验车费', v: (x: Inspection) => x.billing?.inspectionFee ?? '' },
+      { l: '服务费', v: (x: Inspection) => x.billing?.serviceCharge ?? '' },
+      { l: '司机费', v: (x: Inspection) => x.billing?.driver ?? '' },
+      { l: '其他费用', v: (x: Inspection) => x.billing?.other ?? '' },
+      { l: '合计', v: (x: Inspection) => x.billing ? x.billing.total : '' },
     ]),
   ];
   // latest worksheet made for this inspection
@@ -524,27 +530,87 @@ export function ResultDialog({ i, onClose }: { i: Inspection; onClose: () => voi
 }
 
 
+const money = (v: string) => { const n = Number(v.replace(/[^\d.]/g, '')); return v.trim() && Number.isFinite(n) ? Math.round(n * 100) / 100 : undefined; };
+export const fmtRM = (n?: number) => (n === undefined || n === null ? '—' : `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const BILL_FIELDS = [['inspectionFee', '验车费'], ['serviceCharge', '服务费'], ['driver', '司机费'], ['other', '其他费用']] as const;
+
+/** 一个上传位置（第二张收据、路税）：照片或 PDF，一个文件 */
+function FileSlot({ id, label, insp, file, onChange }: { id: string; label: string; insp: string; file: InspFile | null; onChange: (f: InspFile | null) => void }) {
+  const { toast } = useUi();
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const pick = async (f?: File) => {
+    if (!f) return;
+    setBusy(true);
+    try {
+      const small = await shrink(f);
+      const name = small !== f ? f.name.replace(/\.[^.]+$/, '') + '.jpg' : f.name;
+      const path = `inspections/${insp}/${Date.now()}-${id}-${name.replace(/[^\w.-]/g, '_')}`;
+      const url = await store.upload(path, small);
+      onChange({ url, path, name, type: small !== f ? 'image/jpeg' : f.type });
+    } catch (e: any) { toast(`上传失败：${e.message}`); }
+    setBusy(false);
+  };
+  return (
+    <div className="field"><span className="lbl" id={`${id}-l`}>{label}</span>
+      <div className="entryline" aria-labelledby={`${id}-l`}>
+        {file ? <span className="filechip"><a href={file.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />{file.name}</a><button type="button" aria-label={`移除 ${file.name}`} onClick={() => onChange(null)}><Icon name="x" size={12} /></button></span>
+          : <button className="btn ghost sm" type="button" disabled={busy} onClick={() => ref.current?.click()}><Icon name="camera" size={14} />{busy ? '上传中…' : '上传照片或 PDF'}</button>}
+      </div>
+      <input ref={ref} type="file" accept="image/*,application/pdf" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+    </div>
+  );
+}
+
 function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const { invoice } = useInspectionActions();
+  const { staff } = useApp();
   const [no, setNo] = useState('');
   // 10: the next 验车到期日 (half a year after this one by default) goes to the customer roster
   const [next, setNext] = useState(defaultNextExpiry(i));
   // 验车通过时已经填了下一次到期日：这里不用再填，只显示出来
   const known = !!i.nextExpiry;
-  const ok = !!no.trim() && !!next;
-  const done = async () => { if (!ok) return; await invoice(i, no.trim(), next); onClose(); };
+  const [amt, setAmt] = useState<Record<string, string>>({});
+  const [otherNote, setOtherNote] = useState('');
+  const [receipt, setReceipt] = useState<InspFile | null>(null);
+  const [roadtax, setRoadtax] = useState<InspFile | null>(null);
+  const [busy, setBusy] = useState(false);
+  const nums = Object.fromEntries(BILL_FIELDS.map(([k]) => [k, money(amt[k] || '')])) as Record<string, number | undefined>;
+  const total = Math.round(Object.values(nums).reduce((a: number, b) => a + (b || 0), 0) * 100) / 100;
+  const ok = !!no.trim() && !!next && !busy;
+  const done = async () => {
+    if (!ok) return;
+    setBusy(true);
+    const billing: InspBilling = { total, by: staff!.name, at: new Date().toISOString(), receipt, roadtax };
+    BILL_FIELDS.forEach(([k]) => { if (nums[k] !== undefined) (billing as any)[k] = nums[k]; });
+    if (otherNote.trim()) billing.otherNote = otherNote.trim();
+    try { await invoice(i, no.trim(), next, billing); onClose(); } finally { setBusy(false); }
+  };
   return (
     <Modal title={`开单 · ${i.plate}`} sub={`${i.customer} · 验车通过${i.history?.length ? ` · ${fmtMD(i.history[i.history.length - 1].date)}` : ''}`} onClose={onClose}>
-      <span className="small muted">{known ? '在 AutoCount 开好单后，把开单号码填在这里，这次验车就完成了。' : '在 AutoCount 开好单后，把开单号码填在这里，再确认下一次验车到期日，这次验车就完成了。'}</span>
-      {known ? (
-        <div className="field"><label htmlFor="iv-no">开单号码</label><input id="iv-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：INV-2026-0123" onKeyDown={(e) => { if (e.key === 'Enter') done(); }} /></div>
-      ) : (
+      <span className="small muted">在 AutoCount 开好单后，填开单号码和收费资料，这次验车就完成了。</span>
+      <div className="grid2">
+        <div className="field"><label htmlFor="iv-no">开单号码</label><input id="iv-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：INV-2026-0123" /></div>
+        {known
+          ? <div className="field"><span className="lbl">下一次验车到期日</span><span className="num" style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>{fmtDate(next)}</span></div>
+          : <div className="field"><label htmlFor="iv-next">下一次验车到期日</label><DateInput id="iv-next" value={next} onChange={(v) => setNext(v)} /></div>}
+      </div>
+      <fieldset className="billset">
+        <legend>收费资料（RM，选填）</legend>
         <div className="grid2">
-          <div className="field"><label htmlFor="iv-no">开单号码</label><input id="iv-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：INV-2026-0123" onKeyDown={(e) => { if (e.key === 'Enter') done(); }} /></div>
-          <div className="field"><label htmlFor="iv-next">下一次验车到期日</label><DateInput id="iv-next" value={next} onChange={(v) => setNext(v)} /></div>
+          {BILL_FIELDS.map(([k, l]) => (
+            <div key={k} className="field"><label htmlFor={`iv-${k}`}>{l}</label>
+              <div className="moneyin"><span aria-hidden="true">RM</span><input id={`iv-${k}`} className="input" inputMode="decimal" value={amt[k] || ''} placeholder="0.00"
+                onChange={(e) => setAmt({ ...amt, [k]: e.target.value.replace(/[^\d.]/g, '') })} /></div></div>
+          ))}
         </div>
-      )}
-      <span className="small muted">{known ? `下一次验车到期日 ${fmtDate(next)}（验车通过时已填写，已记在顾客名单）` : '会记进顾客名单，到期前 3 个礼拜提醒通知顾客。'}</span>
+        <div className="field"><label htmlFor="iv-on">其他是什么（选填）</label><input id="iv-on" className="input" value={otherNote} onChange={(e) => setOtherNote(e.target.value)} placeholder="例如：PUSPAKOM 复验费" /></div>
+        <div className="billtotal"><span>合计</span><b className="num">{fmtRM(total)}</b></div>
+        <div className="grid2">
+          <FileSlot id="rc" label="第二张收据" insp={i.id} file={receipt} onChange={setReceipt} />
+          <FileSlot id="rt" label="路税" insp={i.id} file={roadtax} onChange={setRoadtax} />
+        </div>
+      </fieldset>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!ok} onClick={done}>完成开单</button></div>
     </Modal>
   );
@@ -562,7 +628,7 @@ function inspInfo(i: Inspection, w: Worksheet | undefined, statuses: ReturnType<
     : ['notify', 'book'].includes(s)
     ? (i.expiry ? `到期 ${fmtMD(i.expiry)}${left !== null ? (left < 0 ? ` · 已过期 ${-left} 天` : ` · 还有 ${left} 天`) : ''}` : '没有到期日')
     : i.date && s !== 'done' && !['renew', 'invoice'].includes(s) ? `${fmtMD(i.date)} 验车${dateLeft === 0 ? ' · 今天' : dateLeft !== null && dateLeft > 0 ? ` · 还有 ${dateLeft} 天` : ''}` : '';
-  const meta = i.cancelled ? `${fmtMD(i.cancelled.at)} 取消 · ${i.cancelled.by}` : s === 'done' ? `${fmtMD(i.invoicedAt || i.handedAt)} 完成` : w && ['service', 'inspect'].includes(s) ? `${w.no} · ${statusOf(statuses, w.status).label}` : (i.notified?.length ? `已 WhatsApp 通知 ${i.notified.length} 次 · ${fmtMD(i.notified[i.notified.length - 1].at)}` : '还没通知顾客');
+  const meta = i.cancelled ? `${fmtMD(i.cancelled.at)} 取消 · ${i.cancelled.by}` : s === 'done' ? `${fmtMD(i.invoicedAt || i.handedAt)} 完成${i.invoiceNo ? ` · ${i.invoiceNo}` : ''}${i.billing?.total ? ` · ${fmtRM(i.billing.total)}` : ''}` : w && ['service', 'inspect'].includes(s) ? `${w.no} · ${statusOf(statuses, w.status).label}` : (i.notified?.length ? `已 WhatsApp 通知 ${i.notified.length} 次 · ${fmtMD(i.notified[i.notified.length - 1].at)}` : '还没通知顾客');
   const tone = i.cancelled ? 'grey' : red ? 'red' : s === 'done' ? 'green' : (left !== null && left <= 7 && idx < 2) ? 'amber' : 'blue';
   return { s, idx, left, red, when, meta, tone };
 }

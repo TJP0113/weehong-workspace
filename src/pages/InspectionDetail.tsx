@@ -15,7 +15,7 @@ import { expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, W
 import { store, useCollection, useDoc } from '../lib/store';
 import type { Inspection, InspFile, Worksheet } from '../lib/types';
 import { fmtDate, fmtMD, fmtTime, statusOf } from '../lib/utils';
-import { InspActions } from './Inspections';
+import { fmtRM, InspActions } from './Inspections';
 
 interface S { k: 'done' | 'fail' | 'cur' | ''; title: string; who: string; note?: string; when?: string; ws?: Worksheet; files?: InspFile[] }
 const READY = ['repaired', 'clerk', 'review', 'closed'];
@@ -131,6 +131,23 @@ export default function InspectionDetail() {
               {i.invoiceNo && <div><dt>开单号码</dt><dd className="num">{i.invoiceNo}</dd></div>}
             </dl>
           </section>
+          {i.billing && (
+            <section className="card" aria-labelledby="bill-h">
+              <h2 id="bill-h">收费资料</h2>
+              <dl className="kv">
+                {i.billing.inspectionFee !== undefined && <div><dt>验车费</dt><dd className="num">{fmtRM(i.billing.inspectionFee)}</dd></div>}
+                {i.billing.serviceCharge !== undefined && <div><dt>服务费</dt><dd className="num">{fmtRM(i.billing.serviceCharge)}</dd></div>}
+                {i.billing.driver !== undefined && <div><dt>司机费</dt><dd className="num">{fmtRM(i.billing.driver)}</dd></div>}
+                {i.billing.other !== undefined && <div><dt>其他费用{i.billing.otherNote ? `（${i.billing.otherNote}）` : ''}</dt><dd className="num">{fmtRM(i.billing.other)}</dd></div>}
+                <div className="full"><dt>合计</dt><dd className="num"><b>{fmtRM(i.billing.total)}</b></dd></div>
+              </dl>
+              {(i.billing.receipt || i.billing.roadtax) && <div className="entryline" style={{ marginTop: 10 }}>
+                {i.billing.receipt && <a className="filechip" href={i.billing.receipt.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />第二张收据</a>}
+                {i.billing.roadtax && <a className="filechip" href={i.billing.roadtax.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />路税</a>}
+              </div>}
+              <span className="small muted">{i.billing.by} · {fmtDate(i.billing.at.slice(0, 10))}</span>
+            </section>
+          )}
           <section className="card">
             <h2>验车记录</h2>
             {hist.map((h, n) => <div key={n} className="sub col" style={{ gap: 6 }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="small num">{fmtDate(h.date)} · 第 {n + 1} 次</span><Pill tone={h.result === 'pass' ? 'green' : 'red'}>{h.result === 'pass' ? '通过' : '不通过'}</Pill></div>{h.note && <span className="small muted">{h.note}</span>}{(h.reports || []).length > 0 && <div className="entryline">{h.reports!.map((f) => <a key={f.path} className="filechip" href={f.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />{f.name}</a>)}</div>}</div>)}

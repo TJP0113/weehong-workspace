@@ -301,6 +301,19 @@ export interface RentalOrder {
 export type InspectionResult = 'unbooked' | 'booked' | 'pass' | 'fail';
 export type InspStage = 'notify' | 'book' | 'service' | 'inspect' | 'renew' | 'handover' | 'invoice' | 'done';
 export interface InspFile { url: string; path: string; name: string; type?: string }
+/** 开单资料（Billing details）：金额是 RM，没填就不存；第二张收据和路税文件可以上传 */
+export interface InspBilling {
+  inspectionFee?: number;
+  serviceCharge?: number;
+  driver?: number;
+  other?: number;
+  otherNote?: string;
+  total: number;
+  receipt?: InspFile | null;
+  roadtax?: InspFile | null;
+  by: string;
+  at: string;
+}
 export interface Inspection {
   id: string;
   plate: string;
@@ -348,6 +361,7 @@ export interface Inspection {
   handedAt?: string;
   invoiceNo?: string;
   invoicedAt?: string;
+  billing?: InspBilling;
   createdAt: string;
 }
 

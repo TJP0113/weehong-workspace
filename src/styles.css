@@ -1748,3 +1748,12 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-siz
 .bkcount { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 16px; }
 .bkcount li { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; min-width: 0; }
 .bkcount li span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 验车开单：收费资料 */
+.billset { border: 1px solid var(--line); border-radius: 14px; margin: 0; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.billset > legend { padding: 0 6px; font-weight: 600; }
+.moneyin { position: relative; }
+.moneyin > span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.9rem; pointer-events: none; }
+.moneyin > .input { padding-left: 46px; font-variant-numeric: tabular-nums; }
+.billtotal { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 2px 2px; border-top: 1px solid var(--line); }
+.billtotal b { font-size: 1.15rem; }
