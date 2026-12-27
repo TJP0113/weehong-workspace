@@ -1,7 +1,7 @@
-/* 验车顾客名单：Excel 上传车牌和到期日；到期前 3 个礼拜（21 天），管理员可以用 WhatsApp 通知顾客，通知后自动进入验车流程。 */
+/* 验车顾客名单：Excel 上传车牌和到期日；到期前 3 个礼拜（21 天），管理员可以用 WhatsApp 通知顾客，通知后自动进入验车流程。还没到 21 天的也可以随时通知或直接预约。 */
 import { useEffect, useRef, useState } from 'react';
 import { inspWords } from '../lib/searchWords';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
 import { DarkZone, DSearch, DSeg, FSelect, Pager, useIsPhone, usePaged } from '../components/glass';
@@ -17,7 +17,7 @@ import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPh
 import { CustomerInput } from '../components/CustomerInput';
 import { plateAlt, qFleetDue, qWords, upperPrefix, useDebounced } from '../lib/queries';
 import type { Customer, Inspection } from '../lib/types';
-import { addDays, daysBetween, fmtDate, fmtMD, fmtTime, includesAny, now, today } from '../lib/utils';
+import { daysBetween, fmtDate, fmtMD, fmtTime, includesAny, now, today } from '../lib/utils';
 import { WhatsAppDialog } from './Inspections';
 
 /** 搜索时每种查法最多读几辆；合并、排序后才分页 */
@@ -29,6 +29,7 @@ type F = 'due' | 'all' | 'flow';
 export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JSX.Element }) {
   const { role, can, staff } = useApp();
   const { toast, confirm } = useUi();
+  const nav = useNavigate();
   const [f, setF] = useState<F>('due');
   const [params, setParams] = useSearchParams();
   const [upload, setUploadRaw] = useState(params.get('upload') === '1');
@@ -118,15 +119,30 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
     const left = daysBetween(t0, c.expiry);
     const act = activeOf(c);
     const last = c.notified?.length ? c.notified[c.notified.length - 1] : null;
-    return act ? `流程中 · ${stageLabel(act)}` : c.cancelledFor && c.cancelledFor === c.expiry ? '这次验车已取消' : last ? `已通知 ${fmtMD(last.at)}` : left <= NOTIFY_DAYS ? (isAdmin ? '待通知' : '等文员 / 管理员通知') : `${fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可通知`;
+    return act ? `流程中 · ${stageLabel(act)}` : c.cancelledFor && c.cancelledFor === c.expiry ? '这次验车已取消' : last ? `已通知 ${fmtMD(last.at)}` : left <= NOTIFY_DAYS ? (isAdmin ? '待通知' : '等文员 / 管理员通知') : '可提前预约';
   };
 
+  // 加进验车流程，从「预约验车」那一步开始；不管还有多久到期都可以（21 天只是提醒的时间，不是限制）
+  const enterFlow = async (c: FleetCar, phone: string, notified: FleetCar['notified'] = []) =>
+    store.add('inspections', { plate: c.plate, customer: c.customer, words: inspWords({ ...c, phone }), customerCode: c.customerCode || await customerCodeOf(c.customer), model: c.model || '', phone, expiry: c.expiry, date: '', place: '', result: 'unbooked', stage: 'book', note: '', attempt: 1, history: [], notified, createdAt: now() });
   const sent = (c: FleetCar) => async (kind: string, phone: string) => {
     const mark = { at: now(), by: staff!.name, kind };
-    const id = await store.add('inspections', { plate: c.plate, customer: c.customer, words: inspWords({ ...c, phone }), customerCode: c.customerCode || await customerCodeOf(c.customer), model: c.model || '', phone, expiry: c.expiry, date: '', place: '', result: 'unbooked', stage: 'book', note: '', attempt: 1, history: [], notified: [mark], createdAt: now() });
+    await enterFlow(c, phone, [mark]);
     await store.update(`inspFleet/${c.id}`, { phone, notified: [...(c.notified || []), mark], updatedAt: now() });
     toast(`已通知 ${c.plate}，已加入验车流程（等顾客确认日期）`);
-    return void id;
+  };
+  // 顾客自己来约：不用先发 WhatsApp，直接打开这辆车的流程填日期
+  const booking = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const book = async (c: FleetCar) => {
+    if (booking.current) return;
+    booking.current = true; setBusy(true);
+    try {
+      const id = await enterFlow(c, c.phone || '');
+      toast(`${c.plate} 已加入验车流程，下一步：记录顾客要的日期`);
+      nav(`/inspections/${id}`);
+    } catch (e: any) { toast(e?.message || '没有保存成功，请再试一次'); }
+    booking.current = false; setBusy(false);
   };
   const template = () => {
     const a = document.createElement('a');
@@ -177,8 +193,12 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
             </>}
             foot={<>
               {act ? <Link className="btn" to={`/inspections/${act.id}`}>查看验车流程</Link>
-                : open && isAdmin ? <button className="btn" type="button" onClick={() => { setSel(null); setWa(c); }}><Icon name="bell" size={16} />WhatsApp 通知顾客</button>
-                  : open ? <span className="qnote">到期前 {NOTIFY_DAYS} 天内由文员 / 管理员 WhatsApp 通知</span> : <span className="qnote">{fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可以通知顾客</span>}
+                : isAdmin ? <>
+                  {/* 快到期的先通知顾客；还早的多半是顾客自己来约，所以预约排前面 */}
+                  {open && <button className="btn" type="button" onClick={() => { setSel(null); setWa(c); }}><Icon name="bell" size={16} />WhatsApp 通知顾客</button>}
+                  <button className={`btn ${open ? 'ghost' : ''}`} type="button" disabled={busy} onClick={() => book(c)}><Icon name="cal" size={16} />预约验车</button>
+                  {!open && <button className="btn ghost" type="button" onClick={() => { setSel(null); setWa(c); }}><Icon name="bell" size={16} />WhatsApp 通知顾客</button>}
+                </> : <span className="qnote">由文员 / 管理员通知顾客和预约</span>}
               {can('inspection.edit') && <button className="btn ghost" type="button" onClick={() => { setSel(null); setEdit(c); }}><Icon name="edit" size={16} />修改资料</button>}
               {can('inspection.edit') && <button className="btn ghost danger" type="button" onClick={() => removeCar(c)}><Icon name="trash" size={16} />删除</button>}
             </>}>
