@@ -52,7 +52,7 @@ export const DEFAULT_GENERAL: GeneralSettings = {
   companyPhone: '',
   depotAddress: 'Johor Bahru, Johor',
   vehicles: [],
-  machineKinds: ['挖掘机', '叉车', '吊车', '发电机', '压路机', '推土机', '照明塔'],
+  machineKinds: ['挖掘机', '叉车', '吊车', '发电机', '压路机', '推土机', '照明塔', 'Hooklift truck'],
   partCategories: ['Repair Wheel Brake', 'Repair', '电器与冷却'],
   puspakomUrl: 'https://gicheck.my/',
 };
