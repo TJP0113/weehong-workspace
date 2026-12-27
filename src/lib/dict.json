@@ -1746,5 +1746,9 @@
   "由文员 / 管理员通知顾客和预约": ["A clerk or admin notifies the customer and books", "Kerani atau pentadbir memaklumkan pelanggan dan menempah"],
   "{0} 已加入验车流程，下一步：记录顾客要的日期": ["{0} added to the inspection flow; next: record the date the customer wants", "{0} ditambah ke aliran pemeriksaan; seterusnya: catat tarikh pilihan pelanggan"],
   "没有保存成功，请再试一次": ["Not saved, please try again", "Tidak disimpan, sila cuba lagi"],
-  "钩臂车（Hooklift）": ["Hooklift truck", "Lori hooklift"]
+  "钩臂车（Hooklift）": ["Hooklift truck", "Lori hooklift"],
+  "退回货仓": ["Return to store", "Pulangkan kepada stor"],
+  "退回货仓：{0}": ["Returned to store: {0}", "Dipulangkan kepada stor: {0}"],
+  "已退回给货仓": ["Returned to the store", "Dipulangkan kepada stor"],
+  "维修员、货仓或文员": ["Mechanic, store or clerk", "Mekanik, stor atau kerani"]
 }

@@ -32,7 +32,7 @@ import { vehicleDef, vehicleFor } from '../lib/vehicles';
 import { AssignDialog, UrgentButton } from '../components/WsAssign';
 import { Empty, ExpandList, Loading, Modal, Pill, useUi } from '../components/ui';
 import { stageLabel, stageOf } from '../lib/inspection';
-import { addEntry, addPhoto, changeStatus, confirmChecked, waitingCheck, returnToMechanic, deleteWorksheet, deleteWsPhoto, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, setNeed } from '../lib/actions';
+import { addEntry, addPhoto, changeStatus, confirmChecked, waitingCheck, returnToMechanic, deleteWorksheet, deleteWsPhoto, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, REVIEW_BACK, setNeed, type ReviewBack } from '../lib/actions';
 import { useSort } from '../lib/useSort';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
@@ -213,12 +213,12 @@ export default function WorksheetDetail() {
       toast('已退回给维修员');
     } finally { setBusy(false); }
   };
-  const doReview = async (pass: boolean, back: 'mechanic' | 'clerk' = 'mechanic') => {
+  const doReview = async (pass: boolean, back: ReviewBack = 'mechanic') => {
     if (pass && !(await confirm({ title: `确认结案 ${ws.no}？`, body: '结案后工作表不能再修改，PDF 会存到 Google Drive。', ok: '确认结案' }))) return;
     if (!pass && !reviewNote.trim()) { toast('退回请写上原因'); return; }
     await review(ws, staff!, pass, reviewNote.trim(), back);
     setReviewNote('');
-    toast(pass ? '已结案' : back === 'clerk' ? '已退回给文员' : '已退回给维修员');
+    toast(pass ? '已结案' : `已退回给${REVIEW_BACK[back].label}`);
   };
   // 出场 / 拖车地点：离开输入栏就自动保存，没改就不存
   const saveSite = async () => {
@@ -346,6 +346,7 @@ export default function WorksheetDetail() {
           <div className="col" style={{ gap: 8 }}>
             <button className="btn" type="button" onClick={() => doReview(true)}><Icon name="check" />检查通过，结案</button>
             <button className="btn ghost" type="button" onClick={() => doReview(false, 'mechanic')}>退回维修员</button>
+            <button className="btn ghost" type="button" onClick={() => doReview(false, 'warehouse')}>退回货仓</button>
             <button className="btn ghost" type="button" onClick={() => doReview(false, 'clerk')}>退回文员</button>
           </div>
         </>
@@ -572,7 +573,7 @@ export default function WorksheetDetail() {
                 {logShown > 5 && <button type="button" className="btn ghost sm" onClick={() => setLogShown(5)}><Icon name="up" />收起</button>}
               </div>
             )}
-            {ws.review && <div className="sub small"><b>检查结果：</b>{ws.review.result === 'pass' ? '通过' : ws.review.to === 'clerk' ? '退回文员' : '退回维修员'}{ws.review.note ? ` · ${ws.review.note}` : ''} · {ws.review.by}</div>}
+            {ws.review && <div className="sub small"><b>检查结果：</b>{ws.review.result === 'pass' ? '通过' : `退回${REVIEW_BACK[ws.review.to || 'mechanic'].label}`}{ws.review.note ? ` · ${ws.review.note}` : ''} · {ws.review.by}</div>}
           </section>
         </div>
 
