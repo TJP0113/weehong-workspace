@@ -16,7 +16,8 @@ import { store, useCollection, useDoc } from '../lib/store';
 import type { Inspection, InspFile, Worksheet } from '../lib/types';
 import { fmtDate, fmtMD, fmtTime, statusOf } from '../lib/utils';
 import { BILL_FIELDS, fmtRM, InspActions } from './Inspections';
-import { printBillSlip } from '../lib/billSlip';
+import { billSlipPng, billSlipText, printBillSlip } from '../lib/billSlip';
+import { shareOut } from '../lib/share';
 
 interface S { k: 'done' | 'fail' | 'cur' | ''; title: string; who: string; note?: string; when?: string; ws?: Worksheet; files?: InspFile[] }
 const READY = ['repaired', 'clerk', 'review', 'closed'];
@@ -27,9 +28,19 @@ export default function InspectionDetail() {
   const wss = useCollection<Worksheet>(i?.plate ? 'worksheets' : null, { where: [['plate', '==', i?.plate || '']] });
   const { can, statuses } = useApp();
   const [edit, setEdit] = useState(false);
+  const { toast } = useUi();
+  const [sharing, setSharing] = useState(false);
   if (i === undefined || !wss) return <Loading />;
   if (i === null) return <Empty title="找不到这笔验车" action={<Link className="btn ghost sm" to="/inspections">回到验车服务</Link>} />;
 
+  const shareBill = async () => {
+    if (!i.billing) return;
+    setSharing(true);
+    const r = await shareOut({ title: `收费单 ${i.plate}`, text: billSlipText(i), file: await billSlipPng(i).catch(() => null) });
+    setSharing(false);
+    if (r === 'copied') toast('这台装置不能直接分享，已复制收费单文字，可以贴到 WhatsApp');
+    else if (r === 'failed') toast('分享失败，请改用「导出单据」', undefined, 'error');
+  };
   const s = stageOf(i);
   const idx = stageIdx(s);
   const hist = i.history || [];
@@ -136,7 +147,10 @@ export default function InspectionDetail() {
             <section className="card" aria-labelledby="bill-h">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <h2 id="bill-h">收费资料</h2>
-                <button className="btn ghost sm" type="button" onClick={() => printBillSlip(i)}><Icon name="print" size={15} />导出单据</button>
+                <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  <button className="btn ghost sm" type="button" disabled={sharing} onClick={shareBill}><Icon name="share" size={15} />分享单据</button>
+                  <button className="btn ghost sm" type="button" onClick={() => printBillSlip(i)}><Icon name="print" size={15} />导出单据</button>
+                </span>
               </div>
               <dl className="kv">
                 {BILL_FIELDS.map(([k, l]) => { const n = (i.billing as any)[k]; return typeof n === 'number' ? <div key={k}><dt>{l}{k === 'other' && i.billing!.otherNote ? `（${i.billing!.otherNote}）` : ''}</dt><dd className="num">{fmtRM(n)}</dd></div> : null; })}

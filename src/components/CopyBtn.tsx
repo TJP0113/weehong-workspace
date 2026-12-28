@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { useUi } from './ui';
 
-async function copyText(t: string) {
+export async function copyText(t: string) {
   try { await navigator.clipboard.writeText(t); return true; } catch { /* 旧浏览器或没有权限，改用下面的方法 */ }
   const ta = document.createElement('textarea');
   ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
