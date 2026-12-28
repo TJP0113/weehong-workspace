@@ -1750,5 +1750,19 @@
   "退回货仓": ["Return to store", "Pulangkan kepada stor"],
   "退回货仓：{0}": ["Returned to store: {0}", "Dipulangkan kepada stor: {0}"],
   "已退回给货仓": ["Returned to the store", "Dipulangkan kepada stor"],
-  "维修员、货仓或文员": ["Mechanic, store or clerk", "Mekanik, stor atau kerani"]
+  "维修员、货仓或文员": ["Mechanic, store or clerk", "Mekanik, stor atau kerani"],
+  "旧": ["Used", "Terpakai"],
+  "全新": ["Brand new", "Baharu"],
+  "二手": ["Second-hand", "Terpakai"],
+  "翻新": ["Reconditioned", "Dibaik pulih"],
+  "原装": ["Genuine", "Tulen"],
+  "副厂": ["Aftermarket", "Bukan tulen"],
+  "内": ["Inner", "Dalam"],
+  "外": ["Outer", "Luar"],
+  "中": ["Middle", "Tengah"],
+  "中间": ["Middle", "Tengah"],
+  "左前": ["Front LH", "Depan kiri"],
+  "左后": ["Rear LH", "Belakang kiri"],
+  "右前": ["Front RH", "Depan kanan"],
+  "右后": ["Rear RH", "Belakang kanan"]
 }
