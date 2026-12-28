@@ -32,7 +32,7 @@ export const NOTIFY_DEFS: NotifyDef[] = [
   { key: 'ws.repaired', group: '工作表', label: '维修完成，请检查', to: '管理员、货仓管理员', vars: [...W, '操作的人', '状态'], title: '{工作表号} 维修完成，请检查工作表', body: '{操作的人} 把状态改为「{状态}」· {顾客} {车牌}' },
   { key: 'ws.checked', group: '工作表', label: '检查完毕，可以开单', to: '文员', vars: [...W, '操作的人'], title: '{工作表号} 已检查完毕，可以开单', body: '{操作的人} 确认 · {顾客} {车牌}' },
   { key: 'ws.status', group: '工作表', label: '其他状态改变（轮到你处理）', to: '下一步负责的人', vars: [...W, '操作的人', '状态'], title: '{工作表号} 轮到你处理', body: '{操作的人} 把状态改为「{状态}」· {顾客} {车牌}' },
-  { key: 'ws.returned', group: '工作表', label: '被退回', to: '维修员或文员', vars: [...W, '操作的人', '原因'], title: '{工作表号} 被退回', body: '{原因}' },
+  { key: 'ws.returned', group: '工作表', label: '被退回', to: '维修员、货仓或文员', vars: [...W, '操作的人', '原因'], title: '{工作表号} 被退回', body: '{原因}' },
   { key: 'ws.urgent', group: '工作表', label: '标为紧急', to: '这张单的维修员、管理员', vars: [...W, '操作的人'], title: '紧急：{工作表号} {车牌}', body: '{操作的人} 标为紧急 · {顾客}' },
   { key: 'ws.lighting', group: '工作表', label: '检查后要换零件（CHECK LIGHTING）', to: '货仓管理员', vars: [...W, '项目'], title: '{工作表号} 需要更换零件', body: '{项目} 有坏的 · {车牌} · 请向维修员确认后加入零件并准备' },
   { key: 'parts.short', group: '零件', label: '零件不足，需要订货', to: '货仓管理员', vars: [...W, '零件'], title: '{工作表号} 零件不足，需要订货', body: '{零件} · {车牌} {顾客} · 备好后在工作表标为已备好' },

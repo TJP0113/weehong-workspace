@@ -1,7 +1,7 @@
-/* 验车顾客名单：Excel 上传车牌和到期日；到期前 3 个礼拜（21 天），管理员可以用 WhatsApp 通知顾客，通知后自动进入验车流程。 */
+/* 验车顾客名单：Excel 上传车牌和到期日；到期前 3 个礼拜（21 天），管理员可以用 WhatsApp 通知顾客，通知后自动进入验车流程。还没到 21 天的也可以随时通知或直接预约。 */
 import { useEffect, useRef, useState } from 'react';
 import { inspWords } from '../lib/searchWords';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
 import { DarkZone, DSearch, DSeg, FSelect, Pager, useIsPhone, usePaged } from '../components/glass';
@@ -17,8 +17,11 @@ import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPh
 import { CustomerInput } from '../components/CustomerInput';
 import { plateAlt, qFleetDue, qWords, upperPrefix, useDebounced } from '../lib/queries';
 import type { Customer, Inspection } from '../lib/types';
-import { addDays, daysBetween, fmtDate, fmtMD, fmtTime, includesAny, now, today } from '../lib/utils';
+import { daysBetween, fmtDate, fmtMD, fmtTime, includesAny, now, today } from '../lib/utils';
 import { WhatsAppDialog } from './Inspections';
+
+/** 搜索时每种查法最多读几辆；合并、排序后才分页 */
+const FOUND_MAX = 200;
 
 type F = 'due' | 'all' | 'flow';
 
@@ -26,6 +29,7 @@ type F = 'due' | 'all' | 'flow';
 export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JSX.Element }) {
   const { role, can, staff } = useApp();
   const { toast, confirm } = useUi();
+  const nav = useNavigate();
   const [f, setF] = useState<F>('due');
   const [params, setParams] = useSearchParams();
   const [upload, setUploadRaw] = useState(params.get('upload') === '1');
@@ -48,18 +52,30 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const thisYear = Number(today().slice(0, 4));
   const yy = year || (month ? String(thisYear) : '');
   const range = yy ? (month ? [`${yy}-${month}-01`, Number(month) === 12 ? `${Number(yy) + 1}-01-01` : `${yy}-${String(Number(month) + 1).padStart(2, '0')}-01`] : [`${yy}-01-01`, `${Number(yy) + 1}-01-01`]) : null;
-  const allRows = useCollection<FleetCar>(f === 'all' ? 'inspFleet' : null, range ? { where: [['expiry', '>=', range[0]], ['expiry', '<', range[1]]], orderBy: ['expiry', 'asc'], limit: 600 } : dq ? { where: upperPrefix('plate', dq), orderBy: ['plate', 'asc'], limit: 10 * more } : { orderBy: ['expiry', 'asc'], limit: 10 * more });
+  const sorter = useSort<FleetCar>('insp-fleet', [
+    { k: 'expiry', l: '到期日', v: (c) => c.expiry },
+    { k: 'plate', l: '车牌', v: (c) => c.plate },
+    { k: 'customer', l: '顾客', v: (c) => c.customer },
+    { k: 'model', l: '车型', v: (c) => c.model },
+    { k: 'notified', l: '最近通知', v: (c) => (c.notified?.length ? c.notified[c.notified.length - 1].at : ''), dir: 'desc' },
+  ]);
+  // 全部名单一页一页读时，次序一定要由资料库排：先读前 N 辆再在画面倒过来排，每一页都会是同一批车。
+  // 到期日、车牌每辆都有，资料库可以直接排；其他栏位（可能空白、大小写不一）读整份名单排好再分页。
+  const sortKey = sorter.sort?.k || 'expiry';
+  const dbSort = sortKey === 'expiry' || sortKey === 'plate';
+  const loadMode = f === 'all' && !range && !dq && dbSort;
+  const allRows = useCollection<FleetCar>(f === 'all' ? 'inspFleet' : null, range ? { where: [['expiry', '>=', range[0]], ['expiry', '<', range[1]]], orderBy: ['expiry', 'asc'], limit: 600 } : dq ? { where: upperPrefix('plate', dq), orderBy: ['plate', 'asc'], limit: FOUND_MAX } : loadMode ? { orderBy: [sortKey, sorter.sort?.dir || 'asc'], limit: 10 * more } : { orderBy: ['expiry', 'asc'] });
   // 全部名单里搜索：资料库只能比对开头，所以车牌、顾客、电话各查一次再合并（以前只查车牌，打顾客名字找不到）
   const byText = f === 'all' && !range && !!dq;
-  const custRows = useCollection<FleetCar>(byText ? 'inspFleet' : null, { where: upperPrefix('customer', dq), orderBy: ['customer', 'asc'], limit: 10 * more });
+  const custRows = useCollection<FleetCar>(byText ? 'inspFleet' : null, { where: upperPrefix('customer', dq), orderBy: ['customer', 'asc'], limit: FOUND_MAX });
   // 导入的 Excel 不一定是全大写：再查一次「每个字首大写」（Ezen Engineering）
   const titleQ = dq.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
-  const custRows2 = useCollection<FleetCar>(byText && titleQ !== dq.toUpperCase() ? 'inspFleet' : null, { where: [['customer', '>=', titleQ], ['customer', '<=', `${titleQ}\uf8ff`]], orderBy: ['customer', 'asc'], limit: 10 * more });
-  const phoneRows = useCollection<FleetCar>(byText && /^[\d+]/.test(dq) ? 'inspFleet' : null, { where: [['phone', '>=', dq], ['phone', '<=', `${dq}\uf8ff`]], orderBy: ['phone', 'asc'], limit: 10 * more });
+  const custRows2 = useCollection<FleetCar>(byText && titleQ !== dq.toUpperCase() ? 'inspFleet' : null, { where: [['customer', '>=', titleQ], ['customer', '<=', `${titleQ}\uf8ff`]], orderBy: ['customer', 'asc'], limit: FOUND_MAX });
+  const phoneRows = useCollection<FleetCar>(byText && /^[\d+]/.test(dq) ? 'inspFleet' : null, { where: [['phone', '>=', dq], ['phone', '<=', `${dq}\uf8ff`]], orderBy: ['phone', 'asc'], limit: FOUND_MAX });
   // 车牌另一种写法（JWA6889 ↔ JWA 6889）、名字中间的字、只打车牌号码（6889）
   const alt = byText ? plateAlt(dq) : '';
-  const altRows = useCollection<FleetCar>(alt ? 'inspFleet' : null, { where: upperPrefix('plate', alt), orderBy: ['plate', 'asc'], limit: 10 * more });
-  const wq = byText ? qWords(dq, 20 * more) : null;
+  const altRows = useCollection<FleetCar>(alt ? 'inspFleet' : null, { where: upperPrefix('plate', alt), orderBy: ['plate', 'asc'], limit: FOUND_MAX });
+  const wq = byText ? qWords(dq, FOUND_MAX) : null;
   const wordRows = useCollection<FleetCar>(wq ? 'inspFleet' : null, wq || {});
   const allFound = byText ? (allRows && custRows ? [...new Map([...allRows, ...custRows, ...(custRows2 || []), ...(phoneRows || []), ...(altRows || []), ...(wordRows || []).filter((c) => includesAny([c.plate, c.customer, c.phone, c.model], dq))].map((c) => [c.id, c])).values()] : null) : allRows;
   // 上传完、加一辆完都重新数一次（不然要等一分钟才更新）
@@ -74,20 +90,14 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const due = dueCars(dueRows || [], insp);
   const inRange = (c: FleetCar) => !range || (c.expiry >= range[0] && c.expiry < range[1]);
   const list = (f === 'due' ? due : f === 'flow' ? all.filter((c) => activeOf(c)) : all).filter((c) => inRange(c) && ((f === 'all' && !range) || includesAny([c.plate, c.customer, c.phone, c.model], q)));
-  const sorter = useSort<FleetCar>('insp-fleet', [
-    { k: 'expiry', l: '到期日', v: (c) => c.expiry },
-    { k: 'plate', l: '车牌', v: (c) => c.plate },
-    { k: 'customer', l: '顾客', v: (c) => c.customer },
-    { k: 'model', l: '车型', v: (c) => c.model },
-    { k: 'notified', l: '最近通知', v: (c) => (c.notified?.length ? c.notified[c.notified.length - 1].at : ''), dir: 'desc' },
-  ]);
   const sortedList = sorter.apply(list);
   const { shown: paged, pager, more: moreBtn, reset: resetPaged } = usePaged(sortedList, 10, '辆');
   const reset = () => { resetPaged(); setMore(1); };
-  const loadMode = f === 'all' && !range;
-  const shown = loadMode ? sortedList.slice((more - 1) * 10, more * 10) : paged;
+  // 换排序方式或方向（下拉、箭头、表头都算）就回到第一页
+  useEffect(() => { reset(); }, [sorter.sort?.k, sorter.sort?.dir]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = loadMode ? list.slice((more - 1) * 10, more * 10) : paged;
   // 名单数目一分钟才更新一次（刚导入完可能还是旧数字）：这一页读满了就一定还有下一页
-  const loadPages = Math.max(more, Math.max(allRows?.length || 0, custRows?.length || 0, custRows2?.length || 0, phoneRows?.length || 0) >= 10 * more ? more + 1 : more, dq ? 1 : Math.ceil((total || 0) / 10));
+  const loadPages = Math.max(more, (allRows?.length || 0) >= 10 * more ? more + 1 : more, Math.ceil((total || 0) / 10));
   // whoever handles inspections (admins and clerks by default) sends the WhatsApp
   const isAdmin = can('inspection.edit');
   // 全局搜索点进来：?view=fleet&car=JWA6889 直接打开这辆车
@@ -109,15 +119,30 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
     const left = daysBetween(t0, c.expiry);
     const act = activeOf(c);
     const last = c.notified?.length ? c.notified[c.notified.length - 1] : null;
-    return act ? `流程中 · ${stageLabel(act)}` : c.cancelledFor && c.cancelledFor === c.expiry ? '这次验车已取消' : last ? `已通知 ${fmtMD(last.at)}` : left <= NOTIFY_DAYS ? (isAdmin ? '待通知' : '等文员 / 管理员通知') : `${fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可通知`;
+    return act ? `流程中 · ${stageLabel(act)}` : c.cancelledFor && c.cancelledFor === c.expiry ? '这次验车已取消' : last ? `已通知 ${fmtMD(last.at)}` : left <= NOTIFY_DAYS ? (isAdmin ? '待通知' : '等文员 / 管理员通知') : '可提前预约';
   };
 
+  // 加进验车流程，从「预约验车」那一步开始；不管还有多久到期都可以（21 天只是提醒的时间，不是限制）
+  const enterFlow = async (c: FleetCar, phone: string, notified: FleetCar['notified'] = []) =>
+    store.add('inspections', { plate: c.plate, customer: c.customer, words: inspWords({ ...c, phone }), customerCode: c.customerCode || await customerCodeOf(c.customer), model: c.model || '', phone, expiry: c.expiry, date: '', place: '', result: 'unbooked', stage: 'book', note: '', attempt: 1, history: [], notified, createdAt: now() });
   const sent = (c: FleetCar) => async (kind: string, phone: string) => {
     const mark = { at: now(), by: staff!.name, kind };
-    const id = await store.add('inspections', { plate: c.plate, customer: c.customer, words: inspWords({ ...c, phone }), customerCode: c.customerCode || await customerCodeOf(c.customer), model: c.model || '', phone, expiry: c.expiry, date: '', place: '', result: 'unbooked', stage: 'book', note: '', attempt: 1, history: [], notified: [mark], createdAt: now() });
+    await enterFlow(c, phone, [mark]);
     await store.update(`inspFleet/${c.id}`, { phone, notified: [...(c.notified || []), mark], updatedAt: now() });
     toast(`已通知 ${c.plate}，已加入验车流程（等顾客确认日期）`);
-    return void id;
+  };
+  // 顾客自己来约：不用先发 WhatsApp，直接打开这辆车的流程填日期
+  const booking = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const book = async (c: FleetCar) => {
+    if (booking.current) return;
+    booking.current = true; setBusy(true);
+    try {
+      const id = await enterFlow(c, c.phone || '');
+      toast(`${c.plate} 已加入验车流程，下一步：记录顾客要的日期`);
+      nav(`/inspections/${id}`);
+    } catch (e: any) { toast(e?.message || '没有保存成功，请再试一次'); }
+    booking.current = false; setBusy(false);
   };
   const template = () => {
     const a = document.createElement('a');
@@ -168,8 +193,12 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
             </>}
             foot={<>
               {act ? <Link className="btn" to={`/inspections/${act.id}`}>查看验车流程</Link>
-                : open && isAdmin ? <button className="btn" type="button" onClick={() => { setSel(null); setWa(c); }}><Icon name="bell" size={16} />WhatsApp 通知顾客</button>
-                  : open ? <span className="qnote">到期前 {NOTIFY_DAYS} 天内由文员 / 管理员 WhatsApp 通知</span> : <span className="qnote">{fmtMD(addDays(c.expiry, -NOTIFY_DAYS))} 起可以通知顾客</span>}
+                : isAdmin ? <>
+                  {/* 快到期的先通知顾客；还早的多半是顾客自己来约，所以预约排前面 */}
+                  {open && <button className="btn" type="button" onClick={() => { setSel(null); setWa(c); }}><Icon name="bell" size={16} />WhatsApp 通知顾客</button>}
+                  <button className={`btn ${open ? 'ghost' : ''}`} type="button" disabled={busy} onClick={() => book(c)}><Icon name="cal" size={16} />预约验车</button>
+                  {!open && <button className="btn ghost" type="button" onClick={() => { setSel(null); setWa(c); }}><Icon name="bell" size={16} />WhatsApp 通知顾客</button>}
+                </> : <span className="qnote">由文员 / 管理员通知顾客和预约</span>}
               {can('inspection.edit') && <button className="btn ghost" type="button" onClick={() => { setSel(null); setEdit(c); }}><Icon name="edit" size={16} />修改资料</button>}
               {can('inspection.edit') && <button className="btn ghost danger" type="button" onClick={() => removeCar(c)}><Icon name="trash" size={16} />删除</button>}
             </>}>

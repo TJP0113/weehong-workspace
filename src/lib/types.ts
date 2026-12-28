@@ -134,7 +134,7 @@ export interface Worksheet {
   photos?: { url: string; path: string; at: string; by: string; driveId?: string; purged?: boolean }[];
   /** 维修完成后，管理员或货仓管理员确认工作表检查完毕，文员才可以开单；回到维修完成时清除 */
   checked?: { by: string; name: string; at: string } | null;
-  review?: { result: 'pass' | 'reject'; note?: string; by: string; at: string; to?: 'mechanic' | 'clerk' };
+  review?: { result: 'pass' | 'reject'; note?: string; by: string; at: string; to?: 'mechanic' | 'warehouse' | 'clerk' };
   driveUrl?: string;
   archived?: boolean;
   archivedAt?: string;

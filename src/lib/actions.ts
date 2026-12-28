@@ -144,18 +144,23 @@ export async function confirmChecked(ws: Worksheet, staff: Staff) {
 /** 等管理员或货仓管理员确认检查完毕（文员这时还不能开单） */
 export const waitingCheck = (w: Pick<Worksheet, 'status' | 'checked'>) => w.status === 'repaired' && !w.checked;
 
-/** 管理员检查：通过就结案；退回时选退给维修员（回到维修中）或文员（回到文员处理中，例如单据有问题）。 */
-export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: string, back: 'mechanic' | 'clerk' = 'mechanic') {
+export type ReviewBack = 'mechanic' | 'warehouse' | 'clerk';
+/** 管理员检查退回给谁、回到哪个状态。退回货仓 = 回到「维修完成 · 待检查」，货仓处理好（例如零件漏写）再确认检查完毕。 */
+export const REVIEW_BACK: Record<ReviewBack, { label: string; status: string }> = {
+  mechanic: { label: '维修员', status: 'repairing' }, warehouse: { label: '货仓', status: 'repaired' }, clerk: { label: '文员', status: 'clerk' },
+};
+/** 管理员检查：通过就结案；不通过就退回给维修员、货仓或文员。 */
+export async function review(ws: Worksheet, staff: Staff, pass: boolean, note: string, back: ReviewBack = 'mechanic') {
   const t = now();
-  const to = pass ? 'closed' : back === 'clerk' ? 'clerk' : 'repairing';
-  await store.update(`worksheets/${ws.id}`, { status: to, statusSince: t, updatedAt: t, review: { result: pass ? 'pass' : 'reject', note, by: staff.name, at: t, ...(pass ? {} : { to: back }) }, ...(pass ? { archived: false } : {}) });
-  await store.add(`worksheets/${ws.id}/logs`, { from: ws.status, to, by: staff.id, byName: staff.name, at: t, note: pass ? '检查通过，结案' : `退回${back === 'clerk' ? '文员' : '维修员'}：${note}` });
+  const to = pass ? 'closed' : REVIEW_BACK[back].status;
+  await store.update(`worksheets/${ws.id}`, { status: to, statusSince: t, updatedAt: t, review: { result: pass ? 'pass' : 'reject', note, by: staff.name, at: t, ...(pass ? {} : { to: back }) }, ...(to === 'repaired' ? { checked: null } : {}), ...(pass ? { archived: false } : {}) });
+  await store.add(`worksheets/${ws.id}/logs`, { from: ws.status, to, by: staff.id, byName: staff.name, at: t, note: pass ? '检查通过，结案' : `退回${REVIEW_BACK[back].label}：${note}` });
   if (pass && ws.type === 'maintenance' && ws.machineCode) {
     const d = new Date(); d.setMonth(d.getMonth() + 1);
     await store.update(`machines/${ws.machineCode}`, { nextMaintenance: d.toISOString().slice(0, 10) });
   }
   if (!pass) {
-    const who: (string | { role: Role })[] = back === 'clerk' ? [{ role: 'clerk' }] : assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
+    const who: (string | { role: Role })[] = back !== 'mechanic' ? [{ role: back }] : assigneesOf(ws).length ? assigneesOf(ws) : [{ role: 'mechanic' }];
     await Promise.all(who.map((w) => notifyT(w, 'ws.returned', { ...wsVars(ws), 操作的人: staff.name, 原因: note || '管理员检查不通过' }, `/worksheets/${ws.id}`, 'red')));
   }
 }
