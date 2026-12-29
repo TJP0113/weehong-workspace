@@ -8,6 +8,54 @@ const ITEMS: [string, string][] = [['inspectionFee', '验车费'], ['receipt2', 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const rm = (n: number) => `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+function lines(i: Inspection) {
+  const b = i.billing!;
+  const lastTest = i.history?.length ? i.history[i.history.length - 1].date : i.date;
+  const info = ([['车牌', i.plate], ['顾客公司', i.customer], ['车型', i.model], ['验车日期', lastTest ? fmtDate(lastTest) : ''],
+    ['开单号码', i.invoiceNo], ['收费日期', fmtDate((i.invoicedAt || b.at).slice(0, 10))]] as [string, string | undefined][]).filter(([, v]) => v) as [string, string][];
+  const items = ITEMS.map(([k, l]) => [k, l, (b as any)[k]] as const).filter(([, , n]) => typeof n === 'number')
+    .map(([k, l, n]) => [t(l) + (k === 'other' && b.otherNote ? ` (${b.otherNote})` : ''), rm(n)] as [string, string]);
+  return { info: info.map(([k, v]) => [t(k), v] as [string, string]), items, total: rm(b.total || 0), by: b.by };
+}
+
+/** 分享用的文字版（WhatsApp 讯息） */
+export function billSlipText(i: Inspection) {
+  const L = lines(i);
+  return [`*${t('收费单')}*`, ...L.info.map(([k, v]) => `${k}: ${v}`), '', ...L.items.map(([k, v]) => `${k}  ${v}`), `*${t('合计')}  ${L.total}*`].join('\n');
+}
+
+/** 分享用的图片版：手机直接传给顾客，打开就看到 */
+export async function billSlipPng(i: Inspection): Promise<File | null> {
+  const L = lines(i);
+  const W = 1080, P = 72, S = 2;
+  const font = (w: number, px: number) => `${w} ${px}px -apple-system, "Segoe UI", Roboto, "Noto Sans SC", "PingFang SC", sans-serif`;
+  const H = P + 70 + Math.ceil(L.info.length / 2) * 96 + 70 + L.items.length * 76 + 110 + 80 + P;
+  const c = document.createElement('canvas'); c.width = W * S; c.height = H * S;
+  const g = c.getContext('2d'); if (!g) return null;
+  g.scale(S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.textBaseline = 'alphabetic';
+  let y = P + 40;
+  g.fillStyle = '#111'; g.font = font(700, 44); g.fillText(t('收费单'), P, y); y += 60;
+  const colW = (W - P * 2 - 40) / 2;
+  L.info.forEach(([k, v], n) => {
+    const x = P + (n % 2) * (colW + 40), yy = y + Math.floor(n / 2) * 96;
+    g.fillStyle = '#666'; g.font = font(400, 24); g.fillText(k, x, yy + 28);
+    g.fillStyle = '#111'; g.font = font(600, 32); g.fillText(v, x, yy + 70, colW);
+  });
+  y += Math.ceil(L.info.length / 2) * 96 + 30;
+  g.fillStyle = '#666'; g.font = font(400, 24); g.fillText(t('项目'), P, y); g.textAlign = 'right'; g.fillText(t('金额'), W - P, y); g.textAlign = 'left';
+  y += 16; g.fillStyle = '#111'; g.fillRect(P, y, W - P * 2, 2); y += 24;
+  L.items.forEach(([k, v]) => {
+    g.fillStyle = '#111'; g.font = font(400, 32); g.fillText(k, P, y + 30, W - P * 2 - 260);
+    g.textAlign = 'right'; g.fillText(v, W - P, y + 30); g.textAlign = 'left';
+    y += 76; g.fillStyle = '#ddd'; g.fillRect(P, y - 22, W - P * 2, 1);
+  });
+  g.fillStyle = '#111'; g.fillRect(P, y - 22, W - P * 2, 4);
+  g.font = font(700, 38); g.fillText(t('合计'), P, y + 44); g.textAlign = 'right'; g.fillText(L.total, W - P, y + 44); g.textAlign = 'left';
+  y += 130; g.fillStyle = '#666'; g.font = font(400, 24); g.fillText(`${t('经手人')}: ${L.by}`, P, y);
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'));
+  return blob ? new File([blob], `${t('收费单')}-${(i.plate || '').replace(/\s+/g, '')}.png`, { type: 'image/png' }) : null;
+}
+
 export function billSlipHtml(i: Inspection) {
   const b = i.billing!;
   const lastTest = i.history?.length ? i.history[i.history.length - 1].date : i.date;

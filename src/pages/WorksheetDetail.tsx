@@ -24,6 +24,8 @@ import { checkEntriesFor, TPL_GROUPS, tplGroupsFor } from '../lib/partTemplates'
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
+import { shareOut } from '../lib/share';
+import { tr } from '../lib/autoTranslate';
 import { HeroVehicle } from '../components/TruckArt';
 import { RemarkField } from '../components/RemarkField';
 import { CopyBtn } from '../components/CopyBtn';
@@ -370,6 +372,14 @@ export default function WorksheetDetail() {
     </div>
   );
 
+  // 分享给同事：工作表号、车牌、状态 + 链接（对方要登录才看得到）
+  const shareWs = async () => {
+    const text = [`${tr('工作表')} ${ws.no}`, [ws.plate, ws.customer, ws.model].filter(Boolean).join(' · '), `${tr('状态')}: ${tr(s.label)}`].filter(Boolean).join('\n');
+    const r = await shareOut({ title: `${tr('工作表')} ${ws.no}`, text, url: `${location.origin}/worksheets/${ws.id}` });
+    if (r === 'copied') toast('已复制工作表链接，可以贴到 WhatsApp');
+    else if (r === 'failed') toast('分享失败，请复制网址', undefined, 'error');
+  };
+
   return (
     <>
       <div className="wshead noprint">
@@ -391,6 +401,7 @@ export default function WorksheetDetail() {
           <summary className="iconbtn" aria-label="更多操作"><Icon name="more" stroke={3.4} size={20} /></summary>
           <div className="menu" onClick={(e) => { (e.currentTarget.parentElement as HTMLDetailsElement).open = false; }}>
             <UrgentButton w={ws} />
+            <button className="btn ghost sm" type="button" onClick={shareWs}><Icon name="share" />分享工作表</button>
             <a className="btn ghost sm" href={`/worksheets/${ws.id}/print`} onClick={(e) => { e.preventDefault(); nav(`/worksheets/${ws.id}/print`); }}><Icon name="print" />打印 / PDF</a>
             {ws.driveUrl && <a className="btn ghost sm" href={ws.driveUrl} target="_blank" rel="noreferrer"><Icon name="folder" />Google Drive 文件夹</a>}
             {role === 'admin' && <button className="btn ghost sm danger" type="button" onClick={() => setDeleting(true)}><Icon name="trash" />删除工作表</button>}
@@ -398,6 +409,7 @@ export default function WorksheetDetail() {
         </details>
         <span className="wsacts" style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
           <UrgentButton w={ws} className="gbtn" />
+          <button className="iconbtn" type="button" onClick={shareWs} aria-label="分享工作表" title="分享工作表"><Icon name="share" /></button>
           <a className="iconbtn" href={`/worksheets/${ws.id}/print`} onClick={(e) => { e.preventDefault(); nav(`/worksheets/${ws.id}/print`); }} aria-label="打印 / PDF" title="打印 / PDF"><Icon name="print" /></a>
           {ws.driveUrl && <a className="iconbtn" href={ws.driveUrl} target="_blank" rel="noreferrer" aria-label="Google Drive 文件夹" title="Google Drive 文件夹"><Icon name="folder" /></a>}
           {role === 'admin' && <button className="iconbtn danger" type="button" onClick={() => setDeleting(true)} aria-label="删除工作表" title="删除工作表"><Icon name="trash" /></button>}
