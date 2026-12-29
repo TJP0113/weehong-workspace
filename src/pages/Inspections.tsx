@@ -91,6 +91,8 @@ export function useInspectionActions() {
     },
     async arrived(i: Inspection) {
       await up(i, { receivedAt: today() });
+      // 货仓管理员自己按的：下一步就是他开工作表，不用再通知货仓
+      if (staff!.role === 'warehouse') { toast('已记录车辆送到厂，下一步：开保养工作表', () => up(i, { receivedAt: '' })); return; }
       await notifyT({ role: 'warehouse' }, 'insp.arrived', { 车牌: i.plate, 顾客: i.customer, 日期: fmtMD(i.date) }, `/worksheets/new?inspection=${i.id}`, 'amber');
       toast('已记录车辆送到厂，已提醒货仓管理员开保养工作表');
     },
@@ -220,7 +222,8 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   }
   if (s === 'service') {
     if (!arrived) {
-      if (edit) btns.push(<button key="ar" className={cls} type="button" onClick={() => act.arrived(i)}>车已送到厂</button>);
+      // 货仓管理员收车、开工作表：不用「登记验车」权限也可以按
+      if (edit || can('ws.create')) btns.push(<button key="ar" className={cls} type="button" onClick={() => act.arrived(i)}>车已送到厂</button>);
       else note('ar', `等顾客把车送到厂 · ${fmtMD(i.date)} 验车`);
     } else if (!cur) {
       if (can('ws.create')) btns.push(<Link key="ws" className={cls} to={`/worksheets/new?inspection=${i.id}`}>开{retest ? '维修' : '保养'}工作表</Link>);
