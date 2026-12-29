@@ -16,13 +16,13 @@ export interface NotifyDef {
   body: string;
 }
 
-/** 变数和预览用的示范资料 */
+/** 变数和预览用的示范资料。人打的资料（原因、行程、地点）用英文，哪种语言的画面看都不会夹中文；系统的字写中文，由翻译处理 */
 export const NOTIFY_SAMPLE: Record<string, string> = {
   工作表号: 'JS2612-51', 车牌: 'WYM 9508', 顾客: 'TNG SUPPLIES SDN BHD', 车型: 'HINO XZU414', 操作的人: 'FLORENCE', 状态: '维修完成',
-  原因: '刹车还有声', 紧急标记: '（紧急）', 零件: 'BRAKE PAD（前）、OIL FILTER', 零件进度: '零件都备好了', 项目: 'HEAD LAMP',
+  原因: 'BRAKE STILL NOISY', 紧急标记: '（紧急）', 零件: 'BRAKE PAD（前）、OIL FILTER', 零件进度: '零件都备好了', 项目: 'HEAD LAMP',
   订单号: 'RO-2026-031', 机械代号: 'EX-07', 机械名称: 'KOBELCO SK200', 新代号: 'EX-08', 日期: '22/12', 时间: '09:00',
-  起: '01/01/2027', 止: '31/01/2027', 计费: '月', 行程号: 'T-0012', 行程标题: '送货到士乃', 地点数: '3', 开单提示: '在工作表开单',
-  验车地点: 'PUSPAKOM 新山', 哪天: '明天', 保养方式: '派人到现场：士乃工地', 数量: '4', 事项: '张工作表待维修',
+  起: '01/01/2027', 止: '31/01/2027', 计费: '月', 行程号: 'T-0012', 行程标题: 'DELIVERY TO SENAI', 地点数: '3', 开单提示: '在工作表开单',
+  验车地点: 'PUSPAKOM JOHOR BAHRU', 哪天: '明天', 保养方式: '派人到现场：SENAI SITE', 数量: '4', 事项: '张工作表待维修',
 };
 
 const W = ['工作表号', '车牌', '顾客', '车型'];
@@ -147,13 +147,15 @@ export function templateIn(key: string, saved: NotifyTemplates | undefined, lang
 
 /** 系统自己产生的字（状态、进度…）才跟着语言翻译；顾客、原因、地点等人打的字保持原文。 */
 const SYSTEM_VARS = new Set(['状态', '紧急标记', '零件', '零件进度', '项目', '计费', '开单提示', '哪天', '保养方式', '事项']);
+/** 原因通常是人打的；没填时系统放的这句才翻译 */
+const isSystem = (k: string, v: string) => SYSTEM_VARS.has(k) || (k === '原因' && v === '管理员检查不通过');
 type Tr = (value: string, lang: 'en' | 'ms') => string;
 /** 管理员改过的句子本身是中文就整句保持中文，免得一句里中英混在一起 */
 const zhSentence = (tpl: string) => /[一-鿿]/.test(tpl.replace(/\{[^{}]+\}/g, ''));
 
 export function fillNotifyIn(tpl: string, vars: Record<string, string | number | null | undefined>, lang: NotifyLang, tr: Tr) {
   if (lang === 'zh' || zhSentence(tpl)) return fillNotify(tpl, vars);
-  return fillNotify(tpl, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === 'string' && SYSTEM_VARS.has(k) ? tr(v, lang) : v])));
+  return fillNotify(tpl, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === 'string' && isSystem(k, v) ? tr(v, lang) : v])));
 }
 
 export type NotifyI18n = Partial<Record<'en' | 'ms', NotifyText>>;

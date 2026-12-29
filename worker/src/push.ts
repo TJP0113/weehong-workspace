@@ -80,7 +80,10 @@ const DAILY: [string, string, string][] = [
 ];
 const trDaily = (v: string, lang: 'en' | 'ms') => {
   const s = v.trim(), d = DAILY.find(([zh]) => s.startsWith(zh));
-  return d ? d[lang === 'en' ? 1 : 2] + s.slice(d[0].length) : v;
+  if (!d) return v;
+  // 地点是系统预设的「公司场地 / 公司维修场」才翻译
+  const rest = s.slice(d[0].length).replace('公司维修场', lang === 'en' ? 'Company workshop' : 'Bengkel syarikat').replace('公司场地', lang === 'en' ? 'Company yard' : 'Halaman syarikat');
+  return d[lang === 'en' ? 1 : 2] + rest;
 };
 /** 用「设置 · 通知内容」的范本（和前端同一份 notifyTemplates.ts） */
 const noteT = (env: Env, tpl: NotifyTemplates, to: string, key: string, vars: Record<string, any>, href: string, tone: string, kind: string) => {
