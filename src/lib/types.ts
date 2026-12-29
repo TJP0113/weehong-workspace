@@ -393,6 +393,8 @@ export interface AppNotification {
   to: string; // email or role:xxx
   title: string;
   body?: string;
+  /** 其他语言的文字（状态等跟着收件人的语言） */
+  i18n?: { en?: { title: string; body: string }; ms?: { title: string; body: string } };
   href?: string;
   tone?: Tone;
   createdAt: string;

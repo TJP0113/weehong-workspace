@@ -2,7 +2,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
-import { NOTIFY_DEFS, NOTIFY_SAMPLE, fillNotify, type NotifyDef, type NotifyTemplates } from '../../lib/notifyTemplates';
+import { NOTIFY_DEFS, NOTIFY_SAMPLE, fillNotifyIn, showTags, storeTags, tagLabel, type NotifyDef, type NotifyTemplates } from '../../lib/notifyTemplates';
+import { tr } from '../../lib/autoTranslate';
+import { usePrefs } from '../../lib/prefs';
 import { store } from '../../lib/store';
 
 const GROUPS = [...new Set(NOTIFY_DEFS.map((d) => d.group))];
@@ -10,6 +12,7 @@ const GROUPS = [...new Set(NOTIFY_DEFS.map((d) => d.group))];
 export function NotifyTemplatesCard() {
   const { general, can } = useApp();
   const { toast } = useUi();
+  const [{ lang }] = usePrefs();
   const edit = can('settings.edit');
   const [all, setAll] = useState<NotifyTemplates>(() => ({ ...(general.notifyTemplates || {}) }));
   const [group, setGroup] = useState<NotifyDef['group']>('工作表');
@@ -20,20 +23,22 @@ export function NotifyTemplatesCard() {
   const tRef = useRef<HTMLInputElement>(null);
   const bRef = useRef<HTMLTextAreaElement>(null);
 
+  // 存的是 {状态}，栏位里按画面语言显示成 {Status}
   const def = NOTIFY_DEFS.find((d) => d.key === key)!;
-  const title = all[key]?.title ?? def.title;
-  const body = all[key]?.body ?? def.body;
+  const title = all[key]?.title ?? def.title, titleShown = showTags(title, lang);
+  const body = all[key]?.body ?? def.body, bodyShown = showTags(body, lang);
   const isCustom = (d: NotifyDef) => { const s = all[d.key]; return !!s && ((s.title ?? d.title) !== d.title || (s.body ?? d.body) !== d.body); };
   const dirty = useMemo(() => JSON.stringify(clean(all)) !== JSON.stringify(clean(general.notifyTemplates || {})), [all, general.notifyTemplates]);
-  const set = (part: 'title' | 'body', v: string) => setAll((a) => ({ ...a, [key]: { title, body, [part]: v } }));
+  const set = (part: 'title' | 'body', v: string) => setAll((a) => ({ ...a, [key]: { title, body, [part]: storeTags(v, lang) } }));
 
   const insert = (tag: string) => {
     const part = focus.current;
     const el = part === 'title' ? tRef.current : bRef.current;
-    const cur = part === 'title' ? title : body;
+    const cur = part === 'title' ? titleShown : bodyShown;
     const at = el?.selectionStart ?? cur.length, end = el?.selectionEnd ?? cur.length;
-    set(part, cur.slice(0, at) + `{${tag}}` + cur.slice(end));
-    requestAnimationFrame(() => { if (el) { el.focus(); const p = at + tag.length + 2; el.setSelectionRange(p, p); } });
+    const label = tagLabel(tag, lang);
+    set(part, cur.slice(0, at) + `{${label}}` + cur.slice(end));
+    requestAnimationFrame(() => { if (el) { el.focus(); const p = at + label.length + 2; el.setSelectionRange(p, p); } });
   };
   const pick = (d: NotifyDef) => setKey(d.key);
   const pickGroup = (g: NotifyDef['group']) => { setGroup(g); setKey(NOTIFY_DEFS.find((d) => d.group === g)!.key); };
@@ -49,15 +54,15 @@ export function NotifyTemplatesCard() {
     setBusy(false);
   };
 
-  const pvTitle = fillNotify(title, NOTIFY_SAMPLE) || fillNotify(def.title, NOTIFY_SAMPLE);
-  const pvBody = fillNotify(body, NOTIFY_SAMPLE);
+  const pvTitle = fillNotifyIn(title, NOTIFY_SAMPLE, lang, tr) || fillNotifyIn(def.title, NOTIFY_SAMPLE, lang, tr);
+  const pvBody = fillNotifyIn(body, NOTIFY_SAMPLE, lang, tr);
   const items = NOTIFY_DEFS.filter((d) => d.group === group);
 
   return (
     <section className="card">
       <div className="col" style={{ gap: 4 }}>
         <h2>通知内容</h2>
-        <span className="k">手机和电脑弹出的通知用这里的文字。{'{车牌}'} 这样的资料会自动换成真的内容，没有资料就省略。</span>
+        <span className="k">手机和电脑弹出的通知用这里的文字。大括号里的资料会自动换成真的内容，没有资料就省略；状态等系统文字跟着收件人的语言。</span>
       </div>
       <div className="field"><span className="lbl">类别</span>
         <div className="seg" role="tablist" aria-label="类别">{GROUPS.map((g) => <button key={g} type="button" role="tab" aria-selected={group === g} className={group === g ? 'on' : ''} onClick={() => pickGroup(g)}>{g}{NOTIFY_DEFS.some((d) => d.group === g && isCustom(d)) ? ' •' : ''}</button>)}</div>
@@ -73,21 +78,21 @@ export function NotifyTemplatesCard() {
       <div className="ntedit">
         <div className="field">
           <label htmlFor="nt-title">标题</label>
-          <input id="nt-title" ref={tRef} data-nocaps className="input" disabled={!edit} value={title} onFocus={() => { focus.current = 'title'; }} onChange={(e) => set('title', e.target.value)} />
+          <input id="nt-title" ref={tRef} data-nocaps className="input" disabled={!edit} value={titleShown} onFocus={() => { focus.current = 'title'; }} onChange={(e) => set('title', e.target.value)} />
         </div>
         <div className="field">
           <label htmlFor="nt-body">内文</label>
-          <textarea id="nt-body" ref={bRef} data-nocaps className="input" rows={3} disabled={!edit} value={body} onFocus={() => { focus.current = 'body'; }} onChange={(e) => set('body', e.target.value)} />
+          <textarea id="nt-body" ref={bRef} data-nocaps className="input" rows={3} disabled={!edit} value={bodyShown} onFocus={() => { focus.current = 'body'; }} onChange={(e) => set('body', e.target.value)} />
         </div>
         {edit && <div className="chips" role="group" aria-label="插入资料">
           <span className="small muted">插入到游标位置：</span>
-          {def.vars.map((v) => <button key={v} type="button" className="btn ghost sm" onMouseDown={(e) => e.preventDefault()} onClick={() => insert(v)}>{v}</button>)}
+          {def.vars.map((v) => <button key={v} type="button" className="btn ghost sm notranslate" translate="no" onMouseDown={(e) => e.preventDefault()} onClick={() => insert(v)}>{tagLabel(v, lang)}</button>)}
         </div>}
         <div className="field"><span className="lbl">预览（示范资料）</span>
           <div className="ntpreview notranslate" translate="no" aria-live="polite">
             <img src="/icon-192.png" alt="" width={38} height={38} />
             <div className="ntpv-txt"><b>{pvTitle}</b>{pvBody && <span>{pvBody}</span>}</div>
-            <span className="ntpv-time">现在</span>
+            <span className="ntpv-time">{tr('现在', lang)}</span>
           </div>
         </div>
       </div>

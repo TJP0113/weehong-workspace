@@ -17,6 +17,8 @@ import { qFleetDue, qInspActive } from '../lib/queries';
 import { expiryLeft, failedBefore, stageLabel, stageOf } from '../lib/inspection';
 import { dueCars } from '../lib/fleet';
 import { enablePush } from '../lib/notify';
+import { noteText } from '../lib/notifyTemplates';
+import { getPrefs } from '../lib/prefs';
 import { store, useCollection, useCount } from '../lib/store';
 import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type AppNotification, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
 import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today, inShopDays } from '../lib/utils';
@@ -63,7 +65,7 @@ export default function Home() {
   ]);
   const noteSort = useSort<AppNotification>('home-notes', [
     { k: 'time', l: '时间', v: (n) => n.createdAt, dir: 'desc' },
-    { k: 'title', l: '通知', v: (n) => n.title },
+    { k: 'title', l: '通知', v: (n) => noteText(n, getPrefs().lang).title },
     { k: 'unread', l: '未读在前', v: (n) => ((n.readBy || []).includes(staff?.id || '') ? 1 : 0) },
   ]);
   const [selId, setSelId] = useState<string | null>(null);
@@ -283,8 +285,8 @@ export default function Home() {
               <Rows rows={noteSort.apply(notes)} label="通知" sort={noteSort.sort} onSort={noteSort.choose} onOpen={(n) => { setSelNote(n.id); if (!(n.readBy || []).includes(staff!.id)) store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] }); }}
                 tone={(n) => ((n.readBy || []).includes(staff!.id) ? 'dim' : '')}
                 cols={[
-                  { h: '通知', w: 'minmax(200px, 1.4fr)', m: 'main', sk: 'title', c: (n) => <Dot tone={n.tone || 'grey'}><b style={{ fontWeight: (n.readBy || []).includes(staff!.id) ? 500 : 700 }}>{n.title}</b></Dot> },
-                  { h: '内容', w: 'minmax(200px, 2fr)', cls: 'k', c: (n) => n.body || '—' },
+                  { h: '通知', w: 'minmax(200px, 1.4fr)', m: 'main', sk: 'title', c: (n) => <Dot tone={n.tone || 'grey'}><b style={{ fontWeight: (n.readBy || []).includes(staff!.id) ? 500 : 700 }}>{noteText(n, getPrefs().lang).title}</b></Dot> },
+                  { h: '内容', w: 'minmax(200px, 2fr)', cls: 'k', c: (n) => noteText(n, getPrefs().lang).body || '—' },
                   { h: '时间', w: '110px', m: 'side', cls: 'k', sk: 'time', c: (n) => fmtTime(n.createdAt) },
                 ]} />
             )}
@@ -302,7 +304,7 @@ export default function Home() {
           <p style={{ margin: 0, lineHeight: 1.6 }}>{selTodo.sub}</p>
         </Sheet>
       )}
-      {selNote && (() => { const n = (notes || []).find((x) => x.id === selNote); return n && (
+      {selNote && (() => { const n0 = (notes || []).find((x) => x.id === selNote); const n = n0 && { ...n0, ...noteText(n0, getPrefs().lang) }; return n && (
         <Sheet label={`通知 ${n.title}`} title={n.title} sub={fmtTime(n.createdAt)} onClose={() => setSelNote(null)}
           foot={n.href ? <Link className="btn" to={n.href}>打开<Icon name="right" /></Link> : undefined}>
           {n.body && <p style={{ margin: 0, lineHeight: 1.6 }}>{n.body}</p>}

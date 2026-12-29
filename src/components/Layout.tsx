@@ -3,7 +3,8 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { DEMO } from '../lib/firebase';
 import { t } from '../lib/i18n';
-import { listenForeground } from '../lib/notify';
+import { listenForeground, syncPushLang } from '../lib/notify';
+import { noteText } from '../lib/notifyTemplates';
 import { playSound, usePrefs } from '../lib/prefs';
 import { useCollection } from '../lib/store';
 import type { AppNotification, Inspection, Trip, Worksheet } from '../lib/types';
@@ -75,12 +76,13 @@ export function Layout({ children }: { children: ReactNode }) {
     if (!noteRows) return;
     if (seen.current !== null && unread.length > seen.current) {
       playSound();
-      toast(unread[0]?.title || '有新通知');
+      toast((unread[0] && noteText(unread[0], prefs.lang).title) || '有新通知');
     }
     seen.current = unread.length;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unread.length, noteRows === null]);
   useEffect(() => { listenForeground((title) => toast(title)); }, [toast]);
+  useEffect(() => { if (staff?.id) syncPushLang(staff.id); }, [staff?.id, prefs.lang]);
 
   const items: { to: string; label: string; n?: number; red?: boolean; icon: string }[] = [
     { to: '/', label: '我的工作', n: counts.home, red: true, icon: 'home' },

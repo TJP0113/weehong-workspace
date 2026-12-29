@@ -1,7 +1,7 @@
 import { addDays, myDate, nowIso, type Env } from './env';
 import { addDoc, deleteDoc, getDoc, patchDoc, query } from './firestore';
 import { serviceToken } from './google';
-import { renderNotify, type NotifyTemplates } from '../../src/lib/notifyTemplates';
+import { noteText, notifyI18n, renderNotify, type NotifyI18n, type NotifyTemplates } from '../../src/lib/notifyTemplates';
 
 /** Sends pop-up notifications (phone + computer) for notification docs that haven't been pushed yet. */
 export async function sendPending(env: Env) {
@@ -24,13 +24,14 @@ export async function sendPending(env: Env) {
     if (!mine.length) noDevice.push(`${n.title} → ${to.endsWith('@role') ? to.replace('@role', '') : recipients[0]?.name || to}`);
     for (const t of mine) {
       const link = `${env.APP_URL}${n.href || '/'}`;
+      const x = noteText(n as any, t.lang); // 这台设备选的语言
       const r = await fetch(`https://fcm.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/messages:send`, {
         method: 'POST',
         headers: { authorization: `Bearer ${fcm}`, 'content-type': 'application/json' },
         body: JSON.stringify({ message: {
           token: t.token,
-          notification: { title: n.title, body: n.body || '' },
-          data: { title: n.title, body: n.body || '', href: n.href || '/' },
+          notification: { title: x.title, body: x.body },
+          data: { title: x.title, body: x.body, href: n.href || '/' },
           webpush: { fcm_options: { link }, notification: { icon: `${env.APP_URL}/icon-192.png`, badge: `${env.APP_URL}/icon-192.png`, tag: n.id, renotify: true }, headers: { Urgency: 'high' } },
         } }),
       });
@@ -65,12 +66,23 @@ export async function testPush(env: Env, email: string) {
   return sendPending(env);
 }
 
-const note = (env: Env, to: string, title: string, body: string, href: string, tone: string, kind: string) =>
-  addDoc(env, 'notifications', { to, title, body, href, tone, kind, createdAt: nowIso(), readBy: [], pushed: false });
+const note = (env: Env, to: string, title: string, body: string, href: string, tone: string, kind: string, i18n?: NotifyI18n) =>
+  addDoc(env, 'notifications', { to, title, body, ...(i18n ? { i18n } : {}), href, tone, kind, createdAt: nowIso(), readBy: [], pushed: false });
+/** 每日提醒里系统自己产生的字（整份翻译字典太大，后端只放这几个）；后面接的地点保持原文 */
+const DAILY: [string, string, string][] = [
+  ['今天', 'today', 'hari ini'], ['明天', 'tomorrow', 'esok'], ['3 天后', 'in 3 days', 'dalam 3 hari'],
+  ['派人到现场：', 'On site: ', 'Di tapak: '], ['公司内保养', 'In-house service', 'Servis dalaman'],
+  ['张工作表待维修', 'job sheets to repair', 'helaian kerja untuk dibaiki'], ['张工作表等你处理', 'job sheets for you to handle', 'helaian kerja untuk anda uruskan'],
+  ['张工作表等你检查', 'job sheets for you to check', 'helaian kerja untuk anda semak'], ['张工作表在等零件', 'job sheets waiting for parts', 'helaian kerja menunggu alat ganti'],
+];
+const trDaily = (v: string, lang: 'en' | 'ms') => {
+  const s = v.trim(), d = DAILY.find(([zh]) => s.startsWith(zh));
+  return d ? d[lang === 'en' ? 1 : 2] + s.slice(d[0].length) : v;
+};
 /** 用「设置 · 通知内容」的范本（和前端同一份 notifyTemplates.ts） */
 const noteT = (env: Env, tpl: NotifyTemplates, to: string, key: string, vars: Record<string, any>, href: string, tone: string, kind: string) => {
   const t = renderNotify(key, vars, tpl);
-  return note(env, to, t.title, t.body, href, tone, kind);
+  return note(env, to, t.title, t.body, href, tone, kind, notifyI18n(key, vars, tpl, trDaily));
 };
 
 /** Every morning (08:00 Malaysia time): due today, rentals ending, daily summary. */

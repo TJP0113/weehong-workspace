@@ -81,3 +81,50 @@ export function renderNotify(key: string, vars: Record<string, string | number |
   const t = notifyTemplate(key, saved);
   return { title: fillNotify(t.title, vars) || fillNotify(DEF[key]?.title || key, vars), body: fillNotify(t.body, vars) };
 }
+
+/* ---------- 语言 ----------
+   范本里存的变数一律是中文名（{状态}）；画面上按语言显示成 {Status}，存回去时再换成中文名。 */
+export type NotifyLang = 'zh' | 'en' | 'ms';
+const TAGS: Record<string, [string, string]> = {
+  工作表号: ['Sheet no.', 'No. helaian'], 车牌: ['No. Plate', 'No. Plat'], 顾客: ['Customer', 'Pelanggan'], 车型: ['Model', 'Model'],
+  操作的人: ['Staff', 'Staf'], 状态: ['Status', 'Status'], 原因: ['Reason', 'Sebab'], 紧急标记: ['Urgent mark', 'Tanda segera'],
+  零件: ['Parts', 'Alat ganti'], 零件进度: ['Parts progress', 'Kemajuan alat ganti'], 项目: ['Item', 'Perkara'], 订单号: ['Rental no.', 'No. sewaan'],
+  机械代号: ['Machine code', 'Kod mesin'], 机械名称: ['Machine name', 'Nama mesin'], 新代号: ['New code', 'Kod baharu'], 日期: ['Date', 'Tarikh'], 时间: ['Time', 'Masa'],
+  起: ['From', 'Dari'], 止: ['To', 'Hingga'], 计费: ['Billing', 'Kadar bil'], 行程号: ['Trip no.', 'No. perjalanan'], 行程标题: ['Trip title', 'Tajuk perjalanan'],
+  地点数: ['Stops', 'Bilangan lokasi'], 开单提示: ['Invoice note', 'Nota invois'], 验车地点: ['Inspection place', 'Tempat pemeriksaan'], 哪天: ['Day', 'Hari'],
+  保养方式: ['Service place', 'Tempat servis'], 数量: ['Quantity', 'Kuantiti'], 事项: ['To-do', 'Tugasan'],
+};
+export const tagLabel = (v: string, lang: NotifyLang) => (lang === 'zh' ? v : TAGS[v]?.[lang === 'en' ? 0 : 1] || v);
+/** {状态} → {Status} */
+export const showTags = (tpl: string, lang: NotifyLang) => tpl.replace(/\{([^{}]+)\}/g, (_, k: string) => `{${tagLabel(k, lang)}}`);
+/** {Status} → {状态}；认不得的照原样 */
+export const storeTags = (tpl: string, lang: NotifyLang) => (lang === 'zh' ? tpl
+  : tpl.replace(/\{([^{}]+)\}/g, (all, k: string) => { const v = Object.keys(TAGS).find((x) => tagLabel(x, lang) === k); return v ? `{${v}}` : all; }));
+
+/** 系统自己产生的字（状态、进度…）才跟着语言翻译；顾客、原因、地点等人打的字保持原文。 */
+const SYSTEM_VARS = new Set(['状态', '紧急标记', '零件', '零件进度', '项目', '计费', '开单提示', '哪天', '保养方式', '事项']);
+type Tr = (value: string, lang: 'en' | 'ms') => string;
+/** 范本的句子本身是中文就整句保持中文，免得一句里中英混在一起 */
+const zhSentence = (tpl: string) => /[一-鿿]/.test(tpl.replace(/\{[^{}]+\}/g, ''));
+
+export function fillNotifyIn(tpl: string, vars: Record<string, string | number | null | undefined>, lang: NotifyLang, tr: Tr) {
+  if (lang === 'zh' || zhSentence(tpl)) return fillNotify(tpl, vars);
+  return fillNotify(tpl, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === 'string' && SYSTEM_VARS.has(k) ? tr(v, lang) : v])));
+}
+
+export type NotifyI18n = Partial<Record<'en' | 'ms', NotifyText>>;
+/** 每种语言的通知文字；和中文收件人看到的一样就不存 */
+export function notifyI18n(key: string, vars: Record<string, string | number | null | undefined>, saved: NotifyTemplates | undefined, tr: Tr): NotifyI18n | undefined {
+  const t = notifyTemplate(key, saved), base = renderNotify(key, vars, saved);
+  const out: NotifyI18n = {};
+  for (const l of ['en', 'ms'] as const) {
+    const x = { title: fillNotifyIn(t.title, vars, l, tr) || base.title, body: fillNotifyIn(t.body, vars, l, tr) };
+    if (x.title !== base.title || x.body !== base.body) out[l] = x;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+/** 收件人的语言看到的文字 */
+export function noteText(n: { title: string; body?: string; i18n?: NotifyI18n }, lang?: string): NotifyText {
+  const x = n.i18n?.[lang as 'en' | 'ms'];
+  return { title: x?.title || n.title, body: x ? x.body : n.body || '' };
+}
