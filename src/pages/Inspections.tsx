@@ -317,7 +317,10 @@ export default function Inspections() {
   const stageKey = (x: Inspection) => (x.cancelled ? 'cancelled' : stageOf(x));
   const stageOpts = [...STAGES.map((st) => ({ v: st.k as string, l: st.short })), { v: 'cancelled', l: '已取消' }]
     .filter((o) => all.some((x) => stageKey(x) === o.v));
-  const passF = (x: Inspection) => !stageF || stageKey(x) === stageF;
+  // 只勾选了更新路税的单（没有验车、没有保险）：一直列出来，没有单也找得到
+  const onlyRoadtax = (x: Inspection) => !x.cancelled && x.services?.length === 1 && x.services[0] === 'roadtax';
+  stageOpts.push({ v: 'only-roadtax', l: '只更新路税' });
+  const passF = (x: Inspection) => !stageF || (stageF === 'only-roadtax' ? onlyRoadtax(x) : stageKey(x) === stageF);
   const list = sorted.filter((x) => inView(x) && passF(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
   const sorter = useSort<Inspection>('inspections', [
     { k: 'date', l: '验车日期', v: (x) => x.date },
@@ -382,7 +385,7 @@ export default function Inspections() {
           { k: 'retest', l: '需复验', n: n('retest'), red: true },
         ]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
-        <FSelect label="阶段" value={stageF} onChange={(v) => { setStageF(v); reset(); }} all="阶段：全部" options={stageOpts} />
+        <FSelect label="阶段" value={stageF} onChange={(v) => { setStageF(v); if (v === 'only-roadtax') setTab(null); reset(); }} all="阶段：全部" options={stageOpts} />
         {stageF && <button className="fpill" type="button" onClick={() => { setStageF(''); reset(); }}><Icon name="x" size={14} />清除筛选</button>}
         {sorter.pill}
         {rows && <ExportList title={exportTitle} file={`inspections-${tab || 'all'}`} cols={exportCols} rows={visible} />}
