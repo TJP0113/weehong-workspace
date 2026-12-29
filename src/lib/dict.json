@@ -1790,11 +1790,18 @@
   "更新进度": ["Renewal progress", "Kemajuan pembaharuan"],
   "登记 → 更新保险 / 路税 → 开单": ["Register → renew insurance / road tax → invoice", "Daftar → perbaharui insurans / cukai jalan → invois"],
   "{0} 登记": ["Registered {0}", "Didaftar {0}"],
-  "登记时已选要更新，验车通过后处理": ["Chosen at registration; done after passing inspection", "Dipilih semasa daftar; dibuat selepas lulus pemeriksaan"],
+  "已选要更新，验车通过后处理": ["Already chosen; done after passing inspection", "Sudah dipilih; dibuat selepas lulus pemeriksaan"],
   "更新好就开单": ["Invoice once renewed", "Buat invois selepas diperbaharui"],
   "取消更新": ["Cancel renewal", "Batal pembaharuan"],
   "已取消 {0} 这次更新": ["Renewal for {0} cancelled", "Pembaharuan {0} dibatalkan"],
   "已开单 {0}，保险 / 路税更新完成": ["Invoiced {0}. Insurance / road tax renewal done", "Diinvois {0}. Pembaharuan insurans / cukai jalan selesai"],
   "在 AutoCount 开好单后，填开单号码和收费资料，这笔登记就完成了。": ["After invoicing in AutoCount, enter the invoice number and charges to finish this order.", "Selepas buat invois di AutoCount, isi nombor invois dan caj untuk selesaikan pesanan ini."],
-  "{0} · 更新保险 / 路税": ["{0} · Renew insurance / road tax", "{0} · Perbaharui insurans / cukai jalan"]
+  "{0} · 更新保险 / 路税": ["{0} · Renew insurance / road tax", "{0} · Perbaharui insurans / cukai jalan"],
+  "顾客订单 · {0}": ["Customer's order · {0}", "Pesanan pelanggan · {0}"],
+  "记录顾客订单": ["Record customer's order", "Rekod pesanan pelanggan"],
+  "修改顾客订单": ["Edit customer's order", "Ubah pesanan pelanggan"],
+  "已更新顾客订单": ["Customer's order updated", "Pesanan pelanggan dikemas kini"],
+  "顾客想要的复验日期": ["Retest date the customer wants", "Tarikh pemeriksaan semula pilihan pelanggan"],
+  "已改为只更新保险 / 路税，不用验车": ["Changed to insurance / road tax renewal only, no inspection", "Ditukar kepada pembaharuan insurans / cukai jalan sahaja, tiada pemeriksaan"],
+  "不用验车：保存后直接更新，更新好就开单。": ["No inspection: renew straight after saving, then invoice.", "Tiada pemeriksaan: terus perbaharui selepas simpan, kemudian buat invois."]
 }

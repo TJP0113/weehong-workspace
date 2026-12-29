@@ -45,9 +45,16 @@ export function useInspectionActions() {
       toast(stageOf(i) === 'notify' && kind === 'expiry' ? '已记录 WhatsApp 通知，下一步：等顾客确认要验车和日期' : '已记录 WhatsApp 讯息');
     },
     // 2: the customer confirms and says which day they want; the clerk then books it on the PUSPAKOM website
-    async want(i: Inspection, date: string, note: string) {
-      await up(i, { wantDate: date, wantNote: note });
-      if (i.wantDate) toast(`顾客要的日期改为 ${fmtDate(date)}`, () => up(i, { wantDate: i.wantDate || '', wantNote: i.wantNote || '' }));
+    // 同时记下顾客要的服务；这次不验车、只更新保险 / 路税的，直接到更新那一步
+    async want(i: Inspection, date: string, note: string, services: InspService[]) {
+      const back = { services: i.services || ['inspection' as const], wantDate: i.wantDate || '', wantNote: i.wantNote || '' };
+      if (renewOnly({ services })) {
+        await up(i, { services, wantDate: '', wantNote: note, stage: 'renew', renew: Object.fromEntries(services.map((k) => [k, 'todo'])) });
+        toast('已改为只更新保险 / 路税，不用验车', () => up(i, { ...back, stage: 'book', renew: i.renew || {} }));
+        return;
+      }
+      await up(i, { services, wantDate: date, wantNote: note });
+      if (i.wantDate) toast(date !== i.wantDate ? `顾客要的日期改为 ${fmtDate(date)}` : '已更新顾客订单', () => up(i, back));
       else toast(`已记录顾客要 ${date} 验车，下一步：到 GiCheck 网站预约`);
     },
     // 3: booked on the PUSPAKOM website; the car comes in a day or two before (a retest car is already here)
@@ -173,12 +180,12 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   if (s === 'notify' && edit) btns.push(<button key="wa" className={cls} type="button" onClick={() => setDlg('wa')}><Icon name="bell" />WhatsApp 通知顾客</button>);
   if (s === 'book') {
     // 2: the customer's date → book it on the PUSPAKOM website → 3: record the booking
-    if (edit && !i.wantDate) btns.push(<button key="wd" className={cls} type="button" onClick={() => setDlg('want')}>记录顾客要的{retest ? '复验' : ''}日期</button>);
+    if (edit && !i.wantDate) btns.push(<button key="wd" className={cls} type="button" onClick={() => setDlg('want')}>记录顾客订单</button>);
     if (edit && i.wantDate) {
       btns.push(<a key="pk" className={`btn ghost ${big ? 'big' : ''}`} href={bookingUrl(general.puspakomUrl)} target="_blank" rel="noreferrer"><Icon name="ext" />打开 GiCheck 预约网站</a>);
       btns.push(<button key="bk" className={cls} type="button" onClick={() => setDlg('book')}>预约好了，记录日期</button>);
       // 顾客改了想要的日期：还没预约之前可以改
-      btns.push(<button key="wd2" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => setDlg('want')}><Icon name="edit" size={16} />改顾客要的日期</button>);
+      btns.push(<button key="wd2" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => setDlg('want')}><Icon name="edit" size={16} />修改顾客订单</button>);
     }
     // 顾客这次不验了：取消这笔验车（按一下就取消，提示里可以撤销）
     if (edit) btns.push(<button key="cx" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.cancel(i)}>取消验车</button>);
@@ -361,6 +368,12 @@ export default function Inspections() {
   );
 }
 
+const toggleService = (x: InspService[], k: InspService) => SERVICES.map((o) => o.k).filter((o) => (o === k ? !x.includes(o) : x.includes(o)));
+/** 勾选服务：新登记和顾客订单共用。locked = 不能取消的那一项 */
+function ServicePick({ value, onPick, labelledBy, locked }: { value: InspService[]; onPick: (k: InspService) => void; labelledBy: string; locked?: InspService }) {
+  return <div className="svpick" role="group" aria-labelledby={labelledBy}>{SERVICES.map((o) => { const on = value.includes(o.k); return <button key={o.k} type="button" aria-pressed={on} disabled={locked === o.k} className={`choice ${on ? 'on' : ''}`} onClick={() => onPick(o.k)}><span className="svbox" aria-hidden="true">{on && <Icon name="check" size={13} stroke={3} />}</span>{o.label}</button>; })}</div>;
+}
+
 function AddInspection({ onClose }: { onClose: () => void }) {
   const { toast } = useUi();
   const { staff } = useApp();
@@ -372,7 +385,7 @@ function AddInspection({ onClose }: { onClose: () => void }) {
   const [sv, setSv] = useState<InspService[]>(['inspection']);
   const insp = sv.includes('inspection');
   const renews = sv.filter((k): k is 'insurance' | 'roadtax' => k !== 'inspection');
-  const pick = (k: InspService) => setSv((x) => SERVICES.map((o) => o.k).filter((o) => (o === k ? !x.includes(o) : x.includes(o))));
+  const pick = (k: InspService) => setSv((x) => toggleService(x, k));
   const [cust, setCust] = useState<Customer | null>(null);
   const lastAuto = useRef({ v: '' });
   const set = (k: string, v: string) => setF({ ...f, [k]: v });
@@ -398,7 +411,7 @@ function AddInspection({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="新登记" sub={insp ? '从第 1 步「通知顾客」开始；验车日期和地点到「预约验车」那一步再填' : sv.length ? '不用验车：登记后直接更新，更新好就开单' : '先选要做的服务'} onClose={onClose}>
       <div className="field"><span className="lbl" id="i-sv">要做什么服务（可多选）</span>
-        <div className="svpick" role="group" aria-labelledby="i-sv">{SERVICES.map((o) => { const on = sv.includes(o.k); return <button key={o.k} type="button" aria-pressed={on} className={`choice ${on ? 'on' : ''}`} onClick={() => pick(o.k)}><span className="svbox" aria-hidden="true">{on && <Icon name="check" size={13} stroke={3} />}</span>{o.label}</button>; })}</div>
+        <ServicePick value={sv} onPick={pick} labelledBy="i-sv" />
         {insp && renews.length > 0 && <span className="small muted">先验车；记录通过后，再更新保险 / 路税，最后一起开单。</span>}
       </div>
       <div className="grid2">
@@ -455,18 +468,24 @@ export function WhatsAppDialog({ i, onClose, kind: k0, onSent }: { i: Inspection
 /** 2: the customer confirmed: which day they want (the clerk books it on the PUSPAKOM website next) */
 export function WantDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const { want } = useInspectionActions();
+  const { toast } = useUi();
   const [date, setDate] = useState(i.wantDate || '');
   const [note, setNote] = useState(i.wantNote || '');
   const retest = failedBefore(i);
+  // 复验的车一定要验，只能加减保险 / 路税
+  const [sv, setSv] = useState<InspService[]>(i.services?.length ? i.services : ['inspection']);
+  const insp = sv.includes('inspection');
+  const [busy, setBusy] = useState(false);
   return (
-    <Modal title={`顾客要的${retest ? '复验' : '验车'}日期 · ${i.plate}`} sub={`${i.customer}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
+    <Modal title={`顾客订单 · ${i.plate}`} sub={`${i.customer}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
+      <div className="field"><span className="lbl" id="w-sv">要做什么服务（可多选）</span><ServicePick value={sv} onPick={(k) => setSv((x) => toggleService(x, k))} labelledBy="w-sv" locked={retest ? 'inspection' : undefined} /></div>
       <div className="grid2">
-        <div className="field"><label htmlFor="w-d">顾客想要的日期</label><DateInput id="w-d" min={today()} autoFocus value={date} onChange={(v) => setDate(v)} /></div>
+        {insp && <div className="field"><label htmlFor="w-d">{retest ? '顾客想要的复验日期' : '顾客想要的日期'}</label><DateInput id="w-d" min={today()} autoFocus value={date} onChange={(v) => setDate(v)} /></div>}
         <div className="field"><label htmlFor="w-n">备注（选填）</label><input id="w-n" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：早上比较方便" /></div>
       </div>
-      {i.expiry && date && date > i.expiry && <span className="small" style={{ color: 'var(--amber-ink)' }}>这个日期已经超过验车到期日 {fmtDate(i.expiry)}</span>}
-      <span className="small muted">下一步：到 GiCheck 网站预约这个日期，预约好了再记录。</span>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!date} onClick={async () => { await want(i, date, note.trim()); onClose(); }}>保存</button></div>
+      {insp && i.expiry && date && date > i.expiry && <span className="small" style={{ color: 'var(--amber-ink)' }}>这个日期已经超过验车到期日 {fmtDate(i.expiry)}</span>}
+      <span className="small muted">{insp ? '下一步：到 GiCheck 网站预约这个日期，预约好了再记录。' : sv.length ? '不用验车：保存后直接更新，更新好就开单。' : '先选要做的服务'}</span>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!sv.length || (insp && !date) || busy} onClick={async () => { setBusy(true); try { await want(i, date, note.trim(), sv); onClose(); } catch (x: any) { toast(`保存失败：${x?.message || x}`, undefined, 'error'); setBusy(false); } }}>保存</button></div>
     </Modal>
   );
 }

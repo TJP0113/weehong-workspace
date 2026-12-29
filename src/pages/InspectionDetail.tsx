@@ -83,7 +83,7 @@ export default function InspectionDetail() {
   }
   const passed = idx >= 4;
   const items = (['insurance', 'roadtax'] as const).filter((k) => i.renew?.[k]).map((k) => `${k === 'insurance' ? '保险' : '路税'}${i.renew![k] === 'done' ? `已更新${i.renew![`${k}Expiry`] ? `（到 ${fmtDate(i.renew![`${k}Expiry`])}）` : ''}` : '待更新'}`);
-  steps.push({ k: s === 'renew' ? 'cur' : idx > 4 ? 'done' : '', title: ro ? '更新保险 / 路税' : '更新保险 / 路税（顾客需要的话）', who: 'CLERK', note: passed ? (items.length ? items.join(' · ') : '不需要更新') : i.services?.some((x) => x !== 'inspection') ? '登记时已选要更新，验车通过后处理' : '通过后选要不要更新' });
+  steps.push({ k: s === 'renew' ? 'cur' : idx > 4 ? 'done' : '', title: ro ? '更新保险 / 路税' : '更新保险 / 路税（顾客需要的话）', who: 'CLERK', note: passed ? (items.length ? items.join(' · ') : '不需要更新') : i.services?.some((x) => x !== 'inspection') ? '已选要更新，验车通过后处理' : '通过后选要不要更新' });
   steps.push({ k: s === 'invoice' ? 'cur' : s === 'done' ? 'done' : '', title: '开单 / 完成', who: 'CLERK', note: i.invoiceNo ? `开单号码 ${i.invoiceNo}${i.nextExpiry ? ` · 下一次到期 ${fmtDate(i.nextExpiry)}（已记进顾客名单）` : ''}` : i.nextExpiry ? `下一次到期 ${fmtDate(i.nextExpiry)}（验车通过时已填写）` : ro ? '更新好就开单' : '开单时填下一次验车到期日', when: i.invoicedAt ? fmtTime(i.invoicedAt) : undefined });
 
   const red = needsRetest(i);
