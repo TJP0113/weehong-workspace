@@ -571,7 +571,7 @@ export default function WorksheetDetail() {
                   <span className="who">{l.byName}</span>
                   {l.kind === 'change'
                     ? <span className="what">{l.text}</span>
-                    : <span className="what">{l.from ? `${statusOf(statuses, l.from).label} → ` : '状态：'}<b>{statusOf(statuses, l.to || '').label}</b>{l.note ? ` · ${l.note}` : ''}</span>}
+                    : <span className="what">{l.from ? `${statusOf(statuses, l.from).label} → ` : '状态：'}<b>{statusOf(statuses, l.to || '').label}</b>{l.note && <> · <span>{l.note === '检查通过，结案' ? '检查通过' : l.note}</span></>}</span>}
                 </li>
               ))}
             </ul>
