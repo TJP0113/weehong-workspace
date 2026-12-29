@@ -10,12 +10,12 @@ const CJK = /[一-鿿]/;
 const D = DICT as unknown as Record<string, [string, string]>;
 
 const exact = new Map<string, [string, string]>();
-const patterns: { re: RegExp; out: [string, string]; w: number; dot: boolean }[] = [];
+const patterns: { re: RegExp; out: [string, string]; w: number; dot: boolean; lead: boolean }[] = [];
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
 for (const [k, v] of Object.entries(D)) {
   if (!/\{\d\}/.test(k)) { exact.set(k.trim(), v); continue; }
   const parts = k.trim().split(/\{\d\}/);
-  patterns.push({ re: new RegExp('^' + parts.map(esc).join('(.*?)') + '$', 's'), out: v, w: parts.join('').replace(/\s/g, '').length + (parts[0].trim() ? 0.5 : 0), dot: k.includes('·') });
+  patterns.push({ re: new RegExp('^' + parts.map(esc).join('(.*?)') + '$', 's'), out: v, w: parts.join('').replace(/\s/g, '').length + (parts[0].trim() ? 0.5 : 0), dot: k.includes('·'), lead: !parts[0].trim() && parts.length > 2 && CJK.test(parts[1].slice(-1)) });
 }
 patterns.sort((a, b) => b.w - a.w);
 
@@ -50,6 +50,9 @@ export function tr(s: string, lang: Lang = getPrefs().lang as Lang, depth = 0): 
       // so "星期四 · 今天" or "收起近期验车日程" fall through to longer patterns or to splitting at " · "
       if (m && p.w < 2.5 && m.slice(1).some((x) => (!p.dot && x.includes('·')) || CJK.test(tr(x, lang, depth + 1)))) continue;
       if (m && m.slice(1).some((x) => inWord(core, x))) continue;
+      // 「{0} 维修{1}」（EX-01 维修）这种：开头的 {0} 是空的、{1} 又紧接着中文时，是把一个词拆开了，不能套：
+      // 不然「维修完成 →」会被拆成「维修」+「完成 →」变成 repairDone。其他情形照旧（数字常常另外显示，开头可以是空的）
+      if (m && p.lead && !m[1].trim() && CJK.test(m[2].charAt(0))) continue;
       if (m) { out = p.out[li].replace(/\{(\d)\}/g, (_, i) => tr(m[Number(i) + 1], lang, depth + 1)); break; }
     }
   }
