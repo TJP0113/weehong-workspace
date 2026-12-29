@@ -1764,5 +1764,6 @@
   "左前": ["Front LH", "Depan kiri"],
   "左后": ["Rear LH", "Belakang kiri"],
   "右前": ["Front RH", "Depan kanan"],
-  "右后": ["Rear RH", "Belakang kanan"]
+  "右后": ["Rear RH", "Belakang kanan"],
+  "工作表 {0} 还没完成；记录通过后，工作表照常继续做。": ["Job sheet {0} is not finished; it carries on as usual after the pass is recorded.", "Helaian {0} belum siap; ia diteruskan seperti biasa selepas lulus direkod."]
 }

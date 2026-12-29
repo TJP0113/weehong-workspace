@@ -19,6 +19,16 @@ for (const [k, v] of Object.entries(D)) {
 }
 patterns.sort((a, b) => b.w - a.w);
 
+// 单字的位置选项（中、内、外、旧…）只有自己成一个词时才翻译；「维修中」「厂内」这种是词的一部分，不能拆开翻
+const HAN = '[一-鿿]';
+const inWord = (core: string, x: string) => {
+  const t = x.trim();
+  const at = core.indexOf(t);
+  if (!t || at < 0) return false;
+  return (new RegExp(`^[中内外旧](?!${HAN})`).test(t) && new RegExp(HAN).test(core[at - 1] || ''))
+    || (new RegExp(`(?<!${HAN})[中内外旧]$`).test(t) && new RegExp(HAN).test(core[at + t.length] || ''));
+};
+
 const cache: Record<string, Map<string, string>> = { en: new Map(), ms: new Map() };
 export function tr(s: string, lang: Lang = getPrefs().lang as Lang, depth = 0): string {
   if (lang === 'zh' || !s || !CJK.test(s)) return s;
@@ -39,6 +49,7 @@ export function tr(s: string, lang: Lang = getPrefs().lang as Lang, depth = 0): 
       // short patterns ("{0} 天", "{0} 验车{1}") are only trusted when every gap translates cleanly,
       // so "星期四 · 今天" or "收起近期验车日程" fall through to longer patterns or to splitting at " · "
       if (m && p.w < 2.5 && m.slice(1).some((x) => (!p.dot && x.includes('·')) || CJK.test(tr(x, lang, depth + 1)))) continue;
+      if (m && m.slice(1).some((x) => inWord(core, x))) continue;
       if (m) { out = p.out[li].replace(/\{(\d)\}/g, (_, i) => tr(m[Number(i) + 1], lang, depth + 1)); break; }
     }
   }

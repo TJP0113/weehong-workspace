@@ -160,6 +160,9 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   const btns: JSX.Element[] = [];
   const t0 = today();
   const testDay = !i.date || i.date <= t0; // 记录结果 only from the test date on
+  // 到了验车日期就能直接记录通过 / 不通过，不用等维修保养完成，也不用先按「已送去验车」；
+  // main = 这一步没有别的主按钮，记录结果就是主按钮
+  const resultBtn = (main: boolean) => { if (edit && testDay) btns.push(<button key="rs" className={`btn ${main ? '' : 'ghost'} ${big ? 'big' : ''}`} type="button" onClick={() => setDlg('result')}>记录{retest ? '复验' : '验车'}结果</button>); };
   const left = i.date ? daysBetween(t0, i.date) : 0;
   const arrived = !!i.receivedAt || retest || !!cur; // a retest car is already with us; a worksheet means the car came in
   const note = (k: string, text: string) => btns.push(<span key={k} className={big ? 'small muted' : 'kd small'} style={{ alignSelf: 'center' }}>{text}</span>);
@@ -193,12 +196,13 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
       if (edit && big) btns.push(<button key="skip" className="btn ghost" type="button" onClick={() => act.toInspect(i)}>不用{retest ? '维修' : '保养'}，直接验车</button>);
     } else if (!ready) note('st', `${retest ? '维修' : '保养'}：${statusOf(statuses, cur.status).label} · ${cur.no}`);
     else if (edit) btns.push(<button key="rd" className={cls} type="button" onClick={() => act.toInspect(i)}>{retest ? '维修' : '保养'}完成，准备验车</button>);
+    resultBtn(arrived && !!cur && !ready);
   }
   if (s === 'inspect') {
     if (!testDay) note('wait', `${fmtMD(i.date)} 验车 · 还有 ${left} 天`);
     else if (!edit) note('wait', i.sentAt ? '验车中，等结果' : '今天验车');
-    else if (!i.sentAt) btns.push(<button key="se" className={cls} type="button" onClick={() => act.sent(i)}>已送去验车</button>);
-    else btns.push(<button key="rs" className={cls} type="button" onClick={() => setDlg('result')}>记录{retest ? '复验' : '验车'}结果</button>);
+    else if (!i.sentAt) { btns.push(<button key="se" className={cls} type="button" onClick={() => act.sent(i)}>已送去验车</button>); resultBtn(false); }
+    else resultBtn(true);
     // 选了不用保养 / 维修，之后发现要做：改回来并开工作表（还没有工作表时才显示）
     if (!cur && edit && big) btns.push(<button key="ns" className="btn ghost" type="button" onClick={async () => { await act.needService(i); if (can('ws.create')) nav(`/worksheets/new?inspection=${i.id}`); }}>改为需要{retest ? '维修' : '保养'}</button>);
   }
@@ -221,7 +225,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
       {dlg === 'want' && <WantDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'book' && <BookDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'rebook' && <BookDialog i={i} edit onClose={() => setDlg(null)} />}
-      {dlg === 'result' && <ResultDialog i={i} onClose={() => setDlg(null)} />}
+      {dlg === 'result' && <ResultDialog i={i} open={cur && !ready ? cur : undefined} onClose={() => setDlg(null)} />}
       {dlg === 'invoice' && <InvoiceDialog i={i} onClose={() => setDlg(null)} />}
     </>
   );
@@ -461,7 +465,8 @@ export function BookDialog({ i, onClose, edit, noBooking }: { i: Inspection; onC
   );
 }
 
-export function ResultDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
+/** open = 维修 / 保养还没做完的工作表：提醒一句，不影响记录结果 */
+export function ResultDialog({ i, open, onClose }: { i: Inspection; open?: Worksheet; onClose: () => void }) {
   const act = useInspectionActions();
   const { toast } = useUi();
   const [pass, setPass] = useState<boolean | null>(null);
@@ -499,6 +504,7 @@ export function ResultDialog({ i, onClose }: { i: Inspection; onClose: () => voi
         <button type="button" className={`choice ${pass === false ? 'on' : ''}`} style={{ minHeight: 64, ...(pass === false ? { borderColor: 'var(--red)', background: 'var(--red-bg)' } : {}) }} onClick={() => setPass(false)}>不通过</button>
       </div>
       {pass === true && <>
+        {open && <span className="small" style={{ color: 'var(--amber-ink)' }}>工作表 {open.no} 还没完成；记录通过后，工作表照常继续做。</span>}
         <div className="field"><span className="lbl">要帮顾客更新保险 / 路税吗？</span>
           <div className="chips">{toggle(insurance, setInsurance, '更新保险')}{toggle(roadtax, setRoadtax, '更新路税')}</div>
           <span className="small muted">{insurance || roadtax ? '下一步先更新保险 / 路税，完成后交给 CLERK 开单' : '都不用的话，下一步直接交给 CLERK 开单'}</span>
