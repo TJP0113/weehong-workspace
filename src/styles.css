@@ -1757,3 +1757,9 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-siz
 .moneyin > .input { padding-left: 46px; font-variant-numeric: tabular-nums; }
 .billtotal { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 2px 2px; border-top: 1px solid var(--line); }
 .billtotal b { font-size: 1.15rem; }
+
+/* 新登记：要做什么服务（可多选）。电脑三个并排，手机一行一个，整块都可以按 */
+.svpick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.svpick .choice { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 48px; padding: 8px 10px; text-align: left; }
+.svbox { flex: 0 0 20px; height: 20px; display: grid; place-items: center; border: 1.5px solid currentColor; border-radius: 6px; }
+@media (max-width: 760px) { .svpick { grid-template-columns: 1fr; } }

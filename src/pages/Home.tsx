@@ -14,7 +14,7 @@ import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { NOTIFY_DAYS, type FleetCar } from '../lib/fleet';
 import { qFleetDue, qInspActive } from '../lib/queries';
-import { expiryLeft, failedBefore, stageLabel, stageOf } from '../lib/inspection';
+import { expiryLeft, failedBefore, renewOnly, stageLabel, stageOf } from '../lib/inspection';
 import { dueCars } from '../lib/fleet';
 import { enablePush } from '../lib/notify';
 import { noteText } from '../lib/notifyTemplates';
@@ -115,7 +115,7 @@ export default function Home() {
       todos.push(...toBook(insp));
       dueCars(fleet || [], insp || []).forEach((c) => { const d = daysBetween(t0, c.expiry); todos.push({ tone: d < 0 ? 'red' : 'amber', tag: '验车到期', title: `${c.plate} · ${c.customer}`, sub: `${fmtMD(c.expiry)} ${d < 0 ? `已过期 ${-d} 天` : `到期，还有 ${d} 天`} · WhatsApp 通知顾客来保养 / 验车`, cta: '通知顾客', href: '/inspections?view=fleet' }); });
       insp.filter((i) => stageOf(i) === 'notify' && (expiryLeft(i) ?? 999) <= NOTIFY_DAYS).forEach((i) => todos.push({ tone: 'amber', tag: '验车到期', title: `${i.plate} · ${i.customer}`, sub: `${fmtMD(i.expiry)} 到期 · 用 WhatsApp 通知顾客`, cta: '通知顾客', href: `/inspections/${i.id}` }));
-      insp.filter((i) => ['renew', 'invoice'].includes(stageOf(i))).forEach((i) => todos.push({ tone: stageOf(i) === 'invoice' ? 'amber' : 'blue', tag: '验车通过', title: `${i.plate} · ${i.customer}`, sub: stageLabel(i), cta: '处理', href: `/inspections/${i.id}` }));
+      insp.filter((i) => ['renew', 'invoice'].includes(stageOf(i))).forEach((i) => todos.push({ tone: stageOf(i) === 'invoice' ? 'amber' : 'blue', tag: renewOnly(i) ? '保险 / 路税' : '验车通过', title: `${i.plate} · ${i.customer}`, sub: stageLabel(i), cta: '处理', href: `/inspections/${i.id}` }));
       mine.forEach((w) => todos.push(ws(w, '处理工作表', w.status === 'repaired' ? 'amber' : 'blue')));
       orders.filter((o) => o.step === 2).forEach((o) => todos.push({ tone: 'blue', tag: '租赁', title: `${o.no} · ${o.machineCode} 交机`, sub: `${o.client} · ${fmtMD(o.start)} 交机 · 开单并安排运输`, cta: '处理订单', href: `/rentals/${o.machineCode}` }));
       const ending = machines.filter((m) => m.status === 'rented' && m.rentEnd && daysBetween(t0, m.rentEnd) <= 7 && daysBetween(t0, m.rentEnd) >= 0);

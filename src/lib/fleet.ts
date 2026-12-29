@@ -1,5 +1,5 @@
 /* 验车顾客名单：从 Excel / CSV 导入车牌和验车到期日，到期前 3 个礼拜（21 天）提醒用 WhatsApp 通知顾客。 */
-import { stageOf } from './inspection';
+import { renewOnly, stageOf } from './inspection';
 import { fleetWords } from './searchWords';
 import type { Inspection } from './types';
 import { store } from './store';
@@ -221,8 +221,8 @@ export function bookToCars(book: Record<string, unknown[][]>) {
 
 export const TEMPLATE_CSV = '﻿车牌,顾客公司,WhatsApp电话,车型,验车到期日\nJQT 1408,宏利建筑工程,016-772 1390,Isuzu NPR,2026-12-15\nJMS 3307,联合运输,019-701 2268,Scania P360,03/01/2027\n';
 
-/** Roster cars due for 验车 within the reminder window that are not already in the inspection flow. */
+/** Roster cars due for 验车 within the reminder window that are not already in the inspection flow (只更新保险 / 路税的不算，验车照样提醒). */
 export function dueCars(cars: FleetCar[], insp: Inspection[]) {
-  const active = new Set(insp.filter((i) => stageOf(i) !== 'done').map((i) => plateKey(i.plate)));
+  const active = new Set(insp.filter((i) => stageOf(i) !== 'done' && !renewOnly(i)).map((i) => plateKey(i.plate)));
   return cars.filter((c) => !active.has(c.id) && c.cancelledFor !== c.expiry && daysBetween(today(), c.expiry) <= NOTIFY_DAYS);
 }

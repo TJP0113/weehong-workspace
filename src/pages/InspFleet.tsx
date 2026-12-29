@@ -11,7 +11,7 @@ import { Sheet, SheetRow } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
 import { bookToCars, dueCars, NOTIFY_DAYS, plateKey, readBook, readSheet, rowsToCars, saveFleet, TEMPLATE_CSV, type FleetCar, type ParsedCar } from '../lib/fleet';
-import { stageLabel, stageOf } from '../lib/inspection';
+import { renewOnly, stageLabel, stageOf } from '../lib/inspection';
 import { store, useCollection, useCount, useDoc } from '../lib/store';
 import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPhone } from '../lib/customers';
 import { CustomerInput } from '../components/CustomerInput';
@@ -46,7 +46,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const phone = useIsPhone();
   // three small queries instead of the whole roster:
   const dueRows = useCollection<FleetCar>('inspFleet', qFleetDue(NOTIFY_DAYS));
-  const flowPlates = [...new Set(insp.filter((i) => stageOf(i) !== 'done').map((i) => i.plate))].sort();
+  const flowPlates = [...new Set(insp.filter((i) => stageOf(i) !== 'done' && !renewOnly(i)).map((i) => i.plate))].sort();
   const flow1 = useCollection<FleetCar>(f === 'flow' && flowPlates.length ? 'inspFleet' : null, { where: [['plate', 'in', flowPlates.slice(0, 30)]] });
   const flow2 = useCollection<FleetCar>(f === 'flow' && flowPlates.length > 30 ? 'inspFleet' : null, { where: [['plate', 'in', flowPlates.slice(30, 60)]] });
   const thisYear = Number(today().slice(0, 4));
@@ -85,7 +85,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const [edit, setEdit] = useState<FleetCar | 'new' | null>(null);
   const [wa, setWa] = useState<FleetCar | null>(null);
   const t0 = today();
-  const activeOf = (c: FleetCar) => insp.find((i) => plateKey(i.plate) === c.id && stageOf(i) !== 'done');
+  const activeOf = (c: FleetCar) => insp.find((i) => plateKey(i.plate) === c.id && stageOf(i) !== 'done' && !renewOnly(i));
   const all = cars || [];
   const due = dueCars(dueRows || [], insp);
   const inRange = (c: FleetCar) => !range || (c.expiry >= range[0] && c.expiry < range[1]);

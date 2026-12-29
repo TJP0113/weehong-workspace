@@ -302,8 +302,11 @@ export type InspectionResult = 'unbooked' | 'booked' | 'pass' | 'fail';
 export type InspStage = 'notify' | 'book' | 'service' | 'inspect' | 'renew' | 'handover' | 'invoice' | 'done';
 export interface InspFile { url: string; path: string; name: string; type?: string }
 /** 开单资料（Billing details）：六项都是金额（RM），没填就不存 */
+export type InspService = 'inspection' | 'insurance' | 'roadtax';
 export interface InspBilling {
   inspectionFee?: number;
+  /** 帮顾客更新保险的金额 */
+  insurance?: number;
   /** 第二张收据（2nd receipt）的金额 */
   receipt2?: number;
   roadtax?: number;
@@ -317,6 +320,8 @@ export interface InspBilling {
 }
 export interface Inspection {
   id: string;
+  /** 登记时选的服务；旧资料没有这一栏 = 只做验车 */
+  services?: InspService[];
   plate: string;
   customer: string;
   /** AutoCount code of the customer */
