@@ -1501,6 +1501,32 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
 .fopt.on .num { opacity: 0.75; }
 .fsave { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .qov .qsheet .qfoot:has(.btn + .btn) .btn:last-child { margin-left: auto; }
+.flist { display: flex; flex-direction: column; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); overflow: hidden; }
+.qsheet .frow { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border-top: 1px solid rgba(255, 255, 255, 0.07); color: #F1F4F9; font-size: 0.95rem; cursor: pointer; }
+.qsheet .frow:first-child { border-top: 0; }
+.qsheet .frow:hover { background: rgba(255, 255, 255, 0.05); }
+.qsheet .frow:has(input:checked) { background: rgba(210, 244, 92, 0.08); }
+.frow input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.fbox { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid rgba(241, 244, 249, 0.45); display: grid; place-items: center; color: transparent; transition: background 0.12s, border-color 0.12s; }
+.fbox.radio { border-radius: 50%; }
+.frow input:checked + .fbox { background: #D2F45C; border-color: #D2F45C; color: #0B1A30; }
+.frow input:checked + .fbox.radio { box-shadow: inset 0 0 0 5px #0A1F3D; }
+.frow input:focus-visible + .fbox { outline: 2px solid #D2F45C; outline-offset: 2px; }
+.frow .fl { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.frow .num { flex: none; font-size: 0.85rem; color: rgba(241, 244, 249, 0.55); }
+.fsort summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); cursor: pointer; list-style: none; }
+.fsort summary::-webkit-details-marker { display: none; }
+.fsort summary:focus-visible { outline: 2px solid #D2F45C; outline-offset: 2px; }
+.fgl { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.02em; color: rgba(241, 244, 249, 0.6); }
+.fcur { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: #F1F4F9; font-size: 0.95rem; text-align: right; }
+.fchev { flex: none; display: inline-flex; color: rgba(241, 244, 249, 0.6); transition: transform 0.2s; }
+.fsort[open] .fchev { transform: rotate(180deg); }
+.fsort[open] summary { margin-bottom: 8px; }
+.fdir { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: 8px; padding: 4px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); }
+.fdir button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border: 0; border-radius: 10px; background: none; color: rgba(241, 244, 249, 0.8); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.fdir button.on { background: #D2F45C; color: #0B1A30; font-weight: 600; }
+.fdir button:focus-visible { outline: 2px solid #D2F45C; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .fbox, .fchev { transition: none; } }
 .fopt:focus-visible, .fchip:focus-visible, .fclear:focus-visible, .ffbtn:focus-visible { outline: 2px solid #D2F45C; outline-offset: 2px; }
 /* 电脑：面板停在右边，页面让出位置，列表一边看一边改 */
 @media (min-width: 761px) {

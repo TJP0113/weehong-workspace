@@ -2,7 +2,7 @@
    面板里有排序和几组条件（可多选，旁边显示笔数）；电脑版停在右边、不盖住列表，勾选后列表马上更新；
    手机从下面滑上来，选好按「显示 N 笔」。设了的条件排在列表上方，按 × 单独拿掉。
    条件在这次打开网页期间都记得；按「设为我的默认」连同排序存在自己的员工资料（换电脑、手机也一样）。 */
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { useIsPhone } from '../components/glass';
@@ -109,6 +109,7 @@ function FilterPanel<T>({ groups, sorter, base, live, pass, toggle, onClear, can
   toggle: (g: FGroup<T>, v: string) => void; onClear: () => void; canSave: boolean; isDefault: boolean; onSave: () => void; onClose: () => void;
 }) {
   const phone = useIsPhone();
+  const uid = useId().replace(/:/g, '');
   const total = base.filter((r) => pass(r)).length;
   const st = sorter.sort;
   return (
@@ -117,24 +118,31 @@ function FilterPanel<T>({ groups, sorter, base, live, pass, toggle, onClear, can
         <button className="btn ghost" type="button" onClick={onClear}>全部清除</button>
         <button className="btn" type="button" onClick={onClose}>{phone ? `显示 ${total} 笔` : '完成'}</button>
       </>}>
-      <section className="qsec fgrp" aria-labelledby="fg-sort">
-        <h3 id="fg-sort">排序</h3>
-        <div className="fopts">
-          {[{ k: '', l: '系统排序' }, ...sorter.opts].map((o) => {
-            const on = (st?.k || '') === o.k;
-            return <button key={o.k || '-'} type="button" className={`fopt ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => (on ? undefined : sorter.choose(o.k))}>{on && <Icon name="check" size={13} stroke={2.6} />}<span>{o.l}</span></button>;
-          })}
+      {/* 排序：选项很多，平时收成一行（显示现在用哪一种），按一下展开 */}
+      <details className="qsec fgrp fsort">
+        <summary>
+          <span className="fgl" id={`${uid}-sort`}>排序</span>
+          <span className="fcur"><span>{st ? sorter.opts.find((o) => o.k === st.k)?.l : '系统排序'}</span></span>
+          <span className="fchev" aria-hidden="true"><Icon name="chev" size={16} /></span>
+        </summary>
+        <div className="flist" role="radiogroup" aria-labelledby={`${uid}-sort`}>
+          {[{ k: '', l: '系统排序' }, ...sorter.opts].map((o) => (
+            <label key={o.k || '-'} className="frow">
+              <input type="radio" name={`${uid}-sort`} checked={(st?.k || '') === o.k} onChange={() => sorter.choose(o.k)} />
+              <span className="fbox radio" aria-hidden="true" /><span className="fl">{o.l}</span>
+            </label>
+          ))}
         </div>
         {st && (
-          <div className="fopts" role="group" aria-label="排序方向">
+          <div className="fdir" role="radiogroup" aria-label="排序方向">
             {(['asc', 'desc'] as const).map((d) => (
-              <button key={d} type="button" className={`fopt ${st.dir === d ? 'on' : ''}`} aria-pressed={st.dir === d} onClick={() => sorter.set({ ...st, dir: d })}>
-                <Icon name={d === 'asc' ? 'up' : 'down'} size={13} stroke={2.4} /><span>{d === 'asc' ? '由小到大' : '由大到小'}</span>
+              <button key={d} type="button" role="radio" aria-checked={st.dir === d} className={st.dir === d ? 'on' : ''} onClick={() => sorter.set({ ...st, dir: d })}>
+                <Icon name={d === 'asc' ? 'up' : 'down'} size={14} stroke={2.4} /><span>{d === 'asc' ? '由小到大' : '由大到小'}</span>
               </button>
             ))}
           </div>
         )}
-      </section>
+      </details>
       {groups.map((g) => {
         const on = live(g);
         const others = g.noCount ? base : base.filter((r) => pass(r, g.k));
@@ -142,17 +150,16 @@ function FilterPanel<T>({ groups, sorter, base, live, pass, toggle, onClear, can
           .filter((o) => g.noCount || o.always || o.n! > 0 || on.includes(o.v));
         if (!opts.length) return null;
         return (
-          <section key={g.k} className="qsec fgrp" aria-labelledby={`fg-${g.k}`}>
-            <h3 id={`fg-${g.k}`}><span>{g.l}</span>{!g.single && <span className="fhint">可多选</span>}</h3>
-            <div className="fopts">
-              {opts.map((o) => {
-                const pressed = on.includes(o.v);
-                return (
-                  <button key={o.v} type="button" className={`fopt ${pressed ? 'on' : ''}`} aria-pressed={pressed} onClick={() => toggle(g, o.v)}>
-                    {pressed && <Icon name="check" size={13} stroke={2.6} />}<span>{o.l}</span>{o.n !== undefined && <span className="num">{o.n}</span>}
-                  </button>
-                );
-              })}
+          <section key={g.k} className="qsec fgrp" aria-labelledby={`${uid}-${g.k}`}>
+            <h3 id={`${uid}-${g.k}`}><span>{g.l}</span><span className="fhint">{g.single ? '选一项' : '可多选'}</span></h3>
+            <div className="flist">
+              {opts.map((o) => (
+                <label key={o.v} className="frow">
+                  <input type="checkbox" checked={on.includes(o.v)} onChange={() => toggle(g, o.v)} />
+                  <span className="fbox" aria-hidden="true"><Icon name="check" size={14} stroke={3} /></span>
+                  <span className="fl">{o.l}</span>{o.n !== undefined && <span className="num">{o.n}</span>}
+                </label>
+              ))}
             </div>
           </section>
         );

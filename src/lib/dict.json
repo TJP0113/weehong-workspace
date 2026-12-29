@@ -1876,5 +1876,6 @@
   "保险已更新（到 {0}） · 路税已更新（到 {1}）": ["Insurance renewed (to {0}) · Road tax renewed (to {1})", "Insurans diperbaharui (hingga {0}) · Cukai jalan diperbaharui (hingga {1})"],
   "已记录车辆送到厂，下一步：开保养工作表": ["Vehicle recorded as in the workshop. Next: open the service job sheet", "Kenderaan direkod sudah di bengkel. Seterusnya: buka helaian kerja servis"],
   "只更新路税": ["Road tax only", "Cukai jalan sahaja"],
-  "检查通过": ["Check passed", "Semakan lulus"]
+  "检查通过": ["Check passed", "Semakan lulus"],
+  "选一项": ["pick one", "pilih satu"]
 }
