@@ -1,11 +1,11 @@
-/* WhatsApp 讯息范本：4 种讯息 × 3 种语言，管理员自己改；空的就用系统默认。 */
+/* WhatsApp 讯息范本：5 种讯息 × 3 种语言，管理员自己改；空的就用系统默认。 */
 import { useRef, useState } from 'react';
 import { useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
 import { store } from '../../lib/store';
 import { WA_DEFAULTS, WA_KINDS, WA_LANGS, WA_TAGS, waFill, waTemplate, type WaKind, type WaLang, type WaTemplates } from '../../lib/inspection';
 
-const SAMPLE = { customer: 'TNG SUPPLIES', plate: 'WYM 9508', expiry: '2026-12-16', date: '2026-12-15', place: 'PUSPAKOM Tampoi', history: [{ result: 'fail', note: 'brake test', date: '2026-12-15' }] } as any;
+const SAMPLE = { customer: 'TNG SUPPLIES', plate: 'WYM 9508', expiry: '2026-12-16', date: '2026-12-15', place: 'PUSPAKOM Tampoi', renew: { insurance: 'done', roadtax: 'done' }, history: [{ result: 'fail', note: 'brake test', date: '2026-12-15' }] } as any;
 
 export function WaTemplatesCard() {
   const { general, can } = useApp();

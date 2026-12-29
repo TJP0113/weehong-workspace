@@ -16,9 +16,10 @@ import { Loading, Modal, useUi } from '../components/ui';
 import { useBackState } from '../lib/useBackState';
 import { getPrefs } from '../lib/prefs';
 import { useApp } from '../lib/app';
-import { defaultNextExpiry, qrUrl, bookingUrl, expiryLeft, failedBefore, needsRetest, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, WA_LANGS, type WaKind, type WaLang } from '../lib/inspection';
+import { defaultNextExpiry, qrUrl, bookingUrl, expiryLeft, failedBefore, needsRetest, renewOnly, renewText, SERVICES, stageIdx, stageLabel, stageOf, STAGES, tiCanSend, tiQueue, tiText, waLink, waText, WA_KINDS, WA_LANGS, type WaKind, type WaLang } from '../lib/inspection';
 import { NOTIFY_DAYS, plateKey, saveFleet, type FleetCar } from '../lib/fleet';
-import { notifyT } from '../lib/notify';
+import { callApi, notifyT } from '../lib/notify';
+import { DEMO } from '../lib/firebase';
 import { store, useCollection } from '../lib/store';
 import { changeStatus, logChange, shrink } from '../lib/actions';
 import { DONE_KEEP_DAYS, HOLD_STATES } from '../lib/defaults';
@@ -26,7 +27,7 @@ import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPh
 import { CustomerInput } from '../components/CustomerInput';
 import { FleetView } from './InspFleet';
 import { dueCars } from '../lib/fleet';
-import type { Customer, Inspection, InspBilling, InspFile, InspStage, Tone, Worksheet } from '../lib/types';
+import type { Customer, Inspection, InspBilling, InspFile, InspService, InspStage, Tone, Worksheet } from '../lib/types';
 import { addMonths, daysBetween, fmtDate, fmtMD, includesAny, now, relDay, statusOf, today } from '../lib/utils';
 
 /** Kept for older screens (search). */
@@ -34,6 +35,9 @@ export const RESULT: Record<string, [string, Tone]> = { unbooked: ['未预约', 
 const READY = ['repaired', 'clerk', 'review', 'closed'];
 const SOON = 30;
 const DONE_DAYS = DONE_KEEP_DAYS; // finished inspections drop off the list after this many days // days before 验车到期日 that a vehicle shows up as 即将到期
+
+/** 刚排队的单请后端马上送去 TrustInsure；失败没关系，排程每 5 分钟会再送 */
+const tiPush = (id: string, x: { ti?: unknown }) => { if (x.ti && !DEMO) callApi('/api/trustinsure/send', { id }).catch(() => undefined); };
 
 export function useInspectionActions() {
   const { staff, statuses } = useApp();
@@ -46,9 +50,19 @@ export function useInspectionActions() {
       toast(stageOf(i) === 'notify' && kind === 'expiry' ? '已记录 WhatsApp 通知，下一步：等顾客确认要验车和日期' : '已记录 WhatsApp 讯息');
     },
     // 2: the customer confirms and says which day they want; the clerk then books it on the PUSPAKOM website
-    async want(i: Inspection, date: string, note: string) {
-      await up(i, { wantDate: date, wantNote: note });
-      if (i.wantDate) toast(`顾客要的日期改为 ${fmtDate(date)}`, () => up(i, { wantDate: i.wantDate || '', wantNote: i.wantNote || '' }));
+    // 同时记下顾客要的服务；这次不验车、只更新保险 / 路税的，直接到更新那一步
+    async want(i: Inspection, date: string, note: string, services: InspService[]) {
+      const back = { services: i.services || ['inspection' as const], wantDate: i.wantDate || '', wantNote: i.wantNote || '' };
+      if (renewOnly({ services })) {
+        const renew = Object.fromEntries(services.map((k) => [k, 'todo' as const]));
+        const q = tiQueue(renew);
+        await up(i, { services, wantDate: '', wantNote: note, stage: 'renew', renew, ...q });
+        tiPush(i.id, q);
+        toast('已改为只更新保险 / 路税，不用验车', () => up(i, { ...back, stage: 'book', renew: i.renew || {}, ...(q.ti ? { ti: { ...q.ti, state: 'cancel' as const } } : {}) }));
+        return;
+      }
+      await up(i, { services, wantDate: date, wantNote: note });
+      if (i.wantDate) toast(date !== i.wantDate ? `顾客要的日期改为 ${fmtDate(date)}` : '已更新顾客订单', () => up(i, back));
       else toast(`已记录顾客要 ${date} 验车，下一步：到 GiCheck 网站预约`);
     },
     // 3: booked on the PUSPAKOM website; the car comes in a day or two before (a retest car is already here)
@@ -66,16 +80,20 @@ export function useInspectionActions() {
     // 顾客这次不验了：结束这笔验车（保留记录），顾客名单在到期日改之前不再提醒；可以撤销
     async cancel(i: Inspection) {
       const fid = plateKey(i.plate);
-      const car = await store.get<FleetCar>(`inspFleet/${fid}`).catch(() => null);
-      await up(i, { stage: 'done', cancelled: { by: staff!.name, at: now() } });
+      const tiLive = !!i.ti && ['queued', 'sent'].includes(i.ti.state); // 已经送去 TrustInsure：也通知那边
+      // 只更新保险 / 路税的取消，不影响顾客名单的验车提醒
+      const car = renewOnly(i) ? null : await store.get<FleetCar>(`inspFleet/${fid}`).catch(() => null);
+      await up(i, { stage: 'done', cancelled: { by: staff!.name, at: now() }, ...(tiLive ? { ti: { ...i.ti!, state: 'cancel' as const } } : {}) });
       if (car) await store.update(`inspFleet/${fid}`, { cancelledFor: car.expiry, changed: { via: '取消验车', by: staff!.name, at: now() } });
-      toast(`已取消 ${i.plate} 这次验车`, async () => {
-        await up(i, { stage: stageOf(i), cancelled: null });
+      toast(renewOnly(i) ? `已取消 ${i.plate} 这次更新` : `已取消 ${i.plate} 这次验车`, async () => {
+        await up(i, { stage: stageOf(i), cancelled: null, ...(tiLive ? { ti: { ...i.ti!, state: 'queued' as const } } : {}) });
         if (car) await store.update(`inspFleet/${fid}`, { cancelledFor: car.cancelledFor || '' });
       });
     },
     async arrived(i: Inspection) {
       await up(i, { receivedAt: today() });
+      // 货仓管理员自己按的：下一步就是他开工作表，不用再通知货仓
+      if (staff!.role === 'warehouse') { toast('已记录车辆送到厂，下一步：开保养工作表', () => up(i, { receivedAt: '' })); return; }
       await notifyT({ role: 'warehouse' }, 'insp.arrived', { 车牌: i.plate, 顾客: i.customer, 日期: fmtMD(i.date) }, `/worksheets/new?inspection=${i.id}`, 'amber');
       toast('已记录车辆送到厂，已提醒货仓管理员开保养工作表');
     },
@@ -97,7 +115,9 @@ export function useInspectionActions() {
       const history = [...(i.history || []), { date: i.date || today(), result: 'pass' as const, note: o.note, by: staff!.name }];
       const renew = { ...(o.insurance ? { insurance: 'todo' as const } : {}), ...(o.roadtax ? { roadtax: 'todo' as const } : {}) };
       const stage: InspStage = o.insurance || o.roadtax ? 'renew' : 'invoice';
-      await up(i, { result: 'pass', stage, history, renew, note: o.note || '通过', nextExpiry: o.nextExpiry });
+      const q = tiQueue(renew);
+      await up(i, { result: 'pass', stage, history, renew, note: o.note || '通过', nextExpiry: o.nextExpiry, ...q });
+      tiPush(i.id, q);
       // 通过就把下一次到期日记进顾客名单，不用等开单
       if (o.nextExpiry) await saveFleet(plateKey(i.plate), { plate: i.plate, customer: i.customer, customerCode: i.customerCode || '', model: i.model || '', phone: i.phone || '', expiry: o.nextExpiry, updatedAt: now() }, '验车通过', staff!.name);
       await notifyT({ role: 'admin' }, 'insp.pass', { 车牌: i.plate, 顾客: i.customer, 操作的人: staff!.name }, `/inspections/${i.id}`, 'green');
@@ -133,9 +153,23 @@ export function useInspectionActions() {
       const label = k === 'insurance' ? '保险' : '路税';
       toast(left ? `${label}已更新` : `${label}已更新，下一步：开单`, () => up(i, { renew: i.renew, stage: 'renew' }));
     },
+    /** 旧的单、或 TrustInsure 没办成想再送一次 */
+    async tiSend(i: Inspection) {
+      const q = tiQueue(i.renew);
+      await up(i, q);
+      tiPush(i.id, q);
+      toast('已排队送去 TrustInsure', () => up(i, { ti: { ...q.ti!, state: 'cancel' } }));
+    },
+    /** 顾客不更新保险 / 路税了，验车的费用照样开单 */
+    async skipRenew(i: Inspection) {
+      await up(i, { renew: {}, stage: 'invoice' });
+      toast('不更新保险 / 路税，下一步：开单', () => up(i, { renew: i.renew || {}, stage: 'renew' }));
+    },
     // 10: invoicing also records the next 验车到期日, so the roster reminds again 3 weeks before it
     async invoice(i: Inspection, no: string, nextExpiry: string, billing?: InspBilling) {
-      await up(i, { stage: 'done', invoiceNo: no, invoicedAt: now(), nextExpiry, ...(billing ? { billing } : {}) });
+      await up(i, { stage: 'done', invoiceNo: no, invoicedAt: now(), ...(nextExpiry ? { nextExpiry } : {}), ...(billing ? { billing } : {}) });
+      // 没有验车就没有新的验车到期日，顾客名单不动
+      if (renewOnly(i)) { toast(`已开单 ${no}，保险 / 路税更新完成`); return; }
       await saveFleet(plateKey(i.plate), { plate: i.plate, customer: i.customer, customerCode: i.customerCode || '', model: i.model || '', phone: i.phone || '', expiry: nextExpiry, notified: [], updatedAt: now() }, '验车开单完成', staff!.name);
       toast(`已开单 ${no}，这次验车完成；下一次到期 ${nextExpiry} 已记在顾客名单`);
     },
@@ -161,6 +195,9 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   const btns: JSX.Element[] = [];
   const t0 = today();
   const testDay = !i.date || i.date <= t0; // 记录结果 only from the test date on
+  // 到了验车日期就能直接记录通过 / 不通过，不用等维修保养完成，也不用先按「已送去验车」；
+  // main = 这一步没有别的主按钮，记录结果就是主按钮
+  const resultBtn = (main: boolean) => { if (edit && testDay) btns.push(<button key="rs" className={`btn ${main ? '' : 'ghost'} ${big ? 'big' : ''}`} type="button" onClick={() => setDlg('result')}>记录{retest ? '复验' : '验车'}结果</button>); };
   const left = i.date ? daysBetween(t0, i.date) : 0;
   const arrived = !!i.receivedAt || retest || !!cur; // a retest car is already with us; a worksheet means the car came in
   const note = (k: string, text: string) => btns.push(<span key={k} className={big ? 'small muted' : 'kd small'} style={{ alignSelf: 'center' }}>{text}</span>);
@@ -168,12 +205,12 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   if (s === 'notify' && edit) btns.push(<button key="wa" className={cls} type="button" onClick={() => setDlg('wa')}><Icon name="bell" />WhatsApp 通知顾客</button>);
   if (s === 'book') {
     // 2: the customer's date → book it on the PUSPAKOM website → 3: record the booking
-    if (edit && !i.wantDate) btns.push(<button key="wd" className={cls} type="button" onClick={() => setDlg('want')}>记录顾客要的{retest ? '复验' : ''}日期</button>);
+    if (edit && !i.wantDate) btns.push(<button key="wd" className={cls} type="button" onClick={() => setDlg('want')}>记录顾客订单</button>);
     if (edit && i.wantDate) {
       btns.push(<a key="pk" className={`btn ghost ${big ? 'big' : ''}`} href={bookingUrl(general.puspakomUrl)} target="_blank" rel="noreferrer"><Icon name="ext" />打开 GiCheck 预约网站</a>);
       btns.push(<button key="bk" className={cls} type="button" onClick={() => setDlg('book')}>预约好了，记录日期</button>);
       // 顾客改了想要的日期：还没预约之前可以改
-      btns.push(<button key="wd2" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => setDlg('want')}><Icon name="edit" size={16} />改顾客要的日期</button>);
+      btns.push(<button key="wd2" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => setDlg('want')}><Icon name="edit" size={16} />修改顾客订单</button>);
     }
     // 顾客这次不验了：取消这笔验车（按一下就取消，提示里可以撤销）
     if (edit) btns.push(<button key="cx" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.cancel(i)}>取消验车</button>);
@@ -186,7 +223,8 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   }
   if (s === 'service') {
     if (!arrived) {
-      if (edit) btns.push(<button key="ar" className={cls} type="button" onClick={() => act.arrived(i)}>车已送到厂</button>);
+      // 货仓管理员收车、开工作表：不用「登记验车」权限也可以按
+      if (edit || can('ws.create')) btns.push(<button key="ar" className={cls} type="button" onClick={() => act.arrived(i)}>车已送到厂</button>);
       else note('ar', `等顾客把车送到厂 · ${fmtMD(i.date)} 验车`);
     } else if (!cur) {
       if (can('ws.create')) btns.push(<Link key="ws" className={cls} to={`/worksheets/new?inspection=${i.id}`}>开{retest ? '维修' : '保养'}工作表</Link>);
@@ -194,19 +232,27 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
       if (edit && big) btns.push(<button key="skip" className="btn ghost" type="button" onClick={() => act.toInspect(i)}>不用{retest ? '维修' : '保养'}，直接验车</button>);
     } else if (!ready) note('st', `${retest ? '维修' : '保养'}：${statusOf(statuses, cur.status).label} · ${cur.no}`);
     else if (edit) btns.push(<button key="rd" className={cls} type="button" onClick={() => act.toInspect(i)}>{retest ? '维修' : '保养'}完成，准备验车</button>);
+    resultBtn(arrived && !!cur && !ready);
   }
   if (s === 'inspect') {
     if (!testDay) note('wait', `${fmtMD(i.date)} 验车 · 还有 ${left} 天`);
     else if (!edit) note('wait', i.sentAt ? '验车中，等结果' : '今天验车');
-    else if (!i.sentAt) btns.push(<button key="se" className={cls} type="button" onClick={() => act.sent(i)}>已送去验车</button>);
-    else btns.push(<button key="rs" className={cls} type="button" onClick={() => setDlg('result')}>记录{retest ? '复验' : '验车'}结果</button>);
+    else if (!i.sentAt) { btns.push(<button key="se" className={cls} type="button" onClick={() => act.sent(i)}>已送去验车</button>); resultBtn(false); }
+    else resultBtn(true);
     // 选了不用保养 / 维修，之后发现要做：改回来并开工作表（还没有工作表时才显示）
     if (!cur && edit && big) btns.push(<button key="ns" className="btn ghost" type="button" onClick={async () => { await act.needService(i); if (can('ws.create')) nav(`/worksheets/new?inspection=${i.id}`); }}>改为需要{retest ? '维修' : '保养'}</button>);
   }
   if (edit) {
+    // 已经送去 TrustInsure：办好会自动更新，手动的按钮退成次要的
+    const auto = s === 'renew' && !!i.ti && ['queued', 'sent'].includes(i.ti.state);
+    if (auto && big) note('ti-n', '已交给 TrustInsure 办理，办好会自动更新。自己处理好了才按下面的按钮。');
     if (s === 'renew') (['insurance', 'roadtax'] as const).filter((k) => i.renew?.[k] === 'todo').forEach((k) => btns.push(
-      <button key={`rn-${k}`} className={cls} type="button" onClick={() => act.renewDone(i, k)}><Icon name="check" />{k === 'insurance' ? '保险已更新' : '路税已更新'}</button>,
+      <button key={`rn-${k}`} className={`${cls} ${auto && (k === 'insurance' || i.renew?.insurance === 'todo') ? 'ghost' : ''}`} type="button" onClick={() => act.renewDone(i, k)}><Icon name="check" />{k === 'insurance' ? '保险已更新' : '路税已更新'}</button>,
     ));
+    if (tiCanSend(i)) btns.push(<button key="ti" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.tiSend(i)}>{i.ti?.state === 'lost' ? '再送去 TrustInsure' : '送去 TrustInsure'}</button>);
+    if (s === 'renew' && i.ti?.state === 'lost' && !renewOnly(i)) btns.push(<button key="sk" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.skipRenew(i)}>顾客不更新，直接开单</button>);
+    // 只更新保险 / 路税：没有「预约」那一步，取消放在这里
+    if (s === 'renew' && renewOnly(i)) btns.push(<button key="cx" className="btn ghost" type="button" onClick={() => act.cancel(i)}>取消更新</button>);
     // 验车的单和保养 / 维修的单分开开：有工作表的也在这里开验车的单（工作表那边照原本流程开保养单）
     if (s === 'invoice') btns.push(<button key="iv" className={cls} type="button" onClick={() => setDlg('invoice')}>开单 / 完成</button>);
   }
@@ -214,7 +260,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   if (i.date && (s === 'service' || (s === 'inspect' && !i.sentAt))) btns.push(<a key="qr" className={`btn ghost ${big ? 'big' : ''}`} href={qrUrl(general)} target="_blank" rel="noreferrer"><Icon name="ext" />拿验车 QR Code</a>);
   // a booked date can still change (PUSPAKOM moved it, the customer asked for another day) until the result is in
   if (edit && i.date && (s === 'service' || (s === 'inspect' && !i.sentAt))) btns.push(<button key="rb" className="btn ghost" type="button" onClick={() => setDlg('rebook')}><Icon name="cal" />改验车日期</button>);
-  if (edit && s !== 'notify' && s !== 'done' && big) btns.push(<button key="wa2" className="btn ghost" type="button" onClick={() => setDlg('wa')}><Icon name="bell" />WhatsApp 顾客</button>);
+  if (edit && s !== 'notify' && s !== 'done' && big && !(s === 'renew' && renewOnly(i))) btns.push(<button key="wa2" className="btn ghost" type="button" onClick={() => setDlg('wa')}><Icon name="bell" />WhatsApp 顾客</button>);
   return (
     <>
       {btns}
@@ -222,13 +268,13 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
       {dlg === 'want' && <WantDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'book' && <BookDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'rebook' && <BookDialog i={i} edit onClose={() => setDlg(null)} />}
-      {dlg === 'result' && <ResultDialog i={i} onClose={() => setDlg(null)} />}
+      {dlg === 'result' && <ResultDialog i={i} open={cur && !ready ? cur : undefined} onClose={() => setDlg(null)} />}
       {dlg === 'invoice' && <InvoiceDialog i={i} onClose={() => setDlg(null)} />}
     </>
   );
 }
 
-type Tab = 'today' | 'notify' | 'book' | 'booked' | 'service' | 'inspect' | 'after' | 'retest' | 'done';
+type Tab = 'today' | 'notify' | 'book' | 'booked' | 'service' | 'inspect' | 'after' | 'renew' | 'retest' | 'done';
 
 export default function Inspections() {
   const { can, statuses } = useApp();
@@ -256,7 +302,9 @@ export default function Inspections() {
     // 已预定: an inspection date is booked and there is no result yet (waiting for the car, servicing, or at the test)
     if (k === 'booked') return !!x.date && ['service', 'inspect'].includes(s);
     // 验车 also lists passed vehicles still being finished (insurance / road tax, handover, invoice)
-    if (k === 'inspect') return ['inspect', 'renew', 'invoice'].includes(s);
+    // 保险 / 路税: 没有验车、只更新保险 / 路税的
+    if (k === 'renew') return renewOnly(x) && s !== 'done';
+    if (k === 'inspect') return !renewOnly(x) && ['inspect', 'renew', 'invoice'].includes(s);
     if (k === 'retest') return needsRetest(x);
     return s === k;
   };
@@ -267,6 +315,8 @@ export default function Inspections() {
   const sorted = [...all].sort((a, b) => (order(a) > order(b) ? 1 : -1));
   // 阶段：七个步骤，加上「已取消」（取消的验车也算完成，分开列）
   const stageKey = (x: Inspection) => (x.cancelled ? 'cancelled' : stageOf(x));
+  // 只勾选了更新路税的单（没有验车、没有保险）：面板里一直列出来，没有单也找得到
+  const onlyRoadtax = (x: Inspection) => !x.cancelled && x.services?.length === 1 && x.services[0] === 'roadtax';
   const list = sorted.filter((x) => inView(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
   const sorter = useSort<Inspection>('inspections', [
     { k: 'date', l: '验车日期', v: (x) => x.date },
@@ -278,12 +328,13 @@ export default function Inspections() {
   ]);
   // 阶段：分页标签里一个标签可能包含几个阶段（例如「验车」= 验车、保险路税、待开单），面板可以再细分；也可以看已完成、已取消
   const lf = useListFilter<Inspection>('inspections', sorter, [
-    { k: 'stage', l: '阶段', opts: [...STAGES.map((st) => ({ v: st.k as string, l: st.short })), { v: 'cancelled', l: '已取消' }], test: (x, v) => stageKey(x) === v },
-  ], () => reset());
+    { k: 'stage', l: '阶段', opts: [...STAGES.map((st) => ({ v: st.k as string, l: st.short })), { v: 'cancelled', l: '已取消' }, { v: 'only-roadtax', l: '只更新路税', always: true }],
+      test: (x, v) => (v === 'only-roadtax' ? onlyRoadtax(x) : stageKey(x) === v) },
+  ], (sel) => { if (sel.stage?.includes('only-roadtax')) setTab(null); reset(); });
   const visible = lf.apply(list);
   const { shown, pager, more, reset } = usePaged(visible, 10, '辆');
   // 导出：栏位跟着分页走（待预约要顾客想要的日期；预约后要验车日期、地点、编号）
-  const tabName: Record<string, string> = { today: '今天验车', notify: '待通知', book: '待预约', booked: '已预约', service: '维修保养', inspect: '验车', retest: '需复验' };
+  const tabName: Record<string, string> = { today: '今天验车', notify: '待通知', book: '待预约', booked: '已预约', service: '维修保养', inspect: '验车', renew: '保险 / 路税', retest: '需复验' };
   const exportTitle = `验车名单 · ${tab ? tabName[tab] || '' : '全部'}`;
   const xd = (d?: string) => (d ? fmtDate(d) : '');
   const exportCols: ExportCol<Inspection>[] = [
@@ -291,6 +342,7 @@ export default function Inspections() {
     { l: '顾客', v: (x) => x.customer, wide: true },
     { l: '电话', v: (x) => x.phone },
     { l: '型号', v: (x) => x.model },
+    { l: '登记的服务', v: (x) => SERVICES.filter((o) => (x.services || ['inspection']).includes(o.k)).map((o) => o.short).join(' + '), wide: true },
     { l: '到期日', v: (x) => xd(x.expiry) },
     ...(tab === 'book' || tab === 'notify' ? [
       { l: '顾客要的日期', v: (x: Inspection) => xd(x.wantDate) },
@@ -301,7 +353,7 @@ export default function Inspections() {
       { l: '预约编号', v: (x: Inspection) => x.bookingNo },
       { l: '阶段', v: (x: Inspection) => STAGES.find((st) => st.k === stageOf(x))?.short || '' },
       { l: '开单号码', v: (x: Inspection) => x.invoiceNo || '' },
-      ...BILL_FIELDS.map(([k, l]) => ({ l, v: (x: Inspection) => { const n = (x.billing as any)?.[k]; return typeof n === 'number' ? n : ''; } })),
+      ...BILL_FIELDS.filter(([k]) => !OLD_BILL.includes(k) || visible.some((x) => typeof (x.billing as any)?.[k] === 'number')).map(([k, l]) => ({ l, v: (x: Inspection) => { const n = (x.billing as any)?.[k]; return typeof n === 'number' ? n : ''; } })),
       { l: '合计', v: (x: Inspection) => x.billing ? x.billing.total : '' },
     ]),
   ];
@@ -330,12 +382,13 @@ export default function Inspections() {
           { k: '' as Tab, l: '全部', n: all.length },
           ...(n('notify') ? [{ k: 'notify' as Tab, l: '待通知', n: n('notify') }] : []), { k: 'book', l: '待预约', n: n('book') }, { k: 'booked', l: '已预约', n: n('booked') },
           { k: 'service', l: '维修保养', n: n('service') }, { k: 'inspect', l: '验车', n: n('inspect') },
+          ...(n('renew') || tab === 'renew' ? [{ k: 'renew' as Tab, l: '保险 / 路税', n: n('renew') }] : []),
           { k: 'retest', l: '需复验', n: n('retest'), red: true },
         ]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
         {lf.button(rows ? list : null)}
         {rows && <ExportList title={exportTitle} file={`inspections-${tab || 'all'}`} cols={exportCols} rows={visible} />}
-        {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="登记验车" />}
+        {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="新登记" />}
         {pager}
         {lf.chips}
       </>}>
@@ -348,37 +401,64 @@ export default function Inspections() {
   );
 }
 
+const toggleService = (x: InspService[], k: InspService) => SERVICES.map((o) => o.k).filter((o) => (o === k ? !x.includes(o) : x.includes(o)));
+/** 勾选服务：新登记和顾客订单共用。locked = 不能取消的那一项 */
+function ServicePick({ value, onPick, labelledBy, locked }: { value: InspService[]; onPick: (k: InspService) => void; labelledBy: string; locked?: InspService }) {
+  return <div className="svpick" role="group" aria-labelledby={labelledBy}>{SERVICES.map((o) => { const on = value.includes(o.k); return <button key={o.k} type="button" aria-pressed={on} disabled={locked === o.k} className={`choice ${on ? 'on' : ''}`} onClick={() => onPick(o.k)}><span className="svbox" aria-hidden="true">{on && <Icon name="check" size={13} stroke={3} />}</span>{o.label}</button>; })}</div>;
+}
+
 function AddInspection({ onClose }: { onClose: () => void }) {
   const { toast } = useUi();
   const { staff } = useApp();
   const [f, setF] = useState({ plate: '', customer: '', model: '', phone: '', expiry: '', date: '', place: '' });
   // a new inspection starts at step 1 (通知顾客) unless the customer has already been told
   const [told, setTold] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // 要做什么服务：可多选，至少一样；没选验车就只更新保险 / 路税
+  const [sv, setSv] = useState<InspService[]>(['inspection']);
+  const insp = sv.includes('inspection');
+  const renews = sv.filter((k): k is 'insurance' | 'roadtax' => k !== 'inspection');
+  const pick = (k: InspService) => setSv((x) => toggleService(x, k));
   const [cust, setCust] = useState<Customer | null>(null);
   const lastAuto = useRef({ v: '' });
   const set = (k: string, v: string) => setF({ ...f, [k]: v });
   const save = async () => {
     await rememberPhone(f.customer, f.phone, staff?.name || '', cust && cust.name === f.customer ? cust : undefined);
+    if (!insp) {
+      const plate = f.plate.trim().toUpperCase();
+      const customerCode = cust && cust.name === f.customer ? cust.code || '' : await customerCodeOf(f.customer);
+      const renew = Object.fromEntries(renews.map((k) => [k, 'todo' as const]));
+      const q = tiQueue(renew);
+      const id = await store.add('inspections', { ...f, expiry: '', plate, services: sv, words: inspWords({ ...f, plate }), customerCode, result: 'unbooked', stage: 'renew', renew, ...q, note: '', attempt: 1, history: [], notified: [], createdAt: now() });
+      tiPush(id, q);
+      toast(q.ti ? '已登记，会自动送去 TrustInsure 办理' : '已登记，下一步：更新保险 / 路税');
+      onClose();
+      return;
+    }
     const stage: InspStage = f.date ? 'service' : told ? 'book' : 'notify';
     const plate = f.plate.trim().toUpperCase();
     const customerCode = cust && cust.name === f.customer ? cust.code || '' : await customerCodeOf(f.customer);
-    await store.add('inspections', { ...f, plate, words: inspWords({ ...f, plate }), customerCode, result: f.date ? 'booked' : 'unbooked', stage, note: '', attempt: 1, history: [], notified: [], createdAt: now(), ...(f.date ? { bookedAt: now() } : {}), ...(told && !f.date ? { notified: [{ at: now(), by: staff?.name || '', kind: 'expiry' }] } : {}) });
+    await store.add('inspections', { ...f, plate, services: sv, words: inspWords({ ...f, plate }), customerCode, result: f.date ? 'booked' : 'unbooked', stage, note: '', attempt: 1, history: [], notified: [], createdAt: now(), ...(f.date ? { bookedAt: now() } : {}), ...(told && !f.date ? { notified: [{ at: now(), by: staff?.name || '', kind: 'expiry' }] } : {}) });
     if (f.expiry) await saveFleet(plateKey(plate), { plate, customer: f.customer, customerCode, phone: f.phone, model: f.model, expiry: f.expiry, updatedAt: now() }, '登记验车', staff?.name || '');
     // the service worksheet is opened when the car comes in, so nobody is told at registration
     toast(f.date ? '已登记 PUSPAKOM 预约，车会在验车前一两天送到厂' : told ? '已登记，下一步：记录顾客要的日期，再到 PUSPAKOM 预约' : '已登记，下一步：WhatsApp 通知顾客');
     onClose();
   };
   return (
-    <Modal title="登记验车" sub="从第 1 步「通知顾客」开始；验车日期和地点到「预约验车」那一步再填" onClose={onClose}>
+    <Modal title="新登记" sub={insp ? '从第 1 步「通知顾客」开始；验车日期和地点到「预约验车」那一步再填' : sv.length ? '不用验车：登记后直接更新，更新好就开单' : '先选要做的服务'} onClose={onClose}>
+      <div className="field"><span className="lbl" id="i-sv">要做什么服务（可多选）</span>
+        <ServicePick value={sv} onPick={pick} labelledBy="i-sv" />
+        {insp && renews.length > 0 && <span className="small muted">先验车；记录通过后，再更新保险 / 路税，最后一起开单。</span>}
+      </div>
       <div className="grid2">
         <div className="field"><label htmlFor="i-p">车牌</label><input id="i-p" className="input" value={f.plate} onChange={(e) => set('plate', e.target.value)} /></div>
         <div className="field"><label htmlFor="i-c">顾客公司</label><CustomerInput id="i-c" value={f.customer} onChange={(v) => set('customer', v)} onPick={(c) => { setCust(c); setF((x) => ({ ...x, customer: c.name, phone: phoneAfterPick(c, x.phone, lastAuto.current) })); }} /></div>
         <div className="field"><label htmlFor="i-m">车型</label><input id="i-m" className="input" value={f.model} onChange={(e) => set('model', e.target.value)} /></div>
         <div className="field"><label htmlFor="i-ph">顾客 WhatsApp 电话</label><input id="i-ph" className="input" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="例如：012-345 6789" /></div>
-        <div className="field"><label htmlFor="i-x">验车到期日</label><DateInput id="i-x" value={f.expiry} onChange={(v) => set('expiry', v)} /></div>
-        <label className="checkrow" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={told} onChange={(e) => setTold(e.target.checked)} />已经通知过顾客（跳过第 1 步）</label>
+        {insp && <div className="field"><label htmlFor="i-x">验车到期日</label><DateInput id="i-x" value={f.expiry} onChange={(v) => set('expiry', v)} /></div>}
+        {insp && <label className="checkrow" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={told} onChange={(e) => setTold(e.target.checked)} />已经通知过顾客（跳过第 1 步）</label>}
       </div>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate || !f.customer} onClick={save}>登记</button></div>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate.trim() || !f.customer.trim() || !sv.length || busy} onClick={async () => { setBusy(true); try { await save(); } catch (x: any) { toast(`登记失败：${x?.message || x}`, undefined, 'error'); setBusy(false); } }}>登记</button></div>
     </Modal>
   );
 }
@@ -386,7 +466,7 @@ function AddInspection({ onClose }: { onClose: () => void }) {
 /** Opens WhatsApp with a ready message; the message is sent by the person, the system only records it. */
 export function WhatsAppDialog({ i, onClose, kind: k0, onSent }: { i: Inspection; onClose: () => void; kind?: WaKind; onSent?: (kind: WaKind, phone: string) => Promise<void> }) {
   const s = stageOf(i);
-  const def: WaKind = k0 || (s === 'notify' ? 'expiry' : s === 'book' ? (failedBefore(i) ? 'fail' : 'expiry') : s === 'service' || s === 'inspect' ? 'booked' : ['renew', 'invoice', 'done'].includes(s) ? 'pass' : 'booked');
+  const def: WaKind = k0 || (renewOnly(i) ? 'renewed' : s === 'notify' ? 'expiry' : s === 'book' ? (failedBefore(i) ? 'fail' : 'expiry') : s === 'service' || s === 'inspect' ? 'booked' : ['renew', 'invoice', 'done'].includes(s) ? 'pass' : 'booked');
   const [kind, setKind] = useState<WaKind>(def);
   const [phone, setPhone] = useState(i.phone || '');
   const [fromAc, setFromAc] = useState(false);
@@ -407,7 +487,7 @@ export function WhatsAppDialog({ i, onClose, kind: k0, onSent }: { i: Inspection
   const ok = phone.replace(/\D/g, '').length >= 9;
   return (
     <Modal title={`WhatsApp · ${i.plate}`} sub={`${i.customer}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
-      <div className="chips" role="group" aria-label="讯息内容">{WA_KINDS.map((x) => <button key={x.k} type="button" aria-pressed={kind === x.k} className={`choice ${kind === x.k ? 'on' : ''}`} onClick={() => choose(x.k)}>{x.l}</button>)}</div>
+      <div className="chips" role="group" aria-label="讯息内容">{WA_KINDS.filter((x) => (x.k === 'renewed' ? !!i.renew?.insurance || !!i.renew?.roadtax : !renewOnly(i))).map((x) => <button key={x.k} type="button" aria-pressed={kind === x.k} className={`choice ${kind === x.k ? 'on' : ''}`} onClick={() => choose(x.k)}>{x.l}</button>)}</div>
       <div className="field"><label htmlFor="wa-ph">顾客 WhatsApp 电话</label><input id="wa-ph" className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setFromAc(false); }} placeholder="例如：012-345 6789" />{fromAc && <span className="small muted">电话取自顾客资料</span>}</div>
       <div className="field"><span className="lbl">讯息语言</span><div className="chips" role="group" aria-label="讯息语言">{WA_LANGS.map((x) => <button key={x.k} type="button" aria-pressed={lang === x.k} className={`choice ${lang === x.k ? 'on' : ''}`} onClick={() => choose(kind, x.k)} translate="no">{x.l}</button>)}</div></div>
       <div className="field"><label htmlFor="wa-t">讯息（可以修改）</label><textarea id="wa-t" data-nocaps className="input" rows={5} value={text} onChange={(e) => setText(e.target.value)} /></div>
@@ -424,18 +504,24 @@ export function WhatsAppDialog({ i, onClose, kind: k0, onSent }: { i: Inspection
 /** 2: the customer confirmed: which day they want (the clerk books it on the PUSPAKOM website next) */
 export function WantDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const { want } = useInspectionActions();
+  const { toast } = useUi();
   const [date, setDate] = useState(i.wantDate || '');
   const [note, setNote] = useState(i.wantNote || '');
   const retest = failedBefore(i);
+  // 复验的车一定要验，只能加减保险 / 路税
+  const [sv, setSv] = useState<InspService[]>(i.services?.length ? i.services : ['inspection']);
+  const insp = sv.includes('inspection');
+  const [busy, setBusy] = useState(false);
   return (
-    <Modal title={`顾客要的${retest ? '复验' : '验车'}日期 · ${i.plate}`} sub={`${i.customer}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
+    <Modal title={`顾客订单 · ${i.plate}`} sub={`${i.customer}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
+      <div className="field"><span className="lbl" id="w-sv">要做什么服务（可多选）</span><ServicePick value={sv} onPick={(k) => setSv((x) => toggleService(x, k))} labelledBy="w-sv" locked={retest ? 'inspection' : undefined} /></div>
       <div className="grid2">
-        <div className="field"><label htmlFor="w-d">顾客想要的日期</label><DateInput id="w-d" min={today()} autoFocus value={date} onChange={(v) => setDate(v)} /></div>
+        {insp && <div className="field"><label htmlFor="w-d">{retest ? '顾客想要的复验日期' : '顾客想要的日期'}</label><DateInput id="w-d" min={today()} autoFocus value={date} onChange={(v) => setDate(v)} /></div>}
         <div className="field"><label htmlFor="w-n">备注（选填）</label><input id="w-n" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：早上比较方便" /></div>
       </div>
-      {i.expiry && date && date > i.expiry && <span className="small" style={{ color: 'var(--amber-ink)' }}>这个日期已经超过验车到期日 {fmtDate(i.expiry)}</span>}
-      <span className="small muted">下一步：到 GiCheck 网站预约这个日期，预约好了再记录。</span>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!date} onClick={async () => { await want(i, date, note.trim()); onClose(); }}>保存</button></div>
+      {insp && i.expiry && date && date > i.expiry && <span className="small" style={{ color: 'var(--amber-ink)' }}>这个日期已经超过验车到期日 {fmtDate(i.expiry)}</span>}
+      <span className="small muted">{insp ? '下一步：到 GiCheck 网站预约这个日期，预约好了再记录。' : sv.length ? '不用验车：保存后直接更新，更新好就开单。' : '先选要做的服务'}</span>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!sv.length || (insp && !date) || busy} onClick={async () => { setBusy(true); try { await want(i, date, note.trim(), sv); onClose(); } catch (x: any) { toast(`保存失败：${x?.message || x}`, undefined, 'error'); setBusy(false); } }}>保存</button></div>
     </Modal>
   );
 }
@@ -461,13 +547,15 @@ export function BookDialog({ i, onClose, edit, noBooking }: { i: Inspection; onC
   );
 }
 
-export function ResultDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
+/** open = 维修 / 保养还没做完的工作表：提醒一句，不影响记录结果 */
+export function ResultDialog({ i, open, onClose }: { i: Inspection; open?: Worksheet; onClose: () => void }) {
   const act = useInspectionActions();
   const { toast } = useUi();
   const [pass, setPass] = useState<boolean | null>(null);
   const [note, setNote] = useState('');
-  const [insurance, setInsurance] = useState(false);
-  const [roadtax, setRoadtax] = useState(false);
+  // 登记时选了要更新的，先帮忙勾好；这里还可以改
+  const [insurance, setInsurance] = useState(!!i.services?.includes('insurance'));
+  const [roadtax, setRoadtax] = useState(!!i.services?.includes('roadtax'));
   const [nextExp, setNextExp] = useState(defaultNextExpiry(i));
   const [reports, setReports] = useState<InspFile[]>([]);
   const [uploading, setUploading] = useState(0);
@@ -499,6 +587,7 @@ export function ResultDialog({ i, onClose }: { i: Inspection; onClose: () => voi
         <button type="button" className={`choice ${pass === false ? 'on' : ''}`} style={{ minHeight: 64, ...(pass === false ? { borderColor: 'var(--red)', background: 'var(--red-bg)' } : {}) }} onClick={() => setPass(false)}>不通过</button>
       </div>
       {pass === true && <>
+        {open && <span className="small" style={{ color: 'var(--amber-ink)' }}>工作表 {open.no} 还没完成；记录通过后，工作表照常继续做。</span>}
         <div className="field"><span className="lbl">要帮顾客更新保险 / 路税吗？</span>
           <div className="chips">{toggle(insurance, setInsurance, '更新保险')}{toggle(roadtax, setRoadtax, '更新路税')}</div>
           <span className="small muted">{insurance || roadtax ? '下一步先更新保险 / 路税，完成后交给 CLERK 开单' : '都不用的话，下一步直接交给 CLERK 开单'}</span>
@@ -527,14 +616,19 @@ export function ResultDialog({ i, onClose }: { i: Inspection; onClose: () => voi
 
 const money = (v: string) => { const n = Number(v.replace(/[^\d.]/g, '')); return v.trim() && Number.isFinite(n) ? Math.round(n * 100) / 100 : undefined; };
 export const fmtRM = (n?: number) => (n === undefined || n === null ? '—' : `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-export const BILL_FIELDS = [['inspectionFee', '验车费'], ['receipt2', '第二张收据'], ['roadtax', '路税'], ['serviceCharge', '服务费'], ['driver', '司机'], ['other', '其他费用']] as const;
+export const BILL_FIELDS = [['inspectionFee', '验车费'], ['insurance', '保险'], ['receipt2', '第二张收据'], ['roadtax', '路税'], ['serviceCharge', '服务费'], ['driver', '司机'], ['other', '其他费用']] as const;
+
+/** 开单时不填保险；已经填过的单照样显示，合计才对得上 */
+const OLD_BILL: string[] = ['insurance'];
 
 function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const { invoice } = useInspectionActions();
   const { staff } = useApp();
   const [no, setNo] = useState('');
   // 10: the next 验车到期日 (half a year after this one by default) goes to the customer roster
-  const [next, setNext] = useState(defaultNextExpiry(i));
+  const ro = renewOnly(i); // 没有验车：不用填下一次验车到期日，也没有验车费
+  const [next, setNext] = useState(ro ? '' : defaultNextExpiry(i));
+  const fields = BILL_FIELDS.filter(([k]) => !OLD_BILL.includes(k) && !(k === 'inspectionFee' && ro));
   // 验车通过时已经填了下一次到期日：这里不用再填，只显示出来
   const known = !!i.nextExpiry;
   const [amt, setAmt] = useState<Record<string, string>>({});
@@ -542,7 +636,7 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const nums = Object.fromEntries(BILL_FIELDS.map(([k]) => [k, money(amt[k] || '')])) as Record<string, number | undefined>;
   const total = Math.round(Object.values(nums).reduce((a: number, b) => a + (b || 0), 0) * 100) / 100;
-  const ok = !!no.trim() && !!next && !busy;
+  const ok = !!no.trim() && (ro || !!next) && !busy;
   const done = async () => {
     if (!ok) return;
     setBusy(true);
@@ -552,18 +646,18 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
     try { await invoice(i, no.trim(), next, billing); onClose(); } finally { setBusy(false); }
   };
   return (
-    <Modal title={`开单 · ${i.plate}`} sub={`${i.customer} · 验车通过${i.history?.length ? ` · ${fmtMD(i.history[i.history.length - 1].date)}` : ''}`} onClose={onClose}>
-      <span className="small muted">在 AutoCount 开好单后，填开单号码和收费资料，这次验车就完成了。</span>
+    <Modal title={`开单 · ${i.plate}`} sub={ro ? `${i.customer} · ${renewText(i)}` : `${i.customer} · 验车通过${i.history?.length ? ` · ${fmtMD(i.history[i.history.length - 1].date)}` : ''}`} onClose={onClose}>
+      <span className="small muted">在 AutoCount 开好单后，填开单号码和收费资料，这笔登记就完成了。</span>
       <div className="grid2">
         <div className="field"><label htmlFor="iv-no">开单号码</label><input id="iv-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：INV-2026-0123" /></div>
-        {known
+        {ro ? null : known
           ? <div className="field"><span className="lbl">下一次验车到期日</span><span className="num" style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>{fmtDate(next)}</span></div>
           : <div className="field"><label htmlFor="iv-next">下一次验车到期日</label><DateInput id="iv-next" value={next} onChange={(v) => setNext(v)} /></div>}
       </div>
       <fieldset className="billset">
         <legend>收费资料（RM，选填）</legend>
         <div className="grid2">
-          {BILL_FIELDS.map(([k, l]) => (
+          {fields.map(([k, l]) => (
             <div key={k} className="field"><label htmlFor={`iv-${k}`}>{l}</label>
               <div className="moneyin"><span aria-hidden="true">RM</span><input id={`iv-${k}`} className="input" inputMode="decimal" value={amt[k] || ''} placeholder="0.00"
                 onChange={(e) => setAmt({ ...amt, [k]: e.target.value.replace(/[^\d.]/g, '') })} /></div></div>
@@ -577,6 +671,9 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   );
 }
 
+/** 登记的服务，每一项分开写，翻译才认得 */
+export const serviceNames = (i: Inspection) => SERVICES.filter((o) => i.services?.includes(o.k)).map((o, n) => <span key={o.k}>{n > 0 && <span aria-hidden="true"> + </span>}<span>{o.label}</span></span>);
+
 /* Inspections as one row each; a row opens the sheet with the flow, the details and the current step's button. */
 function inspInfo(i: Inspection, w: Worksheet | undefined, statuses: ReturnType<typeof useApp>['statuses']) {
   const t0 = today();
@@ -585,13 +682,15 @@ function inspInfo(i: Inspection, w: Worksheet | undefined, statuses: ReturnType<
   const left = expiryLeft(i);
   const dateLeft = i.date ? daysBetween(t0, i.date) : null;
   const red = needsRetest(i);
-  const when = s === 'book' && i.wantDate ? `顾客要 ${fmtMD(i.wantDate)} · 待预约`
+  const ro = renewOnly(i);
+  const ti = s === 'renew' ? tiText(i) : null;
+  const when = ti ? `TrustInsure · ${ti.text}` : ro ? renewText(i) : s === 'book' && i.wantDate ? `顾客要 ${fmtMD(i.wantDate)} · 待预约`
     : ['notify', 'book'].includes(s)
     ? (i.expiry ? `到期 ${fmtMD(i.expiry)}${left !== null ? (left < 0 ? ` · 已过期 ${-left} 天` : ` · 还有 ${left} 天`) : ''}` : '没有到期日')
     : i.date && s !== 'done' && !['renew', 'invoice'].includes(s) ? `${fmtMD(i.date)} 验车${dateLeft === 0 ? ' · 今天' : dateLeft !== null && dateLeft > 0 ? ` · 还有 ${dateLeft} 天` : ''}` : '';
-  const meta = i.cancelled ? `${fmtMD(i.cancelled.at)} 取消 · ${i.cancelled.by}` : s === 'done' ? `${fmtMD(i.invoicedAt || i.handedAt)} 完成${i.invoiceNo ? ` · ${i.invoiceNo}` : ''}${i.billing?.total ? ` · ${fmtRM(i.billing.total)}` : ''}` : w && ['service', 'inspect'].includes(s) ? `${w.no} · ${statusOf(statuses, w.status).label}` : (i.notified?.length ? `已 WhatsApp 通知 ${i.notified.length} 次 · ${fmtMD(i.notified[i.notified.length - 1].at)}` : '还没通知顾客');
+  const meta = i.cancelled ? `${fmtMD(i.cancelled.at)} 取消 · ${i.cancelled.by}` : s === 'done' ? `${fmtMD(i.invoicedAt || i.handedAt)} 完成${i.invoiceNo ? ` · ${i.invoiceNo}` : ''}${i.billing?.total ? ` · ${fmtRM(i.billing.total)}` : ''}` : w && ['service', 'inspect'].includes(s) ? `${w.no} · ${statusOf(statuses, w.status).label}` : ro ? `${fmtMD(i.createdAt)} 登记` : (i.notified?.length ? `已 WhatsApp 通知 ${i.notified.length} 次 · ${fmtMD(i.notified[i.notified.length - 1].at)}` : '还没通知顾客');
   const tone = i.cancelled ? 'grey' : red ? 'red' : s === 'done' ? 'green' : (left !== null && left <= 7 && idx < 2) ? 'amber' : 'blue';
-  return { s, idx, left, red, when, meta, tone };
+  return { s, idx, left, red, when, meta, tone, ro };
 }
 
 function InspRows({ rows, wsOf, sort, onSort }: { rows: Inspection[]; wsOf: (i: Inspection) => Worksheet | undefined; sort?: SortState | null; onSort?: (k: string) => void }) {
@@ -599,6 +698,8 @@ function InspRows({ rows, wsOf, sort, onSort }: { rows: Inspection[]; wsOf: (i: 
   const [sel, setSel] = useState<string | null>(null);
   const cur = rows.find((i) => i.id === sel);
   const steps = STAGES.filter((x) => x.k !== 'done');
+  const stepsOf = (i: Inspection) => (renewOnly(i) ? steps.filter((x) => x.k === 'renew' || x.k === 'invoice') : steps);
+  const at = (i: Inspection) => stepsOf(i).findIndex((x) => x.k === stageOf(i));
   return (
     <>
       <Rows rows={rows} label="验车车辆" onOpen={(i) => setSel(i.id)} sort={sort} onSort={onSort}
@@ -610,7 +711,7 @@ function InspRows({ rows, wsOf, sort, onSort }: { rows: Inspection[]; wsOf: (i: 
           { h: '阶段', w: 'minmax(170px, 1.4fr)', sk: 'stage', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <Dot tone={f.tone}>{stageLabel(i)}{(i.attempt || 1) > 1 ? ` · 第 ${i.attempt} 次` : ''}</Dot>; } },
           { h: '日期', w: 'minmax(190px, 1.4fr)', cls: 'k', sk: 'date', c: (i) => inspInfo(i, wsOf(i), statuses).when || '—' },
           { h: '进度', w: 'minmax(150px, 1.2fr)', m: 'none', cls: 'k', c: (i) => inspInfo(i, wsOf(i), statuses).meta },
-          { h: '流程', w: '56px', m: 'side', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <b className={`num ${f.red ? 'red' : ''}`}>{f.s === 'done' ? '完成' : `${f.idx + 1}/${steps.length}`}</b>; } },
+          { h: '流程', w: '56px', m: 'side', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <b className={`num ${f.red ? 'red' : ''}`}>{f.s === 'done' ? '完成' : `${at(i) + 1}/${stepsOf(i).length}`}</b>; } },
         ]} />
       {cur && (() => {
         const w = wsOf(cur);
@@ -624,13 +725,16 @@ function InspRows({ rows, wsOf, sort, onSort }: { rows: Inspection[]; wsOf: (i: 
               {f.s === 'done' && cur.invoiceNo && <span className="dchip">开单 {cur.invoiceNo}</span>}
             </>}
             foot={<><InspActions i={cur} ws={w} /><Link className="btn ghost" to={`/inspections/${cur.id}`}>流程详情</Link></>}>
-            <Steps labels={steps.map((x) => x.short)} cur={f.s === 'done' ? steps.length : f.idx} red={f.red} />
+            <Steps labels={stepsOf(cur).map((x) => x.short)} cur={f.s === 'done' ? stepsOf(cur).length : at(cur)} red={f.red} />
             <div>
+              {cur.services && <SheetRow k="登记的服务">{serviceNames(cur)}</SheetRow>}
+              {f.ro ? <SheetRow k="登记日期">{fmtDate(cur.createdAt.slice(0, 10))}</SheetRow> : <>
               <SheetRow k="到期日">{cur.expiry ? `${fmtDate(cur.expiry)}${f.left !== null ? (f.left < 0 ? ` · 已过期 ${-f.left} 天` : ` · 还有 ${f.left} 天`) : ''}` : '—'}</SheetRow>
               {f.s === 'book' && <SheetRow k="顾客要的日期">{cur.wantDate ? `${fmtDate(cur.wantDate)}${cur.wantNote ? ` · ${cur.wantNote}` : ''}` : '等顾客确认'}</SheetRow>}
               <SheetRow k="验车日期">{cur.date ? `${fmtDate(cur.date)}${cur.place ? ` · ${cur.place}` : ''}` : '还没在 PUSPAKOM 预约'}</SheetRow>
               <SheetRow k="维修 / 保养">{w ? <Link to={`/worksheets/${w.id}`}>{w.no} · {statusOf(statuses, w.status).label}</Link> : '还没开工作表'}</SheetRow>
               <SheetRow k="WhatsApp">{cur.notified?.length ? `已通知 ${cur.notified.length} 次 · 最近 ${fmtMD(cur.notified[cur.notified.length - 1].at)}` : '还没通知顾客'}</SheetRow>
+              </>}
               {cur.note && <SheetRow k="备注">{cur.note}</SheetRow>}
             </div>
           </Sheet>

@@ -16,13 +16,13 @@ export interface NotifyDef {
   body: string;
 }
 
-/** 变数和预览用的示范资料 */
+/** 变数和预览用的示范资料。人打的资料（原因、行程、地点）用英文，哪种语言的画面看都不会夹中文；系统的字写中文，由翻译处理 */
 export const NOTIFY_SAMPLE: Record<string, string> = {
   工作表号: 'JS2612-51', 车牌: 'WYM 9508', 顾客: 'TNG SUPPLIES SDN BHD', 车型: 'HINO XZU414', 操作的人: 'FLORENCE', 状态: '维修完成',
-  原因: '刹车还有声', 紧急标记: '（紧急）', 零件: 'BRAKE PAD（前）、OIL FILTER', 零件进度: '零件都备好了', 项目: 'HEAD LAMP',
+  原因: 'BRAKE STILL NOISY', 紧急标记: '（紧急）', 零件: 'BRAKE PAD（前）、OIL FILTER', 零件进度: '零件都备好了', 项目: 'HEAD LAMP',
   订单号: 'RO-2026-031', 机械代号: 'EX-07', 机械名称: 'KOBELCO SK200', 新代号: 'EX-08', 日期: '22/12', 时间: '09:00',
-  起: '01/01/2027', 止: '31/01/2027', 计费: '月', 行程号: 'T-0012', 行程标题: '送货到士乃', 地点数: '3', 开单提示: '在工作表开单',
-  验车地点: 'PUSPAKOM 新山', 哪天: '明天', 保养方式: '派人到现场：士乃工地', 数量: '4', 事项: '张工作表待维修',
+  起: '01/01/2027', 止: '31/01/2027', 计费: '月', 行程号: 'T-0012', 行程标题: 'DELIVERY TO SENAI', 地点数: '3', 开单提示: '在工作表开单',
+  验车地点: 'PUSPAKOM JOHOR BAHRU', 哪天: '明天', 保养方式: '派人到现场：SENAI SITE', 数量: '4', 事项: '张工作表待维修',
 };
 
 const W = ['工作表号', '车牌', '顾客', '车型'];
@@ -49,6 +49,8 @@ export const NOTIFY_DEFS: NotifyDef[] = [
   { key: 'insp.failNew', group: '验车', label: '验车不通过，请开维修工作表', to: '货仓管理员', vars: ['车牌', '顾客', '原因'], title: '{车牌} 验车不通过，请开维修工作表', body: '{原因}' },
   { key: 'insp.fail', group: '验车', label: '验车不通过（给管理员）', to: '管理员', vars: ['车牌', '顾客', '原因'], title: '{车牌} 验车不通过', body: '{顾客} · {原因}' },
   { key: 'insp.renewed', group: '验车', label: '保险 / 路税已更新，请开单', to: '文员', vars: ['车牌', '顾客', '开单提示'], title: '{车牌} 保险 / 路税已更新，请开单', body: '{顾客} · {开单提示}' },
+  { key: 'insp.tiNoTax', group: '验车', label: 'TrustInsure 办好保险，路税还没办', to: '文员', vars: ['车牌', '顾客'], title: '{车牌} 保险已更新，路税还没办', body: '{顾客} · 请向 TrustInsure 确认路税' },
+  { key: 'insp.tiLost', group: '验车', label: 'TrustInsure 没有办成', to: '文员', vars: ['车牌', '顾客', '原因'], title: '{车牌} TrustInsure 没有办成保险', body: '{顾客} · {原因}' },
   { key: 'trip.new', group: '运输', label: '新行程', to: '司机', vars: ['行程号', '行程标题', '日期', '时间', '地点数'], title: '新行程 {行程号}：{行程标题}', body: '{日期} {时间} · 点开看路线' },
   { key: 'trip.resend', group: '运输', label: '再次通知行程', to: '司机', vars: ['行程号', '行程标题', '日期', '时间', '地点数'], title: '行程 {行程号}：{行程标题}', body: '{日期} {时间} · {地点数} 个地点 · 点开看路线' },
   { key: 'due.insp', group: '每日提醒', label: '今天验车（早上 8 点）', to: '文员', vars: ['车牌', '顾客', '验车地点'], title: '今天验车：{车牌}', body: '{顾客} · {验车地点}' },
@@ -80,4 +82,100 @@ export function notifyTemplate(key: string, saved?: NotifyTemplates): NotifyText
 export function renderNotify(key: string, vars: Record<string, string | number | null | undefined>, saved?: NotifyTemplates): NotifyText {
   const t = notifyTemplate(key, saved);
   return { title: fillNotify(t.title, vars) || fillNotify(DEF[key]?.title || key, vars), body: fillNotify(t.body, vars) };
+}
+
+/* ---------- 语言 ----------
+   范本里存的变数一律是中文名（{状态}）；画面上按语言显示成 {Status}，存回去时再换成中文名。 */
+export type NotifyLang = 'zh' | 'en' | 'ms';
+const TAGS: Record<string, [string, string]> = {
+  工作表号: ['Sheet no.', 'No. helaian'], 车牌: ['No. Plate', 'No. Plat'], 顾客: ['Customer', 'Pelanggan'], 车型: ['Model', 'Model'],
+  操作的人: ['Staff', 'Staf'], 状态: ['Status', 'Status'], 原因: ['Reason', 'Sebab'], 紧急标记: ['Urgent mark', 'Tanda segera'],
+  零件: ['Parts', 'Alat ganti'], 零件进度: ['Parts progress', 'Kemajuan alat ganti'], 项目: ['Item', 'Perkara'], 订单号: ['Rental no.', 'No. sewaan'],
+  机械代号: ['Machine code', 'Kod mesin'], 机械名称: ['Machine name', 'Nama mesin'], 新代号: ['New code', 'Kod baharu'], 日期: ['Date', 'Tarikh'], 时间: ['Time', 'Masa'],
+  起: ['From', 'Dari'], 止: ['To', 'Hingga'], 计费: ['Billing', 'Kadar bil'], 行程号: ['Trip no.', 'No. perjalanan'], 行程标题: ['Trip title', 'Tajuk perjalanan'],
+  地点数: ['Stops', 'Bilangan lokasi'], 开单提示: ['Invoice note', 'Nota invois'], 验车地点: ['Inspection place', 'Tempat pemeriksaan'], 哪天: ['Day', 'Hari'],
+  保养方式: ['Service place', 'Tempat servis'], 数量: ['Quantity', 'Kuantiti'], 事项: ['To-do', 'Tugasan'],
+};
+export const tagLabel = (v: string, lang: NotifyLang) => (lang === 'zh' ? v : TAGS[v]?.[lang === 'en' ? 0 : 1] || v);
+/** {状态} → {Status} */
+export const showTags = (tpl: string, lang: NotifyLang) => tpl.replace(/\{([^{}]+)\}/g, (_, k: string) => `{${tagLabel(k, lang)}}`);
+/** {Status} → {状态}；认不得的照原样 */
+export const storeTags = (tpl: string, lang: NotifyLang) => (lang === 'zh' ? tpl
+  : tpl.replace(/\{([^{}]+)\}/g, (all, k: string) => { const v = Object.keys(TAGS).find((x) => tagLabel(x, lang) === k); return v ? `{${v}}` : all; }));
+
+/** 默认文字的英文 / 马来文：[英文标题, 英文内文, 马来文标题, 马来文内文]。新增通知种类时这里也要加一行。 */
+const DEF_TEXT: Record<string, [string, string, string, string]> = {
+  "ws.new": ["New job sheet {工作表号}", "{顾客} · {车牌}", "Helaian kerja baharu {工作表号}", "{顾客} · {车牌}"],
+  "ws.assigned": ["{工作表号} assigned to you {紧急标记}", "{顾客} · {车牌}", "{工作表号} ditugaskan kepada anda {紧急标记}", "{顾客} · {车牌}"],
+  "ws.repaired": ["{工作表号} repaired, please check the job sheet", "{操作的人} changed the status to “{状态}” · {顾客} {车牌}", "{工作表号} siap dibaiki, sila semak helaian kerja", "{操作的人} menukar status kepada “{状态}” · {顾客} {车牌}"],
+  "ws.checked": ["{工作表号} checked, ready to invoice", "Confirmed by {操作的人} · {顾客} {车牌}", "{工作表号} sudah disemak, boleh dibuat invois", "Disahkan oleh {操作的人} · {顾客} {车牌}"],
+  "ws.status": ["{工作表号} is your turn", "{操作的人} changed the status to “{状态}” · {顾客} {车牌}", "{工作表号} giliran anda", "{操作的人} menukar status kepada “{状态}” · {顾客} {车牌}"],
+  "ws.returned": ["{工作表号} returned", "{原因}", "{工作表号} dipulangkan", "{原因}"],
+  "ws.urgent": ["Urgent: {工作表号} {车牌}", "Marked urgent by {操作的人} · {顾客}", "Segera: {工作表号} {车牌}", "Ditanda segera oleh {操作的人} · {顾客}"],
+  "ws.lighting": ["{工作表号} needs parts replaced", "{项目} faulty · {车牌} · Check with the mechanic, then add and prepare the parts", "{工作表号} perlu tukar alat ganti", "{项目} rosak · {车牌} · Sahkan dengan mekanik, kemudian tambah dan sediakan alat ganti"],
+  "parts.short": ["{工作表号} short of parts, please order", "{零件} · {车牌} {顾客} · Mark as ready on the job sheet once prepared", "{工作表号} alat ganti tidak cukup, sila pesan", "{零件} · {车牌} {顾客} · Tanda sebagai sedia pada helaian kerja apabila siap"],
+  "parts.ready": ["{工作表号} parts ready, please collect from the store", "{零件} · {零件进度}", "{工作表号} alat ganti sedia, sila ambil di stor", "{零件} · {零件进度}"],
+  "rent.check": ["{订单号} pre-rental check {机械代号}", "{顾客} · from {日期}", "{订单号} pemeriksaan sebelum sewa {机械代号}", "{顾客} · mulai {日期}"],
+  "rent.needWs": ["{订单号} needs a pre-rental check job sheet", "{机械代号} {机械名称}", "{订单号} perlu helaian kerja pemeriksaan sebelum sewa", "{机械代号} {机械名称}"],
+  "rent.ship": ["{订单号} checked, please invoice and arrange transport", "{机械代号} for {顾客} · {日期}", "{订单号} siap diperiksa, sila buat invois dan atur pengangkutan", "{机械代号} untuk {顾客} · {日期}"],
+  "rent.renew": ["{机械代号} rental renewed, please invoice", "{顾客} · {起} → {止} · Billing: {计费}", "Sewaan {机械代号} disambung, sila buat invois", "{顾客} · {起} → {止} · Kadar bil: {计费}"],
+  "rent.swap": ["{机械代号} swapped for {新代号}", "{顾客} · {原因}", "{机械代号} ditukar kepada {新代号}", "{顾客} · {原因}"],
+  "insp.arrived": ["{车牌} is in the workshop, please open a service job sheet", "{顾客} · Inspection {日期}", "{车牌} sudah sampai di bengkel, sila buka helaian kerja servis", "{顾客} · Pemeriksaan {日期}"],
+  "insp.pass": ["{车牌} passed inspection", "{顾客} · {操作的人}", "{车牌} lulus pemeriksaan", "{顾客} · {操作的人}"],
+  "insp.passInvoice": ["{车牌} passed inspection, please invoice", "{顾客} · {开单提示}", "{车牌} lulus pemeriksaan, sila buat invois", "{顾客} · {开单提示}"],
+  "insp.failBack": ["{车牌} failed inspection, back to {工作表号} for repair", "{原因} · Prepare any parts needed on this job sheet", "{车牌} gagal pemeriksaan, kembali ke {工作表号} untuk dibaiki", "{原因} · Sediakan alat ganti yang perlu pada helaian kerja ini"],
+  "insp.failNew": ["{车牌} failed inspection, please open a repair job sheet", "{原因}", "{车牌} gagal pemeriksaan, sila buka helaian kerja pembaikan", "{原因}"],
+  "insp.fail": ["{车牌} failed inspection", "{顾客} · {原因}", "{车牌} gagal pemeriksaan", "{顾客} · {原因}"],
+  "insp.renewed": ["{车牌} insurance / road tax renewed, please invoice", "{顾客} · {开单提示}", "Insurans / cukai jalan {车牌} sudah diperbaharui, sila buat invois", "{顾客} · {开单提示}"],
+  "insp.tiNoTax": ["{车牌} insurance renewed, road tax not done yet", "{顾客} · Please check the road tax with TrustInsure", "Insurans {车牌} sudah diperbaharui, cukai jalan belum", "{顾客} · Sila semak cukai jalan dengan TrustInsure"],
+  "insp.tiLost": ["{车牌} insurance not done by TrustInsure", "{顾客} · {原因}", "Insurans {车牌} tidak diuruskan oleh TrustInsure", "{顾客} · {原因}"],
+  "trip.new": ["New trip {行程号}: {行程标题}", "{日期} {时间} · Tap to see the route", "Perjalanan baharu {行程号}: {行程标题}", "{日期} {时间} · Tekan untuk lihat laluan"],
+  "trip.resend": ["Trip {行程号}: {行程标题}", "{日期} {时间} · Stops: {地点数} · Tap to see the route", "Perjalanan {行程号}: {行程标题}", "{日期} {时间} · Lokasi: {地点数} · Tekan untuk lihat laluan"],
+  "due.insp": ["Inspection today: {车牌}", "{顾客} · {验车地点}", "Pemeriksaan hari ini: {车牌}", "{顾客} · {验车地点}"],
+  "due.maint": ["{机械代号} monthly service: {哪天}", "{保养方式}", "{机械代号} servis bulanan: {哪天}", "{保养方式}"],
+  "due.rentEnd": ["{机械代号} rental ends: {哪天}", "{顾客} · Ask if the customer wants to renew", "Sewaan {机械代号} tamat: {哪天}", "{顾客} · Tanya pelanggan sama ada mahu sambung sewa"],
+  "due.trip": ["Today's trip {行程号}", "Stops: {地点数} · Tap for the Google Maps route", "Perjalanan hari ini {行程号}", "Lokasi: {地点数} · Tekan untuk laluan Google Maps"],
+  "due.digest": ["Good morning, today: {数量} {事项}", "Tap to see “My work”", "Selamat pagi, hari ini: {数量} {事项}", "Tekan untuk lihat “Kerja saya”"],
+};
+/** 这一种通知在某个语言的默认文字 */
+export function defaultText(key: string, lang: NotifyLang): NotifyText {
+  const d = DEF[key], x = DEF_TEXT[key];
+  if (lang === 'zh' || !x) return { title: d?.title || key, body: d?.body || '' };
+  return lang === 'en' ? { title: x[0], body: x[1] } : { title: x[2], body: x[3] };
+}
+/** 某个语言实际用的范本：没改过的栏位用该语言的默认文字，改过的照管理员写的 */
+export function templateIn(key: string, saved: NotifyTemplates | undefined, lang: NotifyLang): NotifyText {
+  const t = notifyTemplate(key, saved), zh = defaultText(key, 'zh'), d = defaultText(key, lang);
+  return { title: t.title === zh.title ? d.title : t.title, body: t.body === zh.body ? d.body : t.body };
+}
+
+/** 系统自己产生的字（状态、进度…）才跟着语言翻译；顾客、原因、地点等人打的字保持原文。 */
+const SYSTEM_VARS = new Set(['状态', '紧急标记', '零件', '零件进度', '项目', '计费', '开单提示', '哪天', '保养方式', '事项']);
+/** 原因通常是人打的；没填时系统放的这句才翻译 */
+const isSystem = (k: string, v: string) => SYSTEM_VARS.has(k) || (k === '原因' && (v === '管理员检查不通过' || v === '那边已经删除这张单'));
+type Tr = (value: string, lang: 'en' | 'ms') => string;
+/** 管理员改过的句子本身是中文就整句保持中文，免得一句里中英混在一起 */
+const zhSentence = (tpl: string) => /[一-鿿]/.test(tpl.replace(/\{[^{}]+\}/g, ''));
+
+export function fillNotifyIn(tpl: string, vars: Record<string, string | number | null | undefined>, lang: NotifyLang, tr: Tr) {
+  if (lang === 'zh' || zhSentence(tpl)) return fillNotify(tpl, vars);
+  return fillNotify(tpl, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === 'string' && isSystem(k, v) ? tr(v, lang) : v])));
+}
+
+export type NotifyI18n = Partial<Record<'en' | 'ms', NotifyText>>;
+/** 每种语言的通知文字；和中文收件人看到的一样就不存 */
+export function notifyI18n(key: string, vars: Record<string, string | number | null | undefined>, saved: NotifyTemplates | undefined, tr: Tr): NotifyI18n | undefined {
+  const base = renderNotify(key, vars, saved);
+  const out: NotifyI18n = {};
+  for (const l of ['en', 'ms'] as const) {
+    const t = templateIn(key, saved, l);
+    const x = { title: fillNotifyIn(t.title, vars, l, tr) || base.title, body: fillNotifyIn(t.body, vars, l, tr) };
+    if (x.title !== base.title || x.body !== base.body) out[l] = x;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+/** 收件人的语言看到的文字 */
+export function noteText(n: { title: string; body?: string; i18n?: NotifyI18n }, lang?: string): NotifyText {
+  const x = n.i18n?.[lang as 'en' | 'ms'];
+  return { title: x?.title || n.title, body: x ? x.body : n.body || '' };
 }

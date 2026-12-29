@@ -11,7 +11,8 @@ import { useApp } from './app';
 import { store } from './store';
 import type { useSort } from './useSort';
 
-export interface FOpt { v: string; l: string }
+/** always: 没有资料也一直列出来（例如「只更新路税」） */
+export interface FOpt { v: string; l: string; always?: boolean }
 export interface FGroup<T> {
   k: string;
   l: string;
@@ -138,7 +139,7 @@ function FilterPanel<T>({ groups, sorter, base, live, pass, toggle, onClear, can
         const on = live(g);
         const others = g.noCount ? base : base.filter((r) => pass(r, g.k));
         const opts = g.opts.map((o) => ({ ...o, n: g.noCount ? undefined : others.filter((r) => g.test(r, o.v)).length }))
-          .filter((o) => g.noCount || o.n! > 0 || on.includes(o.v));
+          .filter((o) => g.noCount || o.always || o.n! > 0 || on.includes(o.v));
         if (!opts.length) return null;
         return (
           <section key={g.k} className="qsec fgrp" aria-labelledby={`fg-${g.k}`}>

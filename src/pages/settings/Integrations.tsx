@@ -24,6 +24,12 @@ export default function Integrations() {
   const d = useDoc<Integ>('settings/integrations');
   const [busy, setBusy] = useState('');
   const [ps, setPs] = useState<PushStatus | null>(null);
+  const [ti, setTi] = useState<{ configured: boolean; ok?: boolean; error?: string } | null>(null);
+  const pingTi = async () => {
+    setBusy('ti');
+    try { setTi(await callApi('/api/trustinsure/ping')); } catch (e: any) { toast(e.message); }
+    setBusy('');
+  };
   const check = async () => {
     setBusy('pcheck');
     try { setPs(await callApi('/api/push/status')); } catch (e: any) { toast(e.message); }
@@ -95,6 +101,15 @@ export default function Integrations() {
           {ac?.lastError && <span className="small" style={{ color: 'var(--amber-ink)', overflowWrap: 'anywhere' }}>上次出错：{ac.lastError}</span>}
           <div className="chips"><button className="btn ghost sm" type="button" disabled={busy === 'ac'} onClick={() => run('ac', '/api/autocount/sync', '同步完成')}><Icon name="sync" />立即同步</button></div>
           <span className="small muted">经 Cloudflare Worker 连接；AutoCount 的 API Key 只放在 Worker 的机密变量里，不放在网页。</span>
+        </>)}
+        {card('TrustInsure', '有保险要更新的单自动送过去，办好自动收回', 'sync', <Pill tone={!ti || !ti.configured ? 'grey' : ti.ok ? 'green' : 'red'}>{!ti ? '还没测试' : !ti.configured ? '未设定' : ti.ok ? '已连接' : '连接失败'}</Pill>, <>
+          {row('送过去', '只办保险，或保险 + 路税')}
+          {row('收回来', '新到期日、保单和路税文件')}
+          {row('查进度', '每 5 分钟')}
+          {ti && !ti.configured && <span className="small" role="status" style={{ color: 'var(--amber-ink)' }}>请在 Cloudflare 的 weehong-api 加入两个机密变量：TRUSTINSURE_URL（TrustInsure 的网址）和 TRUSTINSURE_SECRET（和 TrustInsure 的 WEEHONG_SECRET 一样）。</span>}
+          {ti?.error && <span className="small" role="alert" style={{ color: 'var(--red-ink)', overflowWrap: 'anywhere' }}>{ti.error}</span>}
+          {can('users.edit') && <div className="chips"><button className="btn ghost sm" type="button" disabled={busy === 'ti'} onClick={pingTi}><Icon name="check" />测试连接</button></div>}
+          <span className="small muted">只办路税的单不会送过去。</span>
         </>)}
         {card('弹窗通知', '手机和电脑的推送通知', 'bell', <Pill tone="green">已启用</Pill>, <>
           {row('推送服务', 'Firebase Cloud Messaging')}

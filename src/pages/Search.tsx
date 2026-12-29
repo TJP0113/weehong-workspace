@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon';
 import { PageHero } from '../components/glass';
 import { Loading, Pill } from '../components/ui';
 import { useApp } from '../lib/app';
-import { stageLabel, stageOf } from '../lib/inspection';
+import { renewOnly, stageLabel, stageOf } from '../lib/inspection';
 import { prefix, useCollection } from '../lib/store';
 import { plateAlt, qPartsByCode, qPartsByName, qWords, upperPrefix } from '../lib/queries';
 import type { FleetCar } from '../lib/fleet';
@@ -59,7 +59,7 @@ export default function Search() {
   const groups: { name: string; items: Hit[] }[] = ready && term.trim() ? [
     { name: '顾客', items: custs.filter((c) => c.active !== false && includesAny([c.name, c.code, customerPhone(c)], term)).map((c) => ({ title: c.name, sub: [c.code, customerPhone(c)].filter(Boolean).join(' · ') || 'AutoCount 顾客', status: '顾客', tone: 'grey' as Tone, href: customerHref(c.name) })) },
     { name: '工作表', items: ws.filter((w) => includesAny([w.no, w.plate, w.customer, w.model, w.serial], term)).map((w) => { const s = statusOf(statuses, w.status); return { title: `${w.no} · ${w.plate || w.model || ''}`, sub: `${w.customer || ''} · ${fmtDate(w.createdAt)}${w.assigneeName ? ` · ${w.assigneeName}` : ''}`, status: s.label, tone: s.tone, href: `/worksheets/${w.id}` }; }) },
-    { name: '验车服务', items: insps.filter((i) => includesAny([i.plate, i.customer, i.phone], term)).map((i) => ({ title: `${i.plate} · 第 ${i.attempt || 1} 次验车`, sub: `${i.customer} · ${i.date ? `验车 ${i.date}` : i.expiry ? `到期 ${i.expiry}` : '未预约'}`, status: stageLabel(i), tone: (stageOf(i) === 'done' ? 'green' : 'blue') as Tone, href: `/inspections/${i.id}` })) },
+    { name: '验车服务', items: insps.filter((i) => includesAny([i.plate, i.customer, i.phone], term)).map((i) => ({ title: renewOnly(i) ? `${i.plate} · 更新保险 / 路税` : `${i.plate} · 第 ${i.attempt || 1} 次验车`, sub: renewOnly(i) ? i.customer : `${i.customer} · ${i.date ? `验车 ${i.date}` : i.expiry ? `到期 ${i.expiry}` : '未预约'}`, status: stageLabel(i), tone: (stageOf(i) === 'done' ? 'green' : 'blue') as Tone, href: `/inspections/${i.id}` })) },
     { name: '验车顾客名单', items: fleet.filter((c) => includesAny([c.plate, c.customer, c.phone], term)).map((c) => ({ title: `${c.plate} · ${c.customer || '—'}`, sub: `验车到期 ${fmtDate(c.expiry)}${c.phone ? ` · ${c.phone}` : ''}`, status: '验车名单', tone: 'grey' as Tone, href: `/inspections?view=fleet&car=${encodeURIComponent(c.id)}` })) },
     { name: '机械', items: !can('rent.view') ? [] : machines.filter((m) => includesAny([m.code, m.name, m.serial, m.client], term)).map((m) => ({ title: `${m.code} · ${m.name}`, sub: `${m.kind}${m.client ? ` · ${m.client}` : ''}`, status: M_STATUS[m.status][0], tone: M_STATUS[m.status][1], href: `/rentals/${m.code}` })) },
     { name: '交通运输', items: trips.filter((t) => includesAny([t.no, t.title, t.driverName, ...t.stops.map((s) => `${s.place} ${s.task}`)], term)).map((t) => ({ title: `${t.no} · ${t.title}`, sub: `${t.driverName || '未指派'} · ${t.date}`, status: { planned: '待出发', active: '进行中', done: '已完成' }[t.status], tone: (t.status === 'done' ? 'green' : t.status === 'active' ? 'blue' : 'grey') as Tone, href: '/transport' })) },
