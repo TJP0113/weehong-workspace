@@ -563,8 +563,8 @@ const money = (v: string) => { const n = Number(v.replace(/[^\d.]/g, '')); retur
 export const fmtRM = (n?: number) => (n === undefined || n === null ? '—' : `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 export const BILL_FIELDS = [['inspectionFee', '验车费'], ['insurance', '保险'], ['receipt2', '第二张收据'], ['roadtax', '路税'], ['serviceCharge', '服务费'], ['driver', '司机'], ['other', '其他费用']] as const;
 
-/** 开单时不再填保险和路税；以前填过的单照样显示，合计才对得上 */
-const OLD_BILL: string[] = ['insurance', 'roadtax'];
+/** 开单时不填保险；已经填过的单照样显示，合计才对得上 */
+const OLD_BILL: string[] = ['insurance'];
 
 function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const { invoice } = useInspectionActions();
