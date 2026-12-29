@@ -34,6 +34,14 @@ WEE HONG（马来西亚）设备与货车维修管理系统。永远用**中文*
 - 会上下捲动的 flex 直排容器（弹窗、侧栏）子元素要 `flex-shrink: 0`，不然可横向滑动的 `.seg` / `.tabs` 会被压扁。
 - 提交讯息用中文，结尾加上 Co-Authored-By；推送：`git -c push.negotiate=true push origin HEAD:main`（推上 main 就会自动部署）。
 
+## TrustInsure 连接：只有指定的对话可以改
+使用者规定：TrustInsure 相关的代码**只能在这个对话里修改**：https://claude.ai/code/session_01C7grEBNgpvex84EZn2pGPc
+其他对话可以看，但不要改；需要改动时先停下来，请使用者回到上面那个对话处理。范围：
+- 另一个项目 `TJP0113/trustinsure-workbench` 的全部代码。
+- 本项目的 `worker/src/trustinsure.ts`，以及 `worker/src/index.ts`、`worker/src/env.ts`、`worker/wrangler.jsonc` 里和 TrustInsure 有关的部分。
+- 网页里的 `InspTrust` / `ti` 栏位、`tiQueue` / `tiCanSend` / `tiText` / `tiPush` / `tiSend` / `skipRenew`、`insp.ti*` 通知、`.tiline` 样式、「设置 → 连接」的 TrustInsure 卡片。
+- 改验车流程（`src/pages/Inspections.tsx` 等）的其他部分没问题，但上面这些要原样保留，不要删掉或改变行为。
+
 ## 测试
 - 示范模式（不连 Firebase，资料在浏览器里）：`./scripts/dev/preview.sh` → http://localhost:4173（预览常会停，重跑即可）。
 - 示范帐号（登录页按名字）：张 管理员、陈 货仓管理员、林 文员、黄 / 李 维修员。
