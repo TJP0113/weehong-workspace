@@ -312,7 +312,7 @@ export default function Inspections() {
       { l: '预约编号', v: (x: Inspection) => x.bookingNo },
       { l: '阶段', v: (x: Inspection) => STAGES.find((st) => st.k === stageOf(x))?.short || '' },
       { l: '开单号码', v: (x: Inspection) => x.invoiceNo || '' },
-      ...BILL_FIELDS.map(([k, l]) => ({ l, v: (x: Inspection) => { const n = (x.billing as any)?.[k]; return typeof n === 'number' ? n : ''; } })),
+      ...BILL_FIELDS.filter(([k]) => !OLD_BILL.includes(k) || visible.some((x) => typeof (x.billing as any)?.[k] === 'number')).map(([k, l]) => ({ l, v: (x: Inspection) => { const n = (x.billing as any)?.[k]; return typeof n === 'number' ? n : ''; } })),
       { l: '合计', v: (x: Inspection) => x.billing ? x.billing.total : '' },
     ]),
   ];
@@ -563,6 +563,9 @@ const money = (v: string) => { const n = Number(v.replace(/[^\d.]/g, '')); retur
 export const fmtRM = (n?: number) => (n === undefined || n === null ? '—' : `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 export const BILL_FIELDS = [['inspectionFee', '验车费'], ['insurance', '保险'], ['receipt2', '第二张收据'], ['roadtax', '路税'], ['serviceCharge', '服务费'], ['driver', '司机'], ['other', '其他费用']] as const;
 
+/** 开单时不再填保险和路税；以前填过的单照样显示，合计才对得上 */
+const OLD_BILL: string[] = ['insurance', 'roadtax'];
+
 function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const { invoice } = useInspectionActions();
   const { staff } = useApp();
@@ -570,7 +573,7 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   // 10: the next 验车到期日 (half a year after this one by default) goes to the customer roster
   const ro = renewOnly(i); // 没有验车：不用填下一次验车到期日，也没有验车费
   const [next, setNext] = useState(ro ? '' : defaultNextExpiry(i));
-  const fields = BILL_FIELDS.filter(([k]) => (k === 'insurance' ? !!i.renew?.insurance : k === 'inspectionFee' ? !ro : true));
+  const fields = BILL_FIELDS.filter(([k]) => !OLD_BILL.includes(k) && !(k === 'inspectionFee' && ro));
   // 验车通过时已经填了下一次到期日：这里不用再填，只显示出来
   const known = !!i.nextExpiry;
   const [amt, setAmt] = useState<Record<string, string>>({});
