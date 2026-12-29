@@ -49,6 +49,8 @@ export const NOTIFY_DEFS: NotifyDef[] = [
   { key: 'insp.failNew', group: '验车', label: '验车不通过，请开维修工作表', to: '货仓管理员', vars: ['车牌', '顾客', '原因'], title: '{车牌} 验车不通过，请开维修工作表', body: '{原因}' },
   { key: 'insp.fail', group: '验车', label: '验车不通过（给管理员）', to: '管理员', vars: ['车牌', '顾客', '原因'], title: '{车牌} 验车不通过', body: '{顾客} · {原因}' },
   { key: 'insp.renewed', group: '验车', label: '保险 / 路税已更新，请开单', to: '文员', vars: ['车牌', '顾客', '开单提示'], title: '{车牌} 保险 / 路税已更新，请开单', body: '{顾客} · {开单提示}' },
+  { key: 'insp.tiNoTax', group: '验车', label: 'TrustInsure 办好保险，路税还没办', to: '文员', vars: ['车牌', '顾客'], title: '{车牌} 保险已更新，路税还没办', body: '{顾客} · 请向 TrustInsure 确认路税' },
+  { key: 'insp.tiLost', group: '验车', label: 'TrustInsure 没有办成', to: '文员', vars: ['车牌', '顾客', '原因'], title: '{车牌} TrustInsure 没有办成保险', body: '{顾客} · {原因}' },
   { key: 'trip.new', group: '运输', label: '新行程', to: '司机', vars: ['行程号', '行程标题', '日期', '时间', '地点数'], title: '新行程 {行程号}：{行程标题}', body: '{日期} {时间} · 点开看路线' },
   { key: 'trip.resend', group: '运输', label: '再次通知行程', to: '司机', vars: ['行程号', '行程标题', '日期', '时间', '地点数'], title: '行程 {行程号}：{行程标题}', body: '{日期} {时间} · {地点数} 个地点 · 点开看路线' },
   { key: 'due.insp', group: '每日提醒', label: '今天验车（早上 8 点）', to: '文员', vars: ['车牌', '顾客', '验车地点'], title: '今天验车：{车牌}', body: '{顾客} · {验车地点}' },
@@ -125,6 +127,8 @@ const DEF_TEXT: Record<string, [string, string, string, string]> = {
   "insp.failNew": ["{车牌} failed inspection, please open a repair job sheet", "{原因}", "{车牌} gagal pemeriksaan, sila buka helaian kerja pembaikan", "{原因}"],
   "insp.fail": ["{车牌} failed inspection", "{顾客} · {原因}", "{车牌} gagal pemeriksaan", "{顾客} · {原因}"],
   "insp.renewed": ["{车牌} insurance / road tax renewed, please invoice", "{顾客} · {开单提示}", "Insurans / cukai jalan {车牌} sudah diperbaharui, sila buat invois", "{顾客} · {开单提示}"],
+  "insp.tiNoTax": ["{车牌} insurance renewed, road tax not done yet", "{顾客} · Please check the road tax with TrustInsure", "Insurans {车牌} sudah diperbaharui, cukai jalan belum", "{顾客} · Sila semak cukai jalan dengan TrustInsure"],
+  "insp.tiLost": ["{车牌} insurance not done by TrustInsure", "{顾客} · {原因}", "Insurans {车牌} tidak diuruskan oleh TrustInsure", "{顾客} · {原因}"],
   "trip.new": ["New trip {行程号}: {行程标题}", "{日期} {时间} · Tap to see the route", "Perjalanan baharu {行程号}: {行程标题}", "{日期} {时间} · Tekan untuk lihat laluan"],
   "trip.resend": ["Trip {行程号}: {行程标题}", "{日期} {时间} · Stops: {地点数} · Tap to see the route", "Perjalanan {行程号}: {行程标题}", "{日期} {时间} · Lokasi: {地点数} · Tekan untuk lihat laluan"],
   "due.insp": ["Inspection today: {车牌}", "{顾客} · {验车地点}", "Pemeriksaan hari ini: {车牌}", "{顾客} · {验车地点}"],
@@ -148,7 +152,7 @@ export function templateIn(key: string, saved: NotifyTemplates | undefined, lang
 /** 系统自己产生的字（状态、进度…）才跟着语言翻译；顾客、原因、地点等人打的字保持原文。 */
 const SYSTEM_VARS = new Set(['状态', '紧急标记', '零件', '零件进度', '项目', '计费', '开单提示', '哪天', '保养方式', '事项']);
 /** 原因通常是人打的；没填时系统放的这句才翻译 */
-const isSystem = (k: string, v: string) => SYSTEM_VARS.has(k) || (k === '原因' && v === '管理员检查不通过');
+const isSystem = (k: string, v: string) => SYSTEM_VARS.has(k) || (k === '原因' && (v === '管理员检查不通过' || v === '那边已经删除这张单'));
 type Tr = (value: string, lang: 'en' | 'ms') => string;
 /** 管理员改过的句子本身是中文就整句保持中文，免得一句里中英混在一起 */
 const zhSentence = (tpl: string) => /[一-鿿]/.test(tpl.replace(/\{[^{}]+\}/g, ''));

@@ -5,6 +5,8 @@
   "name": "weehong-api",
   "main": "src/index.ts",
   "compatibility_date": "2024-12-01",
+  // TrustInsure 的 Worker 可能在同一个 Cloudflare 帐号：没有这个设定，Worker 之间用网址互连会被挡（错误 1042）
+  "compatibility_flags": ["global_fetch_strictly_public"],
 
   // 定时任务（时间是 UTC；马来西亚时间 = UTC+8）
   "triggers": { "crons": ["* * * * *", "*/15 * * * *", "0 0 * * *"] },
@@ -30,4 +32,6 @@
   // FIREBASE_SERVICE_ACCOUNT  ← Firebase 服务账号 JSON 的全部内容
   // GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET  ← Google Drive / 日历用的 OAuth 客户端
   // AUTOCOUNT_API_KEY / AUTOCOUNT_USERNAME / AUTOCOUNT_PASSWORD
+  // TRUSTINSURE_URL  ← TrustInsure 工作台的网址，例如 https://trustinsure-workbench.xxx.workers.dev
+  // TRUSTINSURE_SECRET  ← 共用密钥，和 TrustInsure 那边的 WEEHONG_SECRET 一样
 }

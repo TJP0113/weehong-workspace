@@ -15,9 +15,10 @@ import { Loading, Modal, useUi } from '../components/ui';
 import { useBackState } from '../lib/useBackState';
 import { getPrefs } from '../lib/prefs';
 import { useApp } from '../lib/app';
-import { defaultNextExpiry, qrUrl, bookingUrl, expiryLeft, failedBefore, needsRetest, renewOnly, renewText, SERVICES, stageIdx, stageLabel, stageOf, STAGES, waLink, waText, WA_KINDS, WA_LANGS, type WaKind, type WaLang } from '../lib/inspection';
+import { defaultNextExpiry, qrUrl, bookingUrl, expiryLeft, failedBefore, needsRetest, renewOnly, renewText, SERVICES, stageIdx, stageLabel, stageOf, STAGES, tiCanSend, tiQueue, tiText, waLink, waText, WA_KINDS, WA_LANGS, type WaKind, type WaLang } from '../lib/inspection';
 import { NOTIFY_DAYS, plateKey, saveFleet, type FleetCar } from '../lib/fleet';
-import { notifyT } from '../lib/notify';
+import { callApi, notifyT } from '../lib/notify';
+import { DEMO } from '../lib/firebase';
 import { store, useCollection } from '../lib/store';
 import { changeStatus, logChange, shrink } from '../lib/actions';
 import { DONE_KEEP_DAYS, HOLD_STATES } from '../lib/defaults';
@@ -34,6 +35,9 @@ const READY = ['repaired', 'clerk', 'review', 'closed'];
 const SOON = 30;
 const DONE_DAYS = DONE_KEEP_DAYS; // finished inspections drop off the list after this many days // days before 验车到期日 that a vehicle shows up as 即将到期
 
+/** 刚排队的单请后端马上送去 TrustInsure；失败没关系，排程每 5 分钟会再送 */
+const tiPush = (id: string, x: { ti?: unknown }) => { if (x.ti && !DEMO) callApi('/api/trustinsure/send', { id }).catch(() => undefined); };
+
 export function useInspectionActions() {
   const { staff, statuses } = useApp();
   const { toast } = useUi();
@@ -49,8 +53,11 @@ export function useInspectionActions() {
     async want(i: Inspection, date: string, note: string, services: InspService[]) {
       const back = { services: i.services || ['inspection' as const], wantDate: i.wantDate || '', wantNote: i.wantNote || '' };
       if (renewOnly({ services })) {
-        await up(i, { services, wantDate: '', wantNote: note, stage: 'renew', renew: Object.fromEntries(services.map((k) => [k, 'todo'])) });
-        toast('已改为只更新保险 / 路税，不用验车', () => up(i, { ...back, stage: 'book', renew: i.renew || {} }));
+        const renew = Object.fromEntries(services.map((k) => [k, 'todo' as const]));
+        const q = tiQueue(renew);
+        await up(i, { services, wantDate: '', wantNote: note, stage: 'renew', renew, ...q });
+        tiPush(i.id, q);
+        toast('已改为只更新保险 / 路税，不用验车', () => up(i, { ...back, stage: 'book', renew: i.renew || {}, ...(q.ti ? { ti: { ...q.ti, state: 'cancel' as const } } : {}) }));
         return;
       }
       await up(i, { services, wantDate: date, wantNote: note });
@@ -72,12 +79,13 @@ export function useInspectionActions() {
     // 顾客这次不验了：结束这笔验车（保留记录），顾客名单在到期日改之前不再提醒；可以撤销
     async cancel(i: Inspection) {
       const fid = plateKey(i.plate);
+      const tiLive = !!i.ti && ['queued', 'sent'].includes(i.ti.state); // 已经送去 TrustInsure：也通知那边
       // 只更新保险 / 路税的取消，不影响顾客名单的验车提醒
       const car = renewOnly(i) ? null : await store.get<FleetCar>(`inspFleet/${fid}`).catch(() => null);
-      await up(i, { stage: 'done', cancelled: { by: staff!.name, at: now() } });
+      await up(i, { stage: 'done', cancelled: { by: staff!.name, at: now() }, ...(tiLive ? { ti: { ...i.ti!, state: 'cancel' as const } } : {}) });
       if (car) await store.update(`inspFleet/${fid}`, { cancelledFor: car.expiry, changed: { via: '取消验车', by: staff!.name, at: now() } });
       toast(renewOnly(i) ? `已取消 ${i.plate} 这次更新` : `已取消 ${i.plate} 这次验车`, async () => {
-        await up(i, { stage: stageOf(i), cancelled: null });
+        await up(i, { stage: stageOf(i), cancelled: null, ...(tiLive ? { ti: { ...i.ti!, state: 'queued' as const } } : {}) });
         if (car) await store.update(`inspFleet/${fid}`, { cancelledFor: car.cancelledFor || '' });
       });
     },
@@ -104,7 +112,9 @@ export function useInspectionActions() {
       const history = [...(i.history || []), { date: i.date || today(), result: 'pass' as const, note: o.note, by: staff!.name }];
       const renew = { ...(o.insurance ? { insurance: 'todo' as const } : {}), ...(o.roadtax ? { roadtax: 'todo' as const } : {}) };
       const stage: InspStage = o.insurance || o.roadtax ? 'renew' : 'invoice';
-      await up(i, { result: 'pass', stage, history, renew, note: o.note || '通过', nextExpiry: o.nextExpiry });
+      const q = tiQueue(renew);
+      await up(i, { result: 'pass', stage, history, renew, note: o.note || '通过', nextExpiry: o.nextExpiry, ...q });
+      tiPush(i.id, q);
       // 通过就把下一次到期日记进顾客名单，不用等开单
       if (o.nextExpiry) await saveFleet(plateKey(i.plate), { plate: i.plate, customer: i.customer, customerCode: i.customerCode || '', model: i.model || '', phone: i.phone || '', expiry: o.nextExpiry, updatedAt: now() }, '验车通过', staff!.name);
       await notifyT({ role: 'admin' }, 'insp.pass', { 车牌: i.plate, 顾客: i.customer, 操作的人: staff!.name }, `/inspections/${i.id}`, 'green');
@@ -139,6 +149,18 @@ export function useInspectionActions() {
       if (!left) await notifyT({ role: 'clerk' }, 'insp.renewed', { 车牌: i.plate, 顾客: i.customer, 开单提示: i.worksheetId ? '在工作表开单' : '' }, i.worksheetId ? `/worksheets/${i.worksheetId}` : `/inspections/${i.id}`, 'amber');
       const label = k === 'insurance' ? '保险' : '路税';
       toast(left ? `${label}已更新` : `${label}已更新，下一步：开单`, () => up(i, { renew: i.renew, stage: 'renew' }));
+    },
+    /** 旧的单、或 TrustInsure 没办成想再送一次 */
+    async tiSend(i: Inspection) {
+      const q = tiQueue(i.renew);
+      await up(i, q);
+      tiPush(i.id, q);
+      toast('已排队送去 TrustInsure', () => up(i, { ti: { ...q.ti!, state: 'cancel' } }));
+    },
+    /** 顾客不更新保险 / 路税了，验车的费用照样开单 */
+    async skipRenew(i: Inspection) {
+      await up(i, { renew: {}, stage: 'invoice' });
+      toast('不更新保险 / 路税，下一步：开单', () => up(i, { renew: i.renew || {}, stage: 'renew' }));
     },
     // 10: invoicing also records the next 验车到期日, so the roster reminds again 3 weeks before it
     async invoice(i: Inspection, no: string, nextExpiry: string, billing?: InspBilling) {
@@ -217,9 +239,14 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
     if (!cur && edit && big) btns.push(<button key="ns" className="btn ghost" type="button" onClick={async () => { await act.needService(i); if (can('ws.create')) nav(`/worksheets/new?inspection=${i.id}`); }}>改为需要{retest ? '维修' : '保养'}</button>);
   }
   if (edit) {
+    // 已经送去 TrustInsure：办好会自动更新，手动的按钮退成次要的
+    const auto = s === 'renew' && !!i.ti && ['queued', 'sent'].includes(i.ti.state);
+    if (auto && big) note('ti-n', '已交给 TrustInsure 办理，办好会自动更新。自己处理好了才按下面的按钮。');
     if (s === 'renew') (['insurance', 'roadtax'] as const).filter((k) => i.renew?.[k] === 'todo').forEach((k) => btns.push(
-      <button key={`rn-${k}`} className={cls} type="button" onClick={() => act.renewDone(i, k)}><Icon name="check" />{k === 'insurance' ? '保险已更新' : '路税已更新'}</button>,
+      <button key={`rn-${k}`} className={`${cls} ${auto && (k === 'insurance' || i.renew?.insurance === 'todo') ? 'ghost' : ''}`} type="button" onClick={() => act.renewDone(i, k)}><Icon name="check" />{k === 'insurance' ? '保险已更新' : '路税已更新'}</button>,
     ));
+    if (tiCanSend(i)) btns.push(<button key="ti" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.tiSend(i)}>{i.ti?.state === 'lost' ? '再送去 TrustInsure' : '送去 TrustInsure'}</button>);
+    if (s === 'renew' && i.ti?.state === 'lost' && !renewOnly(i)) btns.push(<button key="sk" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.skipRenew(i)}>顾客不更新，直接开单</button>);
     // 只更新保险 / 路税：没有「预约」那一步，取消放在这里
     if (s === 'renew' && renewOnly(i)) btns.push(<button key="cx" className="btn ghost" type="button" onClick={() => act.cancel(i)}>取消更新</button>);
     // 验车的单和保养 / 维修的单分开开：有工作表的也在这里开验车的单（工作表那边照原本流程开保养单）
@@ -394,8 +421,11 @@ function AddInspection({ onClose }: { onClose: () => void }) {
     if (!insp) {
       const plate = f.plate.trim().toUpperCase();
       const customerCode = cust && cust.name === f.customer ? cust.code || '' : await customerCodeOf(f.customer);
-      await store.add('inspections', { ...f, expiry: '', plate, services: sv, words: inspWords({ ...f, plate }), customerCode, result: 'unbooked', stage: 'renew', renew: Object.fromEntries(renews.map((k) => [k, 'todo'])), note: '', attempt: 1, history: [], notified: [], createdAt: now() });
-      toast('已登记，下一步：更新保险 / 路税');
+      const renew = Object.fromEntries(renews.map((k) => [k, 'todo' as const]));
+      const q = tiQueue(renew);
+      const id = await store.add('inspections', { ...f, expiry: '', plate, services: sv, words: inspWords({ ...f, plate }), customerCode, result: 'unbooked', stage: 'renew', renew, ...q, note: '', attempt: 1, history: [], notified: [], createdAt: now() });
+      tiPush(id, q);
+      toast(q.ti ? '已登记，会自动送去 TrustInsure 办理' : '已登记，下一步：更新保险 / 路税');
       onClose();
       return;
     }
@@ -647,7 +677,8 @@ function inspInfo(i: Inspection, w: Worksheet | undefined, statuses: ReturnType<
   const dateLeft = i.date ? daysBetween(t0, i.date) : null;
   const red = needsRetest(i);
   const ro = renewOnly(i);
-  const when = ro ? renewText(i) : s === 'book' && i.wantDate ? `顾客要 ${fmtMD(i.wantDate)} · 待预约`
+  const ti = s === 'renew' ? tiText(i) : null;
+  const when = ti ? `TrustInsure · ${ti.text}` : ro ? renewText(i) : s === 'book' && i.wantDate ? `顾客要 ${fmtMD(i.wantDate)} · 待预约`
     : ['notify', 'book'].includes(s)
     ? (i.expiry ? `到期 ${fmtMD(i.expiry)}${left !== null ? (left < 0 ? ` · 已过期 ${-left} 天` : ` · 还有 ${left} 天`) : ''}` : '没有到期日')
     : i.date && s !== 'done' && !['renew', 'invoice'].includes(s) ? `${fmtMD(i.date)} 验车${dateLeft === 0 ? ' · 今天' : dateLeft !== null && dateLeft > 0 ? ` · 还有 ${dateLeft} 天` : ''}` : '';

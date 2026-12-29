@@ -15,6 +15,11 @@ export interface Env {
   AUTOCOUNT_API_KEY?: string;
   AUTOCOUNT_USERNAME?: string;
   AUTOCOUNT_PASSWORD?: string;
+  /** TRUSTiNSURE 工作台的网址和共用密钥（两个都放机密变量；没填 = 不连接） */
+  TRUSTINSURE_URL?: string;
+  TRUSTINSURE_SECRET?: string;
+  /** 照片 / 文件的储存桶；没填就用 <项目>.firebasestorage.app */
+  FIREBASE_STORAGE_BUCKET?: string;
 }
 
 export const nowIso = () => new Date().toISOString();

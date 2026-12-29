@@ -7,6 +7,7 @@ import { getDoc, patchDoc } from './firestore';
 import { authUrl, exchangeCode, verifyIdToken } from './google';
 import { dailyReminders, pushStatus, sendPending, testPush } from './push';
 import { backfillSearchWords } from './searchIndex';
+import { trustPing, trustPoll, trustSend } from './trustinsure';
 
 const json = (env: Env, data: any, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...cors(env) } });
 const cors = (env: Env) => ({ 'access-control-allow-origin': env.APP_URL, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS' });
@@ -63,6 +64,17 @@ async function handle(req: Request, env: Env): Promise<Response> {
       if (url.pathname === '/api/autocount/sync' && req.method === 'POST') {
         await staffOf(env, bearer, ['admin', 'warehouse']);
         return json(env, await syncAutoCount(env));
+      }
+      // TrustInsure：刚登记的单马上送（送不到的，排程每 5 分钟会再送）
+      if (url.pathname === '/api/trustinsure/send' && req.method === 'POST') {
+        await staffOf(env, bearer);
+        const b: any = await req.json().catch(() => ({}));
+        if (!/^[\w-]{1,128}$/.test(String(b.id || ''))) return json(env, { error: '资料不对' }, 400);
+        return json(env, await trustSend(env, String(b.id)));
+      }
+      if (url.pathname === '/api/trustinsure/ping' && req.method === 'POST') {
+        await staffOf(env, bearer, ['admin']);
+        return json(env, await trustPing(env));
       }
       if (url.pathname === '/api/google/sync' && req.method === 'POST') {
         await staffOf(env, bearer, ['admin']);
@@ -132,6 +144,13 @@ async function scheduledJobs(event: ScheduledController, env: Env, ctx: Executio
     if (event.cron === '* * * * *') {
       // 每小时记一次「排程有在跑」，KV 每天写入有上限，所以不每分钟写
       if (new Date(event.scheduledTime).getUTCMinutes() === 0) ctx.waitUntil(env.KV.put('push:beat', nowIso()).catch(() => undefined));
+      ctx.waitUntil((async () => {
+        // TrustInsure 每 5 分钟：先送还没送的，再问进度（收回来的结果，下一分钟就会弹通知）
+        if (new Date(event.scheduledTime).getUTCMinutes() % 5 === 0) {
+          await trustSend(env).catch((e) => console.error('trustinsure send', e));
+          await trustPoll(env).catch((e) => console.error('trustinsure poll', e));
+        }
+      })());
       ctx.waitUntil(sendPending(env).catch((e) => console.error('push', e)));
     } else if (event.cron === '*/15 * * * *') {
       ctx.waitUntil((async () => {

@@ -11,7 +11,7 @@ import { HeroVehicle } from '../components/TruckArt';
 import { vehicleFor } from '../lib/vehicles';
 import { Empty, Loading, Modal, Pill, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
-import { expiryLeft, failedBefore, needsRetest, renewOnly, renewText, stageIdx, stageLabel, stageOf, WA_KINDS } from '../lib/inspection';
+import { expiryLeft, failedBefore, needsRetest, renewOnly, renewText, stageIdx, stageLabel, stageOf, tiText, WA_KINDS } from '../lib/inspection';
 import { store, useCollection, useDoc } from '../lib/store';
 import type { Inspection, InspFile, Worksheet } from '../lib/types';
 import { fmtDate, fmtMD, fmtTime, statusOf } from '../lib/utils';
@@ -19,7 +19,7 @@ import { BILL_FIELDS, fmtRM, InspActions, serviceNames } from './Inspections';
 import { billSlipPng, billSlipText, printBillSlip } from '../lib/billSlip';
 import { shareOut } from '../lib/share';
 
-interface S { k: 'done' | 'fail' | 'cur' | ''; title: string; who: string; note?: string; when?: string; ws?: Worksheet; files?: InspFile[] }
+interface S { k: 'done' | 'fail' | 'cur' | ''; title: string; who: string; note?: string; when?: string; ws?: Worksheet; files?: InspFile[]; ti?: boolean }
 const READY = ['repaired', 'clerk', 'review', 'closed'];
 
 export default function InspectionDetail() {
@@ -83,9 +83,10 @@ export default function InspectionDetail() {
   }
   const passed = idx >= 4;
   const items = (['insurance', 'roadtax'] as const).filter((k) => i.renew?.[k]).map((k) => `${k === 'insurance' ? '保险' : '路税'}${i.renew![k] === 'done' ? `已更新${i.renew![`${k}Expiry`] ? `（到 ${fmtDate(i.renew![`${k}Expiry`])}）` : ''}` : '待更新'}`);
-  steps.push({ k: s === 'renew' ? 'cur' : idx > 4 ? 'done' : '', title: ro ? '更新保险 / 路税' : '更新保险 / 路税（顾客需要的话）', who: 'CLERK', note: passed ? (items.length ? items.join(' · ') : '不需要更新') : i.services?.some((x) => x !== 'inspection') ? '已选要更新，验车通过后处理' : '通过后选要不要更新' });
+  steps.push({ k: s === 'renew' ? 'cur' : idx > 4 ? 'done' : '', title: ro ? '更新保险 / 路税' : '更新保险 / 路税（顾客需要的话）', who: 'CLERK', note: passed ? (items.length ? items.join(' · ') : '不需要更新') : i.services?.some((x) => x !== 'inspection') ? '已选要更新，验车通过后处理' : '通过后选要不要更新', ti: true, files: i.ti?.files });
   steps.push({ k: s === 'invoice' ? 'cur' : s === 'done' ? 'done' : '', title: '开单 / 完成', who: 'CLERK', note: i.invoiceNo ? `开单号码 ${i.invoiceNo}${i.nextExpiry ? ` · 下一次到期 ${fmtDate(i.nextExpiry)}（已记进顾客名单）` : ''}` : i.nextExpiry ? `下一次到期 ${fmtDate(i.nextExpiry)}（验车通过时已填写）` : ro ? '更新好就开单' : '开单时填下一次验车到期日', when: i.invoicedAt ? fmtTime(i.invoicedAt) : undefined });
 
+  const ti = tiText(i);
   const red = needsRetest(i);
   const latest = linked.find((w) => w.id === i.worksheetId) || linked[linked.length - 1];
   const left = expiryLeft(i);
@@ -128,6 +129,7 @@ export default function InspectionDetail() {
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><b style={{ fontSize: '1.05rem', color: x.k ? undefined : 'var(--muted)' }}>{x.title}</b><Pill tone={x.k === 'done' ? 'green' : x.k === 'fail' ? 'red' : x.k === 'cur' ? 'blue' : 'grey'}>{x.k === 'done' ? '已完成' : x.k === 'fail' ? '不通过' : x.k === 'cur' ? '进行中' : '未开始'}</Pill></div>
                   <span className="small" style={{ color: 'var(--ink3)' }}>{x.who}</span>
                   {x.note && <span className="small" style={{ color: x.k === 'fail' ? 'var(--red-ink)' : 'var(--muted)' }}>{x.note}</span>}
+                  {x.ti && ti && <div className="tiline" role="status"><b translate="no">TrustInsure</b><Pill tone={ti.tone}>{ti.text}</Pill>{ti.note && <span className="small">{ti.note}</span>}</div>}
                   {x.when && <span className="small muted num">{x.when}</span>}
                   {x.files && x.files.length > 0 && <div className="entryline">{x.files.map((f) => <a key={f.path} className="filechip" href={f.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />{f.name}</a>)}</div>}
                   {x.ws && <Link className="small" to={`/worksheets/${x.ws.id}`}>打开工作表 {x.ws.no}</Link>}

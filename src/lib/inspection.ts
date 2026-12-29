@@ -3,7 +3,7 @@
    → 3 记录预约好的日期 → 4 车在验车前一两天送到厂（员工按「车已送到厂」）→ 维修 / 保养 → 5 送去验车
    → 6 CLERK 记录结果：7 通过 →（要的话更新保险 / 路税）→ CLERK 开单，同时记下一次到期日（10）
    8 不通过 → CLERK 重新到 PUSPAKOM 预约复验，维修员同时进一步维修 → 9 复验。 */
-import type { Inspection, InspService, InspStage, Tone } from './types';
+import type { Inspection, InspTrust, InspService, InspStage, Tone } from './types';
 import { addMonths, daysBetween, fmtDate, today } from './utils';
 
 /** The inspection booking site (GiCheck). An old saved puspakom.com.my address counts as not set. */
@@ -43,6 +43,23 @@ export const renewOnly = (i: Pick<Inspection, 'services'>) => !!i.services?.leng
 /** 「更新保险 / 路税」这一步的进度：保险已更新 · 路税待更新 */
 export const renewText = (i: Pick<Inspection, 'renew'>) => (['insurance', 'roadtax'] as const).filter((k) => i.renew?.[k])
   .map((k) => `${k === 'insurance' ? '保险' : '路税'}${i.renew![k] === 'done' ? '已更新' : '待更新'}`).join(' · ');
+
+/* ---------- TrustInsure（保险 / 路税代办） ---------- */
+/** 有保险要更新才送去 TrustInsure（只办保险，或保险 + 路税）；只办路税的自己处理 */
+export const tiQueue = (renew?: Inspection['renew']): { ti?: InspTrust } => (renew?.insurance === 'todo' ? { ti: { state: 'queued', ref: crypto.randomUUID() } } : {});
+/** 还可以送（旧的单、或那边不办了想再送一次） */
+export const tiCanSend = (i: Inspection) => stageOf(i) === 'renew' && i.renew?.insurance === 'todo' && (!i.ti || ['off', 'lost'].includes(i.ti.state));
+const TI_STEPS = ['通知和估价', '管理员确认估价', '处理保单', '确认保单', '填到期日', '管理员审核', '发给顾客', '付款完成'];
+/** 现在的进度，一句话；null = 没有送过 */
+export function tiText(i: Inspection): { text: string; tone: Tone; note?: string } | null {
+  const x = i.ti;
+  if (!x || x.state === 'off') return null;
+  if (x.state === 'queued') return { text: '等待送出', tone: x.error ? 'amber' : 'blue', note: x.error || '几分钟内会自动送出' };
+  if (x.state === 'cancel') return { text: '正在通知取消', tone: x.error ? 'amber' : 'grey', note: x.error };
+  if (x.state === 'lost') return { text: '没有办成', tone: 'red', note: x.reason || '顾客不要' };
+  if (x.state === 'sent') return { text: x.paused ? '那边暂停了' : `第 ${x.step || 1} 步 · ${TI_STEPS[(x.step || 1) - 1] || ''}`, tone: x.paused || x.error ? 'amber' : 'blue', note: x.error };
+  return { text: '已办好', tone: 'green', note: x.error || (x.state === 'files' ? '正在下载文件' : undefined) };
+}
 
 export const failedBefore = (i: Inspection) => (i.history || []).some((h) => h.result === 'fail');
 export const needsRetest = (i: Inspection) => failedBefore(i) && !['renew', 'handover', 'invoice', 'done'].includes(stageOf(i));

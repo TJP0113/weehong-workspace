@@ -318,6 +318,23 @@ export interface InspBilling {
   by: string;
   at: string;
 }
+/** 送去 TrustInsure 办保险（和路税）的进度：由后端 worker/src/trustinsure.ts 更新，网页只负责排队 / 取消 */
+export interface InspTrust {
+  /** queued 等着送 · sent 办理中 · files 办好了、还在拿文件 · done 完成 · lost 顾客不要 / 那边删了 · cancel 等着通知那边取消 · off 不用送 */
+  state: 'queued' | 'sent' | 'files' | 'done' | 'lost' | 'cancel' | 'off';
+  /** 两边对单用的编号 */
+  ref: string;
+  /** TrustInsure 的第几步（1–8） */
+  step?: number;
+  paused?: boolean;
+  sentAt?: string;
+  doneAt?: string;
+  expiry?: string;
+  reason?: string;
+  error?: string;
+  tries?: number;
+  files?: InspFile[];
+}
 export interface Inspection {
   id: string;
   /** 登记时选的服务；旧资料没有这一栏 = 只做验车 */
@@ -359,6 +376,7 @@ export interface Inspection {
   sentAt?: string;
   /** after passing: does insurance / road tax need renewing, and is it done */
   renew?: { insurance?: 'todo' | 'done'; roadtax?: 'todo' | 'done'; insuranceExpiry?: string; roadtaxExpiry?: string };
+  ti?: InspTrust;
   /** next 验车到期日, recorded when invoicing a passed vehicle; updates the customer roster */
   nextExpiry?: string;
   /** 不用在 PUSPAKOM 预约（顾客自己约好或直接去验） */
