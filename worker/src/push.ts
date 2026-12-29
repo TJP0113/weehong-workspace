@@ -62,7 +62,10 @@ export async function pushStatus(env: Env) {
 }
 
 export async function testPush(env: Env, email: string) {
-  await addDoc(env, 'notifications', { to: email, title: '测试通知', body: '如果你看到这个弹窗，手机或电脑通知已经设定好了', href: '/', tone: 'green', kind: 'mine', createdAt: nowIso(), readBy: [], pushed: false });
+  await addDoc(env, 'notifications', { to: email, title: '测试通知', body: '如果你看到这个弹窗，手机或电脑通知已经设定好了', i18n: {
+    en: { title: 'Test notification', body: 'If you can see this pop-up, notifications are set up on this phone or computer' },
+    ms: { title: 'Notifikasi ujian', body: 'Jika anda nampak notifikasi ini, notifikasi sudah disediakan pada telefon atau komputer ini' },
+  }, href: '/', tone: 'green', kind: 'mine', createdAt: nowIso(), readBy: [], pushed: false });
   return sendPending(env);
 }
 

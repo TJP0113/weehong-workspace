@@ -1773,5 +1773,6 @@
   "右后": ["Rear RH", "Belakang kanan"],
   "工作表 {0} 还没完成；记录通过后，工作表照常继续做。": ["Job sheet {0} is not finished; it carries on as usual after the pass is recorded.", "Helaian {0} belum siap; ia diteruskan seperti biasa selepas lulus direkod."],
   "手机和电脑弹出的通知用这里的文字。大括号里的资料会自动换成真的内容，没有资料就省略；状态等系统文字跟着收件人的语言。": ["Pop-up notifications on phones and computers use this text. Details in curly brackets are filled in automatically and left out when there is no data; system words such as the status follow the recipient's language.", "Notifikasi pada telefon dan komputer guna teks ini. Butiran dalam kurungan diisi secara automatik dan ditinggalkan jika tiada data; perkataan sistem seperti status ikut bahasa penerima."],
-  "在工作表开单": ["Invoice from the job sheet", "Buat invois dari helaian kerja"]
+  "在工作表开单": ["Invoice from the job sheet", "Buat invois dari helaian kerja"],
+  "手机和电脑弹出的通知用这里的文字。大括号里的资料会自动换成真的内容，没有资料就省略；没改过的通知和状态会跟着收件人的语言，改过的句子照你写的发。": ["Pop-up notifications on phones and computers use this text. Details in curly brackets are filled in automatically and left out when there is no data. Unedited notifications and statuses follow the recipient's language; sentences you edit are sent as written.", "Notifikasi pada telefon dan komputer guna teks ini. Butiran dalam kurungan diisi secara automatik dan ditinggalkan jika tiada data. Notifikasi yang tidak diubah dan status ikut bahasa penerima; ayat yang anda ubah dihantar seperti ditulis."]
 }

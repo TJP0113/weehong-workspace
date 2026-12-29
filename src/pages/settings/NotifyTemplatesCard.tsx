@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
-import { NOTIFY_DEFS, NOTIFY_SAMPLE, fillNotifyIn, showTags, storeTags, tagLabel, type NotifyDef, type NotifyTemplates } from '../../lib/notifyTemplates';
+import { NOTIFY_DEFS, NOTIFY_SAMPLE, defaultText, fillNotifyIn, showTags, storeTags, tagLabel, templateIn, type NotifyDef, type NotifyTemplates } from '../../lib/notifyTemplates';
 import { tr } from '../../lib/autoTranslate';
 import { usePrefs } from '../../lib/prefs';
 import { store } from '../../lib/store';
@@ -25,11 +25,17 @@ export function NotifyTemplatesCard() {
 
   // 存的是 {状态}，栏位里按画面语言显示成 {Status}
   const def = NOTIFY_DEFS.find((d) => d.key === key)!;
-  const title = all[key]?.title ?? def.title, titleShown = showTags(title, lang);
-  const body = all[key]?.body ?? def.body, bodyShown = showTags(body, lang);
+  const title = all[key]?.title ?? def.title, body = all[key]?.body ?? def.body;
+  // 没改过的栏位显示画面语言的默认文字；栏位清空时照样留空
+  const shown = templateIn(key, { [key]: { title, body } }, lang);
+  const titleShown = title.trim() ? showTags(shown.title, lang) : title, bodyShown = body.trim() ? showTags(shown.body, lang) : body;
   const isCustom = (d: NotifyDef) => { const s = all[d.key]; return !!s && ((s.title ?? d.title) !== d.title || (s.body ?? d.body) !== d.body); };
   const dirty = useMemo(() => JSON.stringify(clean(all)) !== JSON.stringify(clean(general.notifyTemplates || {})), [all, general.notifyTemplates]);
-  const set = (part: 'title' | 'body', v: string) => setAll((a) => ({ ...a, [key]: { title, body, [part]: storeTags(v, lang) } }));
+  const set = (part: 'title' | 'body', v: string) => {
+    const s = storeTags(v, lang);
+    // 改回和默认一样就当作没改过，其他语言的人才会继续收到自己语言的默认文字
+    setAll((a) => ({ ...a, [key]: { title, body, [part]: s === defaultText(key, lang)[part] ? def[part] : s } }));
+  };
 
   const insert = (tag: string) => {
     const part = focus.current;
@@ -54,15 +60,15 @@ export function NotifyTemplatesCard() {
     setBusy(false);
   };
 
-  const pvTitle = fillNotifyIn(title, NOTIFY_SAMPLE, lang, tr) || fillNotifyIn(def.title, NOTIFY_SAMPLE, lang, tr);
-  const pvBody = fillNotifyIn(body, NOTIFY_SAMPLE, lang, tr);
+  const pvTitle = fillNotifyIn(titleShown.trim() ? shown.title : '', NOTIFY_SAMPLE, lang, tr) || fillNotifyIn(defaultText(key, lang).title, NOTIFY_SAMPLE, lang, tr);
+  const pvBody = fillNotifyIn(bodyShown.trim() ? shown.body : defaultText(key, lang).body, NOTIFY_SAMPLE, lang, tr);
   const items = NOTIFY_DEFS.filter((d) => d.group === group);
 
   return (
     <section className="card">
       <div className="col" style={{ gap: 4 }}>
         <h2>通知内容</h2>
-        <span className="k">手机和电脑弹出的通知用这里的文字。大括号里的资料会自动换成真的内容，没有资料就省略；状态等系统文字跟着收件人的语言。</span>
+        <span className="k">手机和电脑弹出的通知用这里的文字。大括号里的资料会自动换成真的内容，没有资料就省略；没改过的通知和状态会跟着收件人的语言，改过的句子照你写的发。</span>
       </div>
       <div className="field"><span className="lbl">类别</span>
         <div className="seg" role="tablist" aria-label="类别">{GROUPS.map((g) => <button key={g} type="button" role="tab" aria-selected={group === g} className={group === g ? 'on' : ''} onClick={() => pickGroup(g)}>{g}{NOTIFY_DEFS.some((d) => d.group === g && isCustom(d)) ? ' •' : ''}</button>)}</div>
