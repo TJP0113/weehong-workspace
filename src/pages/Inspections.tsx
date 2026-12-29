@@ -6,7 +6,8 @@ import { useOpenWorksheets } from '../components/Layout';
 import { qFleetDue, qInspActive, qInspDone } from '../lib/queries';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
-import { DarkZone, DSearch, DSeg, FSelect, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
+import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
+import { useListFilter } from '../lib/useListFilter';
 import { ExportList, type ExportCol } from '../components/ExportList';
 import { Dot, Rows } from '../components/Rows';
 import { Sheet, SheetRow, Steps } from '../components/Sheet';
@@ -240,7 +241,6 @@ export default function Inspections() {
   const [tab, setTab] = useBackState<Tab | null>('insp.tab', null); // null = everything still in progress + finished in the last 3 days
   const [q, setQ] = useState('');
   // 筛选：阶段
-  const [stageF, setStageF] = useState('');
   const [add, setAdd] = useState(false);
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'fleet' ? 'fleet' : 'flow';
@@ -267,10 +267,7 @@ export default function Inspections() {
   const sorted = [...all].sort((a, b) => (order(a) > order(b) ? 1 : -1));
   // 阶段：七个步骤，加上「已取消」（取消的验车也算完成，分开列）
   const stageKey = (x: Inspection) => (x.cancelled ? 'cancelled' : stageOf(x));
-  const stageOpts = [...STAGES.map((st) => ({ v: st.k as string, l: st.short })), { v: 'cancelled', l: '已取消' }]
-    .filter((o) => all.some((x) => stageKey(x) === o.v));
-  const passF = (x: Inspection) => !stageF || stageKey(x) === stageF;
-  const list = sorted.filter((x) => inView(x) && passF(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
+  const list = sorted.filter((x) => inView(x) && includesAny([x.plate, x.customer, x.model, x.phone], q));
   const sorter = useSort<Inspection>('inspections', [
     { k: 'date', l: '验车日期', v: (x) => x.date },
     { k: 'expiry', l: '到期日', v: (x) => x.expiry },
@@ -279,7 +276,11 @@ export default function Inspections() {
     { k: 'stage', l: '阶段', v: (x) => stageIdx(stageOf(x)) },
     { k: 'created', l: '登记日期', v: (x) => x.createdAt, dir: 'desc' },
   ]);
-  const visible = sorter.apply(list);
+  // 阶段：分页标签里一个标签可能包含几个阶段（例如「验车」= 验车、保险路税、待开单），面板可以再细分；也可以看已完成、已取消
+  const lf = useListFilter<Inspection>('inspections', sorter, [
+    { k: 'stage', l: '阶段', opts: [...STAGES.map((st) => ({ v: st.k as string, l: st.short })), { v: 'cancelled', l: '已取消' }], test: (x, v) => stageKey(x) === v },
+  ], () => reset());
+  const visible = lf.apply(list);
   const { shown, pager, more, reset } = usePaged(visible, 10, '辆');
   // 导出：栏位跟着分页走（待预约要顾客想要的日期；预约后要验车日期、地点、编号）
   const tabName: Record<string, string> = { today: '今天验车', notify: '待通知', book: '待预约', booked: '已预约', service: '维修保养', inspect: '验车', retest: '需复验' };
@@ -332,12 +333,11 @@ export default function Inspections() {
           { k: 'retest', l: '需复验', n: n('retest'), red: true },
         ]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
-        <FSelect label="阶段" value={stageF} onChange={(v) => { setStageF(v); reset(); }} all="阶段：全部" options={stageOpts} />
-        {stageF && <button className="fpill" type="button" onClick={() => { setStageF(''); reset(); }}><Icon name="x" size={14} />清除筛选</button>}
-        {sorter.pill}
+        {lf.button(rows ? list : null)}
         {rows && <ExportList title={exportTitle} file={`inspections-${tab || 'all'}`} cols={exportCols} rows={visible} />}
         {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="登记验车" />}
         {pager}
+        {lf.chips}
       </>}>
         {!rows || !wss ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的车辆</p> : (
           <><InspRows rows={shown} wsOf={wsOf} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} />{more}</>

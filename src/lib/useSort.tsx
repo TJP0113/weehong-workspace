@@ -68,7 +68,7 @@ export function useSort<T>(id: string, opts: SortOpt<T>[]) {
     }).map((x) => x.r);
   };
   const pill = <SortPill opts={opts} sort={st} mine={mine} isDefault={isDefault} canSave={!!staff} onSave={saveDefault} onPick={choose} onFlip={() => st && set({ ...st, dir: st.dir === 'asc' ? 'desc' : 'asc' })} />;
-  return { sort: st, choose, apply, pill };
+  return { sort: st, choose, apply, pill, opts, set, mine };
 }
 
 function SortPill<T>({ opts, sort, mine, isDefault, canSave, onSave, onPick, onFlip }: { opts: SortOpt<T>[]; sort: SortState | null; mine: SortState | null; isDefault: boolean; canSave: boolean; onSave: () => void; onPick: (k: string) => void; onFlip: () => void }) {

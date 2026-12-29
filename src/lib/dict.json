@@ -1770,5 +1770,20 @@
   "左前": ["Front LH", "Depan kiri"],
   "左后": ["Rear LH", "Belakang kiri"],
   "右前": ["Front RH", "Depan kanan"],
-  "右后": ["Rear RH", "Belakang kanan"]
+  "右后": ["Rear RH", "Belakang kanan"],
+  "全部清除": ["Clear all", "Kosongkan semua"],
+  "设为我的默认": ["Save as my default", "Simpan sebagai lalai saya"],
+  "这是我的默认": ["My default", "Lalai saya"],
+  "显示 {0} 笔": ["Show {0}", "Papar {0}"],
+  "勾选后左边列表马上更新。": ["The list updates as you pick.", "Senarai dikemas kini semasa anda memilih."],
+  "已设为你的默认：下次打开这一页就是现在的筛选和排序": ["Saved as your default: this page will open with these filters and sort", "Disimpan sebagai lalai anda: halaman ini akan dibuka dengan tapisan dan susunan ini"],
+  "标记": ["Flags", "Tanda"],
+  "我": ["Me", "Saya"],
+  "目前的筛选和排序": ["Current filters and sort", "Tapisan dan susunan semasa"],
+  "排序方向": ["Sort direction", "Arah susunan"],
+  "排序": ["Sort", "Susun"],
+  "拿掉筛选：{0} {1}": ["Remove filter: {0} {1}", "Buang tapisan: {0} {1}"],
+  "拿掉排序：{0}，改回系统排序": ["Remove sort: {0}, back to default order", "Buang susunan: {0}, kembali ke susunan asal"],
+  "筛选与排序，已设 {0} 个条件": ["Filter & sort, {0} set", "Tapis & susun, {0} ditetapkan"],
+  "下次打开这一页就是现在的筛选和排序（换电脑、手机也一样）": ["Open this page with these filters and sort next time (on any device)", "Buka halaman ini dengan tapisan dan susunan ini lain kali (di mana-mana peranti)"]
 }

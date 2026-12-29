@@ -19,7 +19,8 @@ export interface Staff {
   active: boolean;
   lastLogin?: string;
   /** each person's own default sort per list (null = the system order) */
-  sortDefaults?: Record<string, { k: string; dir: 'asc' | 'desc' } | null>;
+  /** each list's saved default: sort (k = '' for the system order) and, from the filter panel, the filters `f` */
+  sortDefaults?: Record<string, { k: string; dir: 'asc' | 'desc'; f?: Record<string, string[]> } | null>;
 }
 
 export type FieldType = 'text' | 'number' | 'date' | 'select' | 'customer';

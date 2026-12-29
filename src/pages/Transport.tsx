@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
 import { DarkZone, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glass';
 import { Dot, Rows } from '../components/Rows';
+import { useListFilter } from '../lib/useListFilter';
 import { useSort } from '../lib/useSort';
 import { Sheet } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
@@ -48,6 +49,9 @@ export default function Transport() {
     { k: 'driver', l: '负责员工', v: (x) => x.driverName },
     { k: 'vehicle', l: '车辆', v: (x) => x.vehicle },
   ]);
+  const lf = useListFilter<Trip>('trips', sorter, [
+    { k: 'status', l: '状态', opts: Object.entries(ST).map(([v, [l]]) => ({ v, l })), test: (x, v) => x.status === v },
+  ]);
   const cur = list.find((x) => x.id === sel);
   const edit = can('transport.edit');
   const save = (stops: TripStop[]) => store.update(`trips/${cur!.id}`, { stops });
@@ -74,11 +78,12 @@ export default function Transport() {
       />
       <DarkZone label="行程" bar={<>
         <DSeg value={tab} onChange={(k) => { setTab(k); setSel(null); }} tabs={[{ k: 'week', l: '本周' }, { k: 'today', l: '今天' }, { k: 'done', l: `近 ${DONE_KEEP_DAYS} 天完成` }]} />
-        {sorter.pill}
+        {lf.button(trips ? list : null)}
         {edit && <LimeAdd onClick={() => setNewTrip(null)} label="新增行程" />}
+        {lf.chips}
       </>}>
-        {!trips ? <Loading /> : list.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有行程。按“新增行程”安排员工去取货或送货。</p> : (
-          <Rows rows={sorter.apply(list)} label="行程" onOpen={(x) => setSel(x.id)} sort={sorter.sort} onSort={sorter.choose} tone={(x) => (x.status === 'done' ? 'dim' : '')} rowLabel={(x) => `${x.no} ${x.title}，查看路线`}
+        {!trips ? <Loading /> : lf.apply(list).length === 0 ? <p className="kd" style={{ margin: 0 }}>没有行程。按“新增行程”安排员工去取货或送货。</p> : (
+          <Rows rows={lf.apply(list)} label="行程" onOpen={(x) => setSel(x.id)} sort={sorter.sort} onSort={sorter.choose} tone={(x) => (x.status === 'done' ? 'dim' : '')} rowLabel={(x) => `${x.no} ${x.title}，查看路线`}
             cols={[
               { h: '日期', w: '168px', m: 'side', cls: 'k', sk: 'date', c: (x) => <>{fmtMD(x.date)} <span>{x.date === t0 ? '今天' : fmtWeekday(x.date)}</span>{x.time ? ` ${x.time}` : ''}</> },
               { h: '行程', w: 'minmax(180px, 1.8fr)', m: 'main', cls: 'b', sk: 'title', c: (x) => x.title },

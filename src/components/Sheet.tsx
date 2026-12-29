@@ -20,12 +20,16 @@ export interface SheetProps {
   onClose: () => void;
   /** Wider panel on a computer (forms with several columns). */
   wide?: boolean;
+  /** Computer only: the panel stays beside the list without dimming it, so the list can be used while it is open (filters).
+      On a phone it is a normal bottom sheet. */
+  docked?: boolean;
 }
 
 const LEAVE_MS = 200;
 const phone = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches;
 
-export function Sheet({ label, badge, title, sub, chips, children, foot, onClose, wide }: SheetProps) {
+export function Sheet({ label, badge, title, sub, chips, children, foot, onClose, wide, docked }: SheetProps) {
+  const [dock] = useState(() => !!docked && !phone());
   const [leaving, setLeaving] = useState(false);
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
@@ -45,13 +49,13 @@ export function Sheet({ label, badge, title, sub, chips, children, foot, onClose
     // Esc closes a dialog opened from the sheet first, not the sheet under it
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.overlay')) close(); };
     window.addEventListener('keydown', k);
-    // the page behind stays where it is
+    // the page behind stays where it is (a docked panel leaves the page usable: the page makes room for it instead)
     const { overflow } = document.body.style;
-    document.body.style.overflow = 'hidden';
+    if (dock) document.body.classList.add('fdock'); else document.body.style.overflow = 'hidden';
     const back = opener.current;
     return () => {
       window.removeEventListener('keydown', k);
-      document.body.style.overflow = overflow;
+      if (dock) document.body.classList.remove('fdock'); else document.body.style.overflow = overflow;
       if (back instanceof HTMLElement) back.focus({ preventScroll: true });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,8 +72,8 @@ export function Sheet({ label, badge, title, sub, chips, children, foot, onClose
   };
 
   return createPortal(
-    <div className={`qov ${leaving ? 'out' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <aside className={`qsheet ${wide ? 'wide' : ''} ${drag ? 'dragging' : ''}`} role="dialog" aria-modal="true" aria-label={label} style={drag ? { transform: `translateY(${drag}px)` } : undefined}>
+    <div className={`qov ${dock ? 'docked' : ''} ${leaving ? 'out' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <aside className={`qsheet ${wide ? 'wide' : ''} ${drag ? 'dragging' : ''}`} role="dialog" aria-modal={!dock} aria-label={label} style={drag ? { transform: `translateY(${drag}px)` } : undefined}>
         <div className="qtop" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <span className="qgrab" aria-hidden="true" />
           <div className="qhead">

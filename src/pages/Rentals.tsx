@@ -3,7 +3,7 @@ import { t } from '../lib/i18n';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
-import { DarkZone, DSearch, DSeg, FSelect, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
+import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
 import { Dot, Rows } from '../components/Rows';
 import { Sheet, SheetRow, Steps } from '../components/Sheet';
 import { useSort, type SortState } from '../lib/useSort';
@@ -18,6 +18,7 @@ import { CustomerInput } from '../components/CustomerInput';
 import { customerCodeOf } from '../lib/customers';
 import { RATE_LABEL, type Machine, type RentRate, type RentalOrder, type Staff, type Tone } from '../lib/types';
 import { daysBetween, fmtDate, fmtMD, includesAny, now, today } from '../lib/utils';
+import { useListFilter } from '../lib/useListFilter';
 import { AutoCountBanner } from '../components/AutoCountBanner';
 import { AcImportDialog, ImportUndoButton } from '../components/AcImportDialog';
 import { LegacyRentalImport } from '../components/LegacyRentalImport';
@@ -35,8 +36,6 @@ export default function Rentals() {
   const machines = useCollection<Machine>('machines', { orderBy: ['code', 'asc'] });
   const orders = useCollection<RentalOrder>('rentalOrders', { where: [['step', '<=', 3]] });
   const [view, setView] = useBackState<'machines' | 'orders'>('rent.view', 'machines');
-  const [tab, setTab] = useBackState('rent.tab', '');
-  const [src, setSrc] = useState('');
   const [q, setQ] = useState('');
   const [newOrder, setNewOrder] = useState(false);
   const [newMachine, setNewMachine] = useState(false);
@@ -44,7 +43,7 @@ export default function Rentals() {
   const n = (st: string) => all.filter((m) => m.status === st).length;
   const t0 = today();
   const ending = all.filter((m) => m.status === 'rented' && m.rentEnd && daysBetween(t0, m.rentEnd) >= 0 && daysBetween(t0, m.rentEnd) <= 7).sort((a, b) => (a.rentEnd! > b.rentEnd! ? 1 : -1));
-  const list = all.filter((m) => (!tab || m.status === tab) && (!src || m.provider === src) && includesAny([m.code, m.name, m.serial, m.client, ...kindNames(m.kind)], q))
+  const list = all.filter((m) => includesAny([m.code, m.name, m.serial, m.client, ...kindNames(m.kind)], q))
     .sort((a, b) => ((a.status === 'rented' ? a.rentEnd || '9' : '9' + a.code) > (b.status === 'rented' ? b.rentEnd || '9' : '9' + b.code) ? 1 : -1));
   const mSort = useSort<Machine>('rent-machines', [
     { k: 'code', l: '代号', v: (m) => m.code },
@@ -62,7 +61,14 @@ export default function Rentals() {
     { k: 'no', l: '单号', v: (o) => o.no, dir: 'desc' },
     { k: 'step', l: '步骤', v: (o) => o.step },
   ]);
-  const { shown, pager, more, reset } = usePaged(mSort.apply(list), 10, '台');
+  const mf = useListFilter<Machine>('rent-machines', mSort, [
+    { k: 'status', l: '状态', opts: Object.entries(M_STATUS).map(([k, [l]]) => ({ v: k, l })), test: (m, v) => m.status === v },
+    { k: 'src', l: '来源', opts: [{ v: 'own', l: '本公司' }, { v: 'supplier', l: '供应商' }], test: (m, v) => m.provider === v },
+  ], () => reset());
+  const of = useListFilter<RentalOrder>('rent-orders', oSort, []);
+  const tab = (mf.sel.status || []).length === 1 ? mf.sel.status[0] : '';
+  const setTab = (v: string) => mf.setGroup('status', v ? [v] : []);
+  const { shown, pager, more, reset } = usePaged(mf.apply(list), 10, '台');
   return (
     <>
       <PageHero label="机械租赁"
@@ -105,14 +111,13 @@ export default function Rentals() {
       <DarkZone label="机械与订单" bar={<>
         <DSeg value={view} onChange={setView} tabs={[{ k: 'machines', l: '机械', n: all.length }, { k: 'orders', l: '租赁订单', n: (orders || []).length }, ]} />
         {view === 'machines' && <>
-          <FSelect label="状态" value={tab} onChange={(v) => { setTab(v); reset(); }} all="状态：全部" options={Object.entries(M_STATUS).map(([k, [l]]) => ({ v: k, l }))} />
-          <FSelect label="来源" value={src} onChange={(v) => { setSrc(v); reset(); }} all="全部来源" options={[{ v: 'own', l: '本公司' }, { v: 'supplier', l: '供应商' }]} />
           <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="代号、种类、系列号码、租赁公司" />
-          {mSort.pill}
+          {mf.button(machines ? list : null)}
         </>}
-        {view === 'orders' && oSort.pill}
+        {view === 'orders' && of.button(orders || null)}
         {can('rent.order') && <LimeAdd text onClick={() => setNewOrder(true)} label="新租赁订单" />}
         {view === 'machines' && pager}
+        {view === 'machines' ? mf.chips : of.chips}
       </>}>
         {!machines || !orders ? <Loading /> : view === 'machines' ? (
           shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的机械</p> : <>
@@ -120,7 +125,7 @@ export default function Rentals() {
           </>
         ) : (
           orders.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有进行中的订单</p> : (
-            <OrderRows rows={oSort.apply(orders)} sort={oSort.sort} onSort={oSort.choose} />
+            <OrderRows rows={of.apply(orders)} sort={oSort.sort} onSort={oSort.choose} />
           )
         )}
       </DarkZone>

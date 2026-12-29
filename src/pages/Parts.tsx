@@ -6,6 +6,7 @@ import { SpecManager } from '../components/SpecManager';
 import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glass';
 import { PartForm } from '../components/PartForm';
 import { Rows } from '../components/Rows';
+import { useListFilter } from '../lib/useListFilter';
 import { useSort } from '../lib/useSort';
 import { Sheet, SheetRow } from '../components/Sheet';
 import { Loading, useUi } from '../components/ui';
@@ -50,7 +51,8 @@ export default function Parts() {
     { k: 'code', l: '编号', v: (p) => p.code },
     { k: 'updated', l: '最后修改', v: (p) => p.updatedAt, dir: 'desc' },
   ]);
-  const list = sorter.apply(parts || []);
+  const lf = useListFilter<Part>('parts', sorter, []);
+  const list = lf.apply(parts || []);
   const cur = list.find((p) => p.id === sel);
   const posName = (p: Part) => (p.groups || []).map((g) => positions.find((x) => x.id === g)?.name).filter(Boolean).join(' · ');
   const [importing, setImporting] = useState(false);
@@ -85,8 +87,9 @@ export default function Parts() {
       <DarkZone label="零件" bar={<>
         <DSeg value={tab} onChange={(k) => { setTab(k); setMore(1); }} label="零件筛选" tabs={[{ k: 'all', l: '全部', n: nAll ?? undefined }, { k: 'pos', l: '有位置区分' }, { k: 'none', l: '无位置区分' }]} />
         <DSearch value={q} onChange={(v) => { setQ(v); setMore(1); }} placeholder="搜索零件名称或编号开头" />
-        {sorter.pill}
+        {lf.button(parts)}
         {edit && <LimeAdd onClick={() => setForm('new')} label="新增零件" />}
+        {lf.chips}
       </>}>
         {!parts ? <Loading /> : list.length === 0 ? (
           <div className="col" style={{ gap: 12, alignItems: 'flex-start' }}>

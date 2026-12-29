@@ -4,8 +4,9 @@ import { inspWords } from '../lib/searchWords';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
-import { DarkZone, DSearch, DSeg, FSelect, Pager, useIsPhone, usePaged } from '../components/glass';
+import { DarkZone, DSearch, DSeg, Pager, useIsPhone, usePaged } from '../components/glass';
 import { Rows } from '../components/Rows';
+import { useListFilter } from '../lib/useListFilter';
 import { useSort } from '../lib/useSort';
 import { Sheet, SheetRow } from '../components/Sheet';
 import { Loading, Modal, useUi } from '../components/ui';
@@ -37,9 +38,6 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   useEffect(() => { if (params.get('upload') === '1') setUploadRaw(true); }, [params]);
   const setUpload = (v: boolean) => { setUploadRaw(v); if (!v) setVer((n) => n + 1); if (!v && params.get('upload')) { params.delete('upload'); setParams(params, { replace: true }); } };
   const [q, setQ] = useState('');
-  // 按到期的年份 / 月份看（像旧名单每个月一张）；只选月份时用今年
-  const [year, setYear] = useState('');
-  const [month, setMonth] = useState('');
   // 全部名单：每页 10 辆，翻到哪一页才多读那一页
   const [more, setMore] = useState(1);
   const dq = useDebounced(q.trim());
@@ -50,8 +48,6 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const flow1 = useCollection<FleetCar>(f === 'flow' && flowPlates.length ? 'inspFleet' : null, { where: [['plate', 'in', flowPlates.slice(0, 30)]] });
   const flow2 = useCollection<FleetCar>(f === 'flow' && flowPlates.length > 30 ? 'inspFleet' : null, { where: [['plate', 'in', flowPlates.slice(30, 60)]] });
   const thisYear = Number(today().slice(0, 4));
-  const yy = year || (month ? String(thisYear) : '');
-  const range = yy ? (month ? [`${yy}-${month}-01`, Number(month) === 12 ? `${Number(yy) + 1}-01-01` : `${yy}-${String(Number(month) + 1).padStart(2, '0')}-01`] : [`${yy}-01-01`, `${Number(yy) + 1}-01-01`]) : null;
   const sorter = useSort<FleetCar>('insp-fleet', [
     { k: 'expiry', l: '到期日', v: (c) => c.expiry },
     { k: 'plate', l: '车牌', v: (c) => c.plate },
@@ -59,6 +55,15 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
     { k: 'model', l: '车型', v: (c) => c.model },
     { k: 'notified', l: '最近通知', v: (c) => (c.notified?.length ? c.notified[c.notified.length - 1].at : ''), dir: 'desc' },
   ]);
+  // 按到期的年份 / 月份看（像旧名单每个月一张）；只选月份时用今年。资料库按这个范围读，所以一次只能选一项、不显示笔数
+  const lf = useListFilter<FleetCar>('insp-fleet', sorter, [
+    { k: 'year', l: '到期年份', single: true, noCount: true, opts: [thisYear - 2, thisYear - 1, thisYear, thisYear + 1, thisYear + 2].map((y) => ({ v: String(y), l: `${y} 年` })), test: (c, v) => (c.expiry || '').startsWith(v) },
+    { k: 'month', l: '到期月份', single: true, noCount: true, opts: Array.from({ length: 12 }, (_, i) => ({ v: String(i + 1).padStart(2, '0'), l: `${i + 1} 月` })), test: (c, v) => (c.expiry || '').slice(5, 7) === v },
+  ], (s) => { if (s.year?.length || s.month?.length) setF('all'); reset(); });
+  const year = lf.sel.year?.[0] || '';
+  const month = lf.sel.month?.[0] || '';
+  const yy = year || (month ? String(thisYear) : '');
+  const range = yy ? (month ? [`${yy}-${month}-01`, Number(month) === 12 ? `${Number(yy) + 1}-01-01` : `${yy}-${String(Number(month) + 1).padStart(2, '0')}-01`] : [`${yy}-01-01`, `${Number(yy) + 1}-01-01`]) : null;
   // 全部名单一页一页读时，次序一定要由资料库排：先读前 N 辆再在画面倒过来排，每一页都会是同一批车。
   // 到期日、车牌每辆都有，资料库可以直接排；其他栏位（可能空白、大小写不一）读整份名单排好再分页。
   const sortKey = sorter.sort?.k || 'expiry';
@@ -90,7 +95,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const due = dueCars(dueRows || [], insp);
   const inRange = (c: FleetCar) => !range || (c.expiry >= range[0] && c.expiry < range[1]);
   const list = (f === 'due' ? due : f === 'flow' ? all.filter((c) => activeOf(c)) : all).filter((c) => inRange(c) && ((f === 'all' && !range) || includesAny([c.plate, c.customer, c.phone, c.model], q)));
-  const sortedList = sorter.apply(list);
+  const sortedList = lf.apply(list);
   const { shown: paged, pager, more: moreBtn, reset: resetPaged } = usePaged(sortedList, 10, '辆');
   const reset = () => { resetPaged(); setMore(1); };
   // 换排序方式或方向（下拉、箭头、表头都算）就回到第一页
@@ -157,11 +162,10 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
         {switcher}
         <DSeg value={f} onChange={(k) => { setF(k); setMore(1); reset(); }} label="名单筛选" tabs={[{ k: 'due', l: `${NOTIFY_DAYS} 天内到期`, n: due.length, red: true }, { k: 'flow', l: '流程中', n: flowPlates.length }, { k: 'all', l: '全部名单', n: total ?? undefined }]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
-        <FSelect label="到期年份" value={year} onChange={(v) => { setYear(v); if (v || month) setF('all'); reset(); }} all="全部年份" options={[thisYear - 2, thisYear - 1, thisYear, thisYear + 1, thisYear + 2].map((y) => ({ v: String(y), l: `${y} 年` }))} />
-        <FSelect label="到期月份" value={month} onChange={(v) => { setMonth(v); if (v || year) setF('all'); reset(); }} all="全部月份" options={Array.from({ length: 12 }, (_, i) => ({ v: String(i + 1).padStart(2, '0'), l: `${i + 1} 月` }))} />
-        {sorter.pill}
+        {lf.button(cars ? list : null)}
         {can('inspection.edit') && <button className="dbtn wide" type="button" onClick={() => setEdit('new')}>加一辆</button>}
         {loadMode ? !phone && <Pager page={more - 1} pages={loadPages} onChange={(p) => setMore(p + 1)} /> : pager}
+        {lf.chips}
       </>}>
       {!cars ? <Loading /> : shown.length === 0 ? (
         <p className="kd" style={{ margin: 0 }}>{total === 0 ? '名单还是空的。按上方「从 Excel 导入验车名单」导入车牌和验车到期日。' : range ? '这段时间没有到期的车辆' : f === 'due' ? `没有 ${NOTIFY_DAYS} 天内到期、还没通知的车辆` : '没有符合的车辆'}</p>

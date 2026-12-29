@@ -3,31 +3,42 @@ import { t } from '../lib/i18n';
 import { urgentFirst } from '../lib/actions';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { DarkZone, DSearch, DSeg, FSelect, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
+import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
+import { useListFilter } from '../lib/useListFilter';
 import { useWsSort, WsRows } from '../components/WsRows';
 import { Loading } from '../components/ui';
 import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
 import { useCollection, useCount } from '../lib/store';
-import { WS_TYPES, wsTypesOf, type Worksheet } from '../lib/types';
+import { assigneesOf, WS_TYPES, wsTypesOf, type Staff, type Worksheet } from '../lib/types';
 import { addDays, daysSince, includesAny, today } from '../lib/utils';
 import { DONE_KEEP_DAYS } from '../lib/defaults';
 
 export default function Worksheets() {
-  const { can, general } = useApp();
+  const { can, general, staff, statuses } = useApp();
   const [tab, setTab] = useBackState<'open' | 'closed'>('ws.tab', 'open');
   const [q, setQ] = useState('');
-  const [typeF, setTypeF] = useState('');
   const openRows = useCollection<Worksheet>('worksheets', { where: [['status', '!=', 'closed']] });
   // 已结案：只列近 3 天结案的（更早的用顶部搜索或顾客页找）
   const closedRows = useCollection<Worksheet>(tab === 'closed' ? 'worksheets' : null, { where: [['status', '==', 'closed'], ['updatedAt', '>=', addDays(today(), -DONE_KEEP_DAYS)]], orderBy: ['updatedAt', 'desc'] });
   const monthClosed = useCount('worksheets', { where: [['status', '==', 'closed'], ['updatedAt', '>=', `${new Date().toISOString().slice(0, 7)}-01`]] });
   const rows = tab === 'open' ? openRows : closedRows;
-  const list = (rows || []).filter((w) => (!typeF || wsTypesOf(w).includes(typeF as any)) && includesAny([w.no, w.plate, w.customer, w.model, w.serial], q)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  const list = (rows || []).filter((w) => includesAny([w.no, w.plate, w.customer, w.model, w.serial], q)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
   // system order: urgent ones first
   const ordered = urgentFirst(list);
   const sorter = useWsSort('worksheets');
-  const { shown, pager, more: moreBtn, reset } = usePaged(sorter.apply(ordered), 10, '张');
+  // 维修员：派给我的排第一，其他按名字；没派工的另外一项
+  const people = useCollection<Staff>('users', { where: [['active', '==', true]] });
+  const ids = [...new Set((rows || []).flatMap((w) => assigneesOf(w)))];
+  const nameOf = (id: string) => (people || []).find((p) => p.id === id)?.name || '';
+  const mech = [...(staff && ids.includes(staff.id) ? [{ v: staff.id, l: '我' }] : []), ...ids.filter((id) => id !== staff?.id && nameOf(id)).map((id) => ({ v: id, l: nameOf(id) })).sort((a, b) => a.l.localeCompare(b.l))];
+  const lf = useListFilter<Worksheet>('worksheets', sorter, [
+    { k: 'status', l: '状态', opts: statuses.filter((s) => s.key !== 'closed').map((s) => ({ v: s.key, l: s.label })), test: (w, v) => w.status === v },
+    { k: 'type', l: '类型', opts: WS_TYPES.map((x) => ({ v: x.key, l: x.label })), test: (w, v) => wsTypesOf(w).includes(v as any) },
+    { k: 'who', l: '维修员', opts: [...mech, { v: '-', l: '未派工' }], test: (w, v) => (v === '-' ? !assigneesOf(w).length : assigneesOf(w).includes(v)) },
+    { k: 'flag', l: '标记', opts: [{ v: 'urgent', l: '紧急' }, { v: 'parts', l: '有零件待料' }], test: (w, v) => (v === 'urgent' ? !!w.urgent : !!w.waitingParts) },
+  ], () => reset());
+  const { shown, pager, more: moreBtn, reset } = usePaged(lf.apply(ordered), 10, '张');
   const month = today().slice(0, 7);
   const o = openRows || [];
   return (
@@ -42,11 +53,11 @@ export default function Worksheets() {
       />
       <DarkZone label="工作表列表" bar={<>
         <DSeg value={tab} onChange={(k) => { setTab(k); reset(); }} tabs={[{ k: 'open', l: '进行中', n: o.length }, { k: 'closed', l: `近 ${DONE_KEEP_DAYS} 天结案` }]} />
-        <FSelect label="类型" value={typeF} onChange={(v) => { setTypeF(v); reset(); }} all="全部类型" options={WS_TYPES.map((t) => ({ v: t.key, l: t.label }))} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="搜索车牌、顾客、工作表号" />
-        {sorter.pill}
+        {lf.button(rows ? ordered : null)}
         {can('ws.create') && <LimeAdd to="/worksheets/new" label="新建工作表" />}
         {pager}
+        {lf.chips}
       </>}>
         {!rows ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>{tab === 'closed' ? `近 ${DONE_KEEP_DAYS} 天没有结案的工作表` : '没有符合的工作表'}</p> : (
           <><WsRows rows={shown} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} />{moreBtn}</>

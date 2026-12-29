@@ -71,14 +71,10 @@ export function GlassStat({ title, items, children, label }: { title: string; it
 }
 
 export function DarkZone({ bar, children, id, label }: { bar?: ReactNode; children: ReactNode; id?: string; label?: string }) {
-  // 手机上筛选和排序先收起来，按「筛选与排序」才展开（电脑版不受影响）
-  const [open, setOpen] = useState(false);
+  // 筛选和排序都在「筛选」按钮的面板里（useListFilter），列表上方只留分类、搜寻和按钮
   return (
     <section className="darkzone" id={id} aria-label={label}>
-      {bar && <div className={`dzbar ${open ? 'open' : ''}`}>
-        <button className="fpill dzfilt" type="button" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="sort" size={15} />{open ? '收起筛选' : '筛选与排序'}</button>
-        {bar}
-      </div>}
+      {bar && <div className="dzbar">{bar}</div>}
       {children}
     </section>
   );

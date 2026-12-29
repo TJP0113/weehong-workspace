@@ -1477,18 +1477,39 @@ dl.kv dd > .copybtn, .infochip b > .copybtn, .cphead > .copybtn { order: -1; mar
   .shell { padding-top: calc(12px + env(safe-area-inset-top)); }
 }
 
-/* 手机：列表上方的筛选、排序收进「筛选与排序」，先看到内容 */
-.dzfilt { display: none !important; }
-@media (max-width: 760px) {
-  .dzbar .dzfilt { display: inline-flex !important; align-items: center; gap: 8px; }
-  .dzbar:not(.open) > :is(label.fpill:has(select), .sortpill) { display: none; }
-  .dzbar > .dzfilt { order: 1; } .dzbar > :is(label.fpill:has(select), .sortpill, button.fpill:not(.dzfilt)) { order: 2; } .dzbar > :is(.limebtn, .dbtn) { order: 3; } .dzbar > .pager { order: 4; }
+/* 筛选与排序（useListFilter）：列表上方的「筛选」按钮、设了的条件小标签、面板里的选项 */
+.fpill.ffbtn { cursor: pointer; font: inherit; }
+.fpill.ffbtn.on { background: #D2F45C; border-color: #D2F45C; color: #0B1A30; font-weight: 600; }
+.ffn { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #0B1A30; color: #D2F45C; font-size: 0.75rem; }
+.fchips { flex: 1 1 100%; order: 9; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fchip { display: inline-flex; align-items: center; gap: 2px; min-height: 36px; padding: 0 10px 0 12px; border-radius: 999px; border: 1px solid rgba(210, 244, 92, 0.35); background: rgba(210, 244, 92, 0.14); color: #E8FBA6; font: inherit; font-size: 0.85rem; cursor: pointer; max-width: 100%; }
+.fchip > svg:last-child { margin-left: 6px; opacity: 0.8; }
+.fchip.sort { gap: 6px; border-color: rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08); color: #F1F4F9; }
+.fchip.sort > svg:last-child { margin-left: 0; }
+.fchip:hover { border-color: #D2F45C; }
+.fclear { min-height: 36px; padding: 0 6px; border: 0; background: none; color: rgba(241, 244, 249, 0.7); font: inherit; font-size: 0.85rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.fclear:hover { color: #fff; }
+.fgrp > h3 { display: flex; gap: 8px; align-items: baseline; }
+.fhint { font-weight: 400; color: rgba(241, 244, 249, 0.45); }
+.fopts { display: flex; flex-wrap: wrap; gap: 8px; }
+.fopt { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.06); color: #F1F4F9; font: inherit; font-size: 0.9rem; cursor: pointer; }
+.fopt:hover { border-color: rgba(255, 255, 255, 0.35); }
+.fopt.on { background: #D2F45C; border-color: #D2F45C; color: #0B1A30; font-weight: 600; }
+.fopt .num { font-size: 0.78rem; opacity: 0.6; font-weight: 400; }
+.fopt.on .num { opacity: 0.75; }
+.fsave { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.qov .qsheet .qfoot:has(.btn + .btn) .btn:last-child { margin-left: auto; }
+.fopt:focus-visible, .fchip:focus-visible, .fclear:focus-visible, .ffbtn:focus-visible { outline: 2px solid #D2F45C; outline-offset: 2px; }
+/* 电脑：面板停在右边，页面让出位置，列表一边看一边改 */
+@media (min-width: 761px) {
+  .qov.docked { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; animation: none; }
+  .qov.docked .qsheet { pointer-events: auto; width: 360px; box-shadow: -18px 0 50px rgba(3, 10, 24, 0.35); }
+  body.fdock .shell { padding-right: 360px; }
 }
-@media (max-width: 760px) { .dzbar:not(:has(> :is(label.fpill:has(select), .sortpill))) > .dzfilt { display: none !important; } }
-/* 只有排序、没有其他筛选的列表（例如验车）：手机上直接显示排序，不用先按「筛选与排序」 */
 @media (max-width: 760px) {
-  .dzbar:not(:has(> label.fpill:not(.dsearch))) > .sortpill { display: inline-flex !important; }
-  .dzbar:not(:has(> label.fpill:not(.dsearch))) > .dzfilt { display: none !important; }
+  .dzbar > .dsearch { flex: 1 1 calc(100% - 150px); }
+  .fopt { min-height: 44px; }
+  .fchip { min-height: 40px; }
 }
 
 /* 顶栏搜索：电脑版照旧是一条搜索栏（放大镜按了会把光标放进去）；
