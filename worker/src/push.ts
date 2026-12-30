@@ -91,6 +91,12 @@ const noteT = (env: Env, tpl: NotifyTemplates, to: string, key: string, vars: Re
   return note(env, to, t.title, t.body, href, tone, kind, notifyI18n(key, vars, tpl, trDaily));
 };
 
+/** 过期几天了：第 1 天提醒，之后每 7 天一次（8、15、22…）；其他日子是 0 */
+const overdueNow = (day: string, today: string) => {
+  const d = Math.round((Date.parse(today) - Date.parse(day)) / 864e5);
+  return d > 0 && (d - 1) % 7 === 0 ? d : 0;
+};
+
 /** Every morning (08:00 Malaysia time): due today, rentals ending, daily summary. */
 export async function dailyReminders(env: Env) {
   const today = myDate();
@@ -102,22 +108,34 @@ export async function dailyReminders(env: Env) {
 
   const machines = await query(env, 'machines');
   for (const m of machines) {
+    const how = m.status === 'rented' ? `派人到现场：${m.location || ''}` : `公司内保养 · ${m.location || ''}`;
+    const maintOver = m.provider === 'own' && m.nextMaintenance ? overdueNow(m.nextMaintenance, today) : 0;
+    if (maintOver) await noteT(env, tpl, 'mechanic@role', 'due.maintOver', { 机械代号: m.code, 机械名称: m.name, 天数: maintOver, 保养方式: how }, `/rentals/${m.code}`, 'red', 'due');
+    const rentOver = m.status === 'rented' && m.rentEnd ? overdueNow(m.rentEnd, today) : 0;
+    if (rentOver) await noteT(env, tpl, 'clerk@role', 'due.rentOver', { 机械代号: m.code, 顾客: m.client, 天数: rentOver }, `/rentals/${m.code}`, 'red', 'due');
     if (m.provider === 'own' && m.nextMaintenance && m.nextMaintenance <= addDays(today, 1) && m.nextMaintenance >= today) {
-      await noteT(env, tpl, 'mechanic@role', 'due.maint', { 机械代号: m.code, 机械名称: m.name, 哪天: m.nextMaintenance === today ? '今天' : '明天', 保养方式: m.status === 'rented' ? `派人到现场：${m.location || ''}` : `公司内保养 · ${m.location || ''}` }, `/rentals/${m.code}`, 'amber', 'due');
+      await noteT(env, tpl, 'mechanic@role', 'due.maint', { 机械代号: m.code, 机械名称: m.name, 哪天: m.nextMaintenance === today ? '今天' : '明天', 保养方式: how }, `/rentals/${m.code}`, 'amber', 'due');
     }
     if (m.status === 'rented' && m.rentEnd && (m.rentEnd === addDays(today, 3) || m.rentEnd === today)) {
       await noteT(env, tpl, 'clerk@role', 'due.rentEnd', { 机械代号: m.code, 顾客: m.client, 哪天: m.rentEnd === today ? '今天' : ' 3 天后' }, `/rentals/${m.code}`, 'amber', 'due');
     }
   }
   const trips = await query(env, 'trips', [['date', 'EQUAL', today]]);
-  for (const t of trips) if (t.driver) await noteT(env, tpl, t.driver, 'due.trip', { 行程号: t.no, 行程标题: t.title, 地点数: (t.stops || []).length }, '/transport', 'blue', 'trip');
+  for (const t of trips) if (t.driver && ['planned', 'active'].includes(t.status)) await noteT(env, tpl, t.driver, 'due.trip', { 行程号: t.no, 行程标题: t.title, 地点数: (t.stops || []).length }, '/transport', 'blue', 'trip');
 
+  // 维修员各收自己的数量：派给他的，加上还没派工的（和「我的工作 · 要处理」一样算）
+  const people = (w: any): string[] => (w.assignees?.length ? w.assignees : w.assignee ? [w.assignee] : []);
+  const jobs = open.filter((w: any) => ['pending', 'repairing', 'waiting_parts'].includes(w.status));
+  for (const u of await query(env, 'users', [['active', 'EQUAL', true]])) {
+    if (u.role !== 'mechanic') continue;
+    const n = jobs.filter((w: any) => !people(w).length || people(w).includes(u.id)).length;
+    if (n) await noteT(env, tpl, u.id, 'due.digest', { 数量: n, 事项: '张工作表待维修' }, '/', 'blue', 'digest');
+  }
   const byRole: Record<string, number> = {
-    mechanic: open.filter((w: any) => ['pending', 'repairing'].includes(w.status)).length,
     clerk: open.filter((w: any) => ['repaired', 'clerk'].includes(w.status)).length,
     admin: open.filter((w: any) => w.status === 'review').length,
     warehouse: open.filter((w: any) => w.status === 'waiting_parts').length,
   };
-  const label: Record<string, string> = { mechanic: '张工作表待维修', clerk: '张工作表等你处理', admin: '张工作表等你检查', warehouse: '张工作表在等零件' };
+  const label: Record<string, string> = { clerk: '张工作表等你处理', admin: '张工作表等你检查', warehouse: '张工作表在等零件' };
   for (const [r, n] of Object.entries(byRole)) if (n) await noteT(env, tpl, `${r}@role`, 'due.digest', { 数量: n, 事项: label[r] }, '/', 'blue', 'digest');
 }
