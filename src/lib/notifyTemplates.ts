@@ -22,7 +22,7 @@ export const NOTIFY_SAMPLE: Record<string, string> = {
   原因: 'BRAKE STILL NOISY', 紧急标记: '（紧急）', 零件: 'BRAKE PAD（前）、OIL FILTER', 零件进度: '零件都备好了', 项目: 'HEAD LAMP',
   订单号: 'RO-2026-031', 机械代号: 'EX-07', 机械名称: 'KOBELCO SK200', 新代号: 'EX-08', 日期: '22/12', 时间: '09:00',
   起: '01/01/2027', 止: '31/01/2027', 计费: '月', 行程号: 'T-0012', 行程标题: 'DELIVERY TO SENAI', 地点数: '3', 开单提示: '在工作表开单',
-  验车地点: 'PUSPAKOM JOHOR BAHRU', 哪天: '明天', 保养方式: '派人到现场：SENAI SITE', 数量: '4', 事项: '张工作表待维修',
+  验车地点: 'PUSPAKOM JOHOR BAHRU', 天数: '8', 哪天: '明天', 保养方式: '派人到现场：SENAI SITE', 数量: '4', 事项: '张工作表待维修',
 };
 
 const W = ['工作表号', '车牌', '顾客', '车型'];
@@ -42,6 +42,8 @@ export const NOTIFY_DEFS: NotifyDef[] = [
   { key: 'rent.ship', group: '租赁', label: '检查完成，开单并安排运输', to: '文员', vars: ['订单号', '机械代号', '机械名称', '顾客', '日期'], title: '{订单号} 检查完成，请开单并安排运输', body: '{机械代号} 交给 {顾客} · {日期}' },
   { key: 'rent.renew', group: '租赁', label: '续租，请开单', to: '文员', vars: ['机械代号', '机械名称', '顾客', '起', '止', '计费'], title: '{机械代号} 续租，请开单', body: '{顾客} · {起} → {止} · 按{计费}' },
   { key: 'rent.swap', group: '租赁', label: '换机', to: '文员', vars: ['机械代号', '新代号', '顾客', '原因'], title: '{机械代号} 换机为 {新代号}', body: '{顾客} · {原因}' },
+  { key: 'rent.edit', group: '租赁', label: '租赁订单有修改', to: '文员、委派的维修员', vars: ['订单号', '机械代号', '机械名称', '顾客', '日期'], title: '{订单号} 租赁订单有修改', body: '{机械代号} · {顾客} · {日期} 起' },
+  { key: 'rent.cancel', group: '租赁', label: '租赁订单取消', to: '文员、货仓管理员、委派的维修员', vars: ['订单号', '机械代号', '顾客', '原因'], title: '{订单号} 租赁订单已取消', body: '{机械代号} · {顾客} · {原因}' },
   { key: 'insp.arrived', group: '验车', label: '车已送到厂', to: '货仓管理员', vars: ['车牌', '顾客', '日期'], title: '{车牌} 已送到厂，请开保养工作表', body: '{顾客} · {日期} 验车' },
   { key: 'insp.pass', group: '验车', label: '验车通过（给管理员）', to: '管理员', vars: ['车牌', '顾客', '操作的人'], title: '{车牌} 验车通过', body: '{顾客} · {操作的人}' },
   { key: 'insp.passInvoice', group: '验车', label: '验车通过，请开单', to: '文员', vars: ['车牌', '顾客', '开单提示'], title: '{车牌} 验车通过，请开单', body: '{顾客} · {开单提示}' },
@@ -53,9 +55,13 @@ export const NOTIFY_DEFS: NotifyDef[] = [
   { key: 'insp.tiLost', group: '验车', label: 'TrustInsure 没有办成', to: '文员', vars: ['车牌', '顾客', '原因'], title: '{车牌} TrustInsure 没有办成保险', body: '{顾客} · {原因}' },
   { key: 'trip.new', group: '运输', label: '新行程', to: '司机', vars: ['行程号', '行程标题', '日期', '时间', '地点数'], title: '新行程 {行程号}：{行程标题}', body: '{日期} {时间} · 点开看路线' },
   { key: 'trip.resend', group: '运输', label: '再次通知行程', to: '司机', vars: ['行程号', '行程标题', '日期', '时间', '地点数'], title: '行程 {行程号}：{行程标题}', body: '{日期} {时间} · {地点数} 个地点 · 点开看路线' },
+  { key: 'trip.edit', group: '运输', label: '行程有更改', to: '司机', vars: ['行程号', '行程标题', '日期', '时间', '地点数'], title: '行程有更改 {行程号}：{行程标题}', body: '{日期} {时间} · {地点数} 个地点 · 点开看路线' },
+  { key: 'trip.cancel', group: '运输', label: '行程取消或改派', to: '原本的司机', vars: ['行程号', '行程标题', '日期', '时间'], title: '不用去了：{行程号} {行程标题}', body: '{日期} {时间} · 行程已取消或改派给别人' },
   { key: 'due.insp', group: '每日提醒', label: '今天验车（早上 8 点）', to: '文员', vars: ['车牌', '顾客', '验车地点'], title: '今天验车：{车牌}', body: '{顾客} · {验车地点}' },
   { key: 'due.maint', group: '每日提醒', label: '每月保养（早上 8 点）', to: '所有维修员', vars: ['机械代号', '机械名称', '哪天', '保养方式'], title: '{机械代号} {哪天}要每月保养', body: '{保养方式}' },
   { key: 'due.rentEnd', group: '每日提醒', label: '租期快到（早上 8 点）', to: '文员', vars: ['机械代号', '顾客', '哪天'], title: '{机械代号} 租期{哪天}到期', body: '{顾客} · 可问顾客是否续租' },
+  { key: 'due.maintOver', group: '每日提醒', label: '保养已过期（第 1 天，之后每 7 天）', to: '所有维修员', vars: ['机械代号', '机械名称', '天数', '保养方式'], title: '{机械代号} 每月保养已过期 {天数} 天', body: '{保养方式}' },
+  { key: 'due.rentOver', group: '每日提醒', label: '租期已过期（第 1 天，之后每 7 天）', to: '文员', vars: ['机械代号', '顾客', '天数'], title: '{机械代号} 租期已过期 {天数} 天', body: '{顾客} · 请问顾客续租或归还' },
   { key: 'due.trip', group: '每日提醒', label: '今天的行程（早上 8 点）', to: '司机', vars: ['行程号', '行程标题', '地点数'], title: '今天的行程 {行程号}', body: '{地点数} 个地点 · 点开查看 Google Maps 路线' },
   { key: 'due.digest', group: '每日提醒', label: '早安摘要（早上 8 点）', to: '各角色', vars: ['数量', '事项'], title: '早安，今天有 {数量} {事项}', body: '点开看“我的工作”' },
 ];
@@ -93,7 +99,7 @@ const TAGS: Record<string, [string, string]> = {
   零件: ['Parts', 'Alat ganti'], 零件进度: ['Parts progress', 'Kemajuan alat ganti'], 项目: ['Item', 'Perkara'], 订单号: ['Rental no.', 'No. sewaan'],
   机械代号: ['Machine code', 'Kod mesin'], 机械名称: ['Machine name', 'Nama mesin'], 新代号: ['New code', 'Kod baharu'], 日期: ['Date', 'Tarikh'], 时间: ['Time', 'Masa'],
   起: ['From', 'Dari'], 止: ['To', 'Hingga'], 计费: ['Billing', 'Kadar bil'], 行程号: ['Trip no.', 'No. perjalanan'], 行程标题: ['Trip title', 'Tajuk perjalanan'],
-  地点数: ['Stops', 'Bilangan hentian'], 开单提示: ['Invoice note', 'Nota invois'], 验车地点: ['Inspection place', 'Tempat pemeriksaan'], 哪天: ['Day', 'Hari'],
+  天数: ['Days', 'Bilangan hari'], 地点数: ['Stops', 'Bilangan hentian'], 开单提示: ['Invoice note', 'Nota invois'], 验车地点: ['Inspection place', 'Tempat pemeriksaan'], 哪天: ['Day', 'Hari'],
   保养方式: ['Service place', 'Tempat servis'], 数量: ['Quantity', 'Kuantiti'], 事项: ['To-do', 'Tugasan'],
 };
 export const tagLabel = (v: string, lang: NotifyLang) => (lang === 'zh' ? v : TAGS[v]?.[lang === 'en' ? 0 : 1] || v);
@@ -119,6 +125,8 @@ const DEF_TEXT: Record<string, [string, string, string, string]> = {
   "rent.needWs": ["{订单号} needs a pre-rental check job sheet", "{机械代号} {机械名称}", "{订单号} perlu helaian kerja pemeriksaan sebelum sewa", "{机械代号} {机械名称}"],
   "rent.ship": ["{订单号} checked, please invoice and arrange transport", "{机械代号} for {顾客} · {日期}", "{订单号} siap diperiksa, sila buat invois dan atur pengangkutan", "{机械代号} untuk {顾客} · {日期}"],
   "rent.renew": ["{机械代号} rental renewed, please invoice", "{顾客} · {起} → {止} · Billing: {计费}", "Sewaan {机械代号} disambung, sila buat invois", "{顾客} · {起} → {止} · Kadar bil: {计费}"],
+  "rent.edit": ["{订单号} rental order changed", "{机械代号} · {顾客} · from {日期}", "Pesanan sewa {订单号} diubah", "{机械代号} · {顾客} · mulai {日期}"],
+  "rent.cancel": ["{订单号} rental order cancelled", "{机械代号} · {顾客} · {原因}", "Pesanan sewa {订单号} dibatalkan", "{机械代号} · {顾客} · {原因}"],
   "rent.swap": ["{机械代号} swapped for {新代号}", "{顾客} · {原因}", "{机械代号} ditukar kepada {新代号}", "{顾客} · {原因}"],
   "insp.arrived": ["{车牌} is in the workshop, please open a service job sheet", "{顾客} · Inspection {日期}", "{车牌} sudah sampai di bengkel, sila buka helaian kerja servis", "{顾客} · Pemeriksaan {日期}"],
   "insp.pass": ["{车牌} passed inspection", "{顾客} · {操作的人}", "{车牌} lulus pemeriksaan", "{顾客} · {操作的人}"],
@@ -130,10 +138,14 @@ const DEF_TEXT: Record<string, [string, string, string, string]> = {
   "insp.tiNoTax": ["{车牌} insurance renewed, road tax not done yet", "{顾客} · Please check the road tax with TrustInsure", "Insurans {车牌} sudah diperbaharui, cukai jalan belum", "{顾客} · Sila semak cukai jalan dengan TrustInsure"],
   "insp.tiLost": ["{车牌} insurance not done by TrustInsure", "{顾客} · {原因}", "Insurans {车牌} tidak diuruskan oleh TrustInsure", "{顾客} · {原因}"],
   "trip.new": ["New trip {行程号}: {行程标题}", "{日期} {时间} · Tap to see the route", "Perjalanan baharu {行程号}: {行程标题}", "{日期} {时间} · Tekan untuk lihat laluan"],
+  "trip.edit": ["Trip changed {行程号}: {行程标题}", "{日期} {时间} · Stops: {地点数} · Tap to see the route", "Perjalanan diubah {行程号}: {行程标题}", "{日期} {时间} · Hentian: {地点数} · Tekan untuk lihat laluan"],
+  "trip.cancel": ["No need to go: {行程号} {行程标题}", "{日期} {时间} · Trip cancelled or given to someone else", "Tidak perlu pergi: {行程号} {行程标题}", "{日期} {时间} · Perjalanan dibatalkan atau diberi kepada orang lain"],
   "trip.resend": ["Trip {行程号}: {行程标题}", "{日期} {时间} · Stops: {地点数} · Tap to see the route", "Perjalanan {行程号}: {行程标题}", "{日期} {时间} · Hentian: {地点数} · Tekan untuk lihat laluan"],
   "due.insp": ["Inspection today: {车牌}", "{顾客} · {验车地点}", "Pemeriksaan hari ini: {车牌}", "{顾客} · {验车地点}"],
   "due.maint": ["{机械代号} monthly service: {哪天}", "{保养方式}", "{机械代号} servis bulanan: {哪天}", "{保养方式}"],
   "due.rentEnd": ["{机械代号} rental ends: {哪天}", "{顾客} · Ask if the customer wants to renew", "Sewaan {机械代号} tamat: {哪天}", "{顾客} · Tanya pelanggan sama ada mahu sambung sewa"],
+  "due.maintOver": ["{机械代号} monthly service overdue (days: {天数})", "{保养方式}", "{机械代号} servis bulanan lewat (hari: {天数})", "{保养方式}"],
+  "due.rentOver": ["{机械代号} rental overdue (days: {天数})", "{顾客} · Ask the customer to renew or return it", "Sewaan {机械代号} lewat tamat (hari: {天数})", "{顾客} · Tanya pelanggan sama ada mahu sambung atau pulangkan"],
   "due.trip": ["Today's trip {行程号}", "Stops: {地点数} · Tap for the Google Maps route", "Perjalanan hari ini {行程号}", "Hentian: {地点数} · Tekan untuk laluan Google Maps"],
   "due.digest": ["Good morning, today: {数量} {事项}", "Tap to see “My work”", "Selamat pagi, hari ini: {数量} {事项}", "Tekan untuk lihat “Kerja saya”"],
 };
