@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { urgentFirst, waitingCheck } from '../lib/actions';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { WsSheet } from '../components/WsSheet';
 import { useWsSort, WsRows } from '../components/WsRows';
@@ -9,13 +9,13 @@ import { Dot, Rows } from '../components/Rows';
 import { Sheet } from '../components/Sheet';
 import { useMyNotifications, useOpenWorksheets } from '../components/Layout';
 import { Empty, Loading, Pill, useUi } from '../components/ui';
-import { PAGE_SIZE, Pager, useIsPhone } from '../components/glass';
+import { NoMatch, PAGE_SIZE, Pager, useIsPhone } from '../components/glass';
+import { useListFilter } from '../lib/useListFilter';
+import { useTodos, type Todo } from '../lib/todos';
+import { friendlyError } from '../lib/friendlyError';
+import { myMonth, qMonthClosed } from '../lib/queries';
 import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
-import { NOTIFY_DAYS, type FleetCar } from '../lib/fleet';
-import { qFleetDue, qInspActive } from '../lib/queries';
-import { expiryLeft, failedBefore, renewOnly, stageLabel, stageOf } from '../lib/inspection';
-import { dueCars } from '../lib/fleet';
 import { enablePush } from '../lib/notify';
 import { noteText } from '../lib/notifyTemplates';
 import { getPrefs } from '../lib/prefs';
@@ -23,39 +23,21 @@ import { store, useCollection, useCount } from '../lib/store';
 import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type AppNotification, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
 import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today, inShopDays } from '../lib/utils';
 
-/* 验车：顾客给了日期、还没在 PUSPAKOM 预约好的车（CLERK 要去网站预约） */
-const toBook = (list: Inspection[]): Todo[] => list.filter((i) => stageOf(i) === 'book' && !!i.wantDate).map((i) => ({
-  tone: 'amber', tag: 'PUSPAKOM 预约', title: `${i.plate} · ${i.customer}`, sub: `顾客要 ${fmtMD(i.wantDate)}${failedBefore(i) ? '复验' : '验车'} · 到 GiCheck 网站预约，预约好了记录日期`, cta: '去预约', href: `/inspections/${i.id}`,
-}));
-
-interface Todo { tone: Tone; tag: string; title: string; sub: string; cta: string; href: string; wsId?: string }
-
 export default function Home() {
-  const [filtOpen, setFiltOpen] = useState(false);
   const { staff, role, statuses, general, fields, can } = useApp();
   const { toast } = useUi();
   const open = useOpenWorksheets();
-  // only what the home page shows: inspections still in progress, roster vehicles due soon
-  const insp = useCollection<Inspection>('inspections', qInspActive);
-  const inspAll = insp;
-  const fleet = useCollection<FleetCar>(can('inspection.edit') ? 'inspFleet' : null, qFleetDue(NOTIFY_DAYS));
-  const orders = useCollection<RentalOrder>('rentalOrders', { where: [['step', '<=', 3]] });
-  const trips = useCollection<Trip>('trips', { where: [['date', '==', today()]] });
-  const machines = useCollection<Machine>('machines', { where: [['status', '==', 'rented']] });
   const { rows: notes, unread } = useMyNotifications();
   const [pushMsg, setPushMsg] = useState('');
   // charts: this week's closed worksheets, and a count per month (counting is ~1 read, not 1 per worksheet)
   const t00 = today();
   const mondayD = (() => { const d = new Date(t00); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10); })();
   const closedWs = useCollection<Worksheet>('worksheets', { where: [['status', '==', 'closed'], ['statusSince', '>=', mondayD]] });
-  const monthStarts = Array.from({ length: 13 }, (_, i) => { const d = new Date(t00.slice(0, 7) + '-01'); d.setMonth(d.getMonth() - 11 + i); return d.toISOString().slice(0, 7); });
-  const monthCounts = monthStarts.slice(0, 12).map((m, i) => useCount('worksheets', { where: [['status', '==', 'closed'], ['statusSince', '>=', m], ['statusSince', '<', monthStarts[i + 1]]] })); // eslint-disable-line react-hooks/rules-of-hooks
+  const monthStarts = Array.from({ length: 12 }, (_, i) => { const d = new Date(myMonth() + '-01'); d.setMonth(d.getMonth() - 11 + i); return d.toISOString().slice(0, 7); }); // 最后一个是本月
+  const monthCounts = monthStarts.map((m) => useCount('worksheets', qMonthClosed(m))); // eslint-disable-line react-hooks/rules-of-hooks
   const [scope, setScope] = useState<'all' | 'mine' | 'parts'>('all');
   const [tab, setTab] = useBackState<'todo' | 'ws' | 'notes' | null>('home.tab', null);
-  const [typeF, setTypeF] = useState('');
-  const [whoF, setWhoF] = useState('');
-  const [stF, setStF] = useState('');
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useBackState('home.page', 0);
   const phone = useIsPhone();
   const wsSort = useWsSort('home-ws');
   const todoSort = useSort<Todo & { id: string }>('home-todo', [
@@ -72,68 +54,16 @@ export default function Home() {
   const [selTodo, setSelTodo] = useState<Todo | null>(null);
   const [selNote, setSelNote] = useState<string | null>(null);
 
-  useEffect(() => { const h = () => { if (location.hash === '#notifications') { setTab('notes'); setTimeout(() => document.getElementById('worklist')?.scrollIntoView({ behavior: 'smooth' }), 50); } }; h(); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
+  // 右上角铃铛：切到「通知」并捲到列表。每按一次都是新的一格浏览记录；从别页返回的（已经记住分页）就不要再切
+  const loc = useLocation();
+  useEffect(() => {
+    if (loc.hash !== '#notifications' || (window.history.state?.ui || {})['home.tab'] !== undefined) return;
+    setTab('notes');
+    const t = setTimeout(() => document.getElementById('worklist')?.scrollIntoView({ behavior: 'smooth' }), 50);
+    return () => clearTimeout(t);
+  }, [loc.key, loc.hash, setTab]);
 
-  const data = useMemo(() => {
-    if (!open || !insp || !orders || !trips || !machines) return null;
-    const t0 = today();
-    const st = (k: string) => statusOf(statuses, k);
-    const ws = (w: Worksheet, cta: string, tone: Tone = 'blue', tag?: string): Todo => ({
-      tone, tag: tag || st(w.status).label, title: `${w.no} · ${w.plate || w.model || ''}`,
-      sub: `${w.customer || ''} · ${st(w.status).label} · 进厂第 ${inShopDays(w, fields)} 天${w.waitingParts ? ' · 有零件待料' : ''}`, cta, href: `/worksheets/${w.id}`, wsId: w.id,
-    });
-    const todos: Todo[] = [];
-    const stats: { n: string; label: string; tone?: 'amber' | 'red'; href?: string }[] = [];
-    const inspToday = insp.filter((i) => i.date === t0 && ['service', 'inspect'].includes(stageOf(i)));
-    const myTrips = trips.filter((x) => x.status !== 'done' && (x.driver === staff!.id || role === 'admin' || role === 'clerk'));
-    if (role === 'mechanic') {
-      const mine = open.filter((w) => ['pending', 'repairing', 'waiting_parts'].includes(w.status) && (!assigneesOf(w).length || isAssignedTo(w, staff!.id)));
-      mine.sort((a, b) => (a.status === 'repairing' ? -1 : 1) - (b.status === 'repairing' ? -1 : 1));
-      const soon = insp.filter((i) => i.date && daysBetween(t0, i.date) <= 1 && mine.some((w) => w.id === i.worksheetId));
-      soon.forEach((i) => { const w = mine.find((x) => x.id === i.worksheetId)!; todos.push({ ...ws(w, '继续维修', 'amber', '注意'), sub: `${fmtMD(i.date)} 验车，要在之前完成` }); });
-      mine.filter((w) => !soon.some((i) => i.worksheetId === w.id)).forEach((w) => todos.push(ws(w, w.status === 'pending' ? '开始维修' : '继续维修', 'blue')));
-      myTrips.filter((x) => x.driver === staff!.id).forEach((x) => todos.push({ tone: 'blue', tag: '行程', title: `${x.no} · ${x.title}`, sub: `${x.stops.length} 个地点 · ${x.vehicle || ''}`, cta: '打开路线', href: '/transport' }));
-      stats.push({ n: `${mine.length} 张`, label: '我负责的工作表' }, { n: `${soon.length} 张`, label: '明天前要验车', tone: soon.length ? 'amber' : undefined }, { n: `${myTrips.filter((x) => x.driver === staff!.id).length} 趟`, label: '今天的运输行程', href: '/transport' });
-    } else if (role === 'warehouse') {
-      // worksheets with parts still to come: the warehouse marks them 已领料 when they arrive
-      const waiting = open.filter((w) => w.status === 'waiting_parts' || (w.waitingParts || 0) > 0);
-      // the service worksheet is opened on the day the car comes in (a retest car is already here)
-      // after a failed test the repair starts while the retest is being booked (stage 'book')
-      const unbooked = insp.filter((i) => !i.worksheetId && ((stageOf(i) === 'service' && (!!i.receivedAt || failedBefore(i))) || (stageOf(i) === 'book' && failedBefore(i))));
-      const pre = orders.filter((o) => o.step === 1 && !o.worksheetId);
-      pre.forEach((o) => todos.push({ tone: 'amber', tag: '新', title: `${o.machineCode} 出租前检查`, sub: `${o.no} · ${o.client} · 需要开工作表`, cta: '新建工作表', href: `/worksheets/new?rental=${o.id}` }));
-      unbooked.forEach((i) => todos.push({ tone: 'amber', tag: '验车', title: `${i.plate} · ${i.customer}`, sub: failedBefore(i) ? `验车不通过，要进一步维修${i.date ? ` · ${fmtMD(i.date)} 复验` : ' · 复验日期待预约'}` : `车已送到厂 · ${fmtMD(i.date)} 验车`, cta: `开${failedBefore(i) ? '维修' : '保养'}工作表`, href: `/worksheets/new?inspection=${i.id}` }));
-      waiting.forEach((w) => todos.push(ws(w, '查看待料零件', 'amber', '待料')));
-      // 待维修的单货仓也可以帮忙按「开始维修」
-      open.filter((w) => w.status === 'pending').forEach((w) => todos.push(ws(w, '开始维修', 'blue')));
-      if (can('ws.check')) open.filter(waitingCheck).forEach((w) => todos.push(ws(w, '检查工作表', 'amber', '待检查')));
-      stats.push({ n: `${pre.length + unbooked.length} 辆`, label: '等建工作表', tone: pre.length + unbooked.length ? 'amber' : undefined }, { n: `${waiting.reduce((a, w) => a + (w.waitingParts || 0), 0)} 项`, label: '待料零件', tone: waiting.length ? 'amber' : undefined }, { n: `${open.length} 张`, label: '进行中的工作表', href: can('board.view') ? '/board' : '/worksheets' });
-    } else if (role === 'clerk') {
-      // 维修完成的要等管理员或货仓管理员确认检查完毕，才轮到文员开单
-      const mine = open.filter((w) => w.status === 'clerk' || (w.status === 'repaired' && !waitingCheck(w)));
-      inspToday.forEach((i) => todos.push({ tone: 'amber', tag: '今天验车', title: `${i.plate} · ${i.customer}`, sub: stageLabel(i), cta: '打开验车', href: `/inspections/${i.id}` }));
-      todos.push(...toBook(insp));
-      dueCars(fleet || [], insp || []).forEach((c) => { const d = daysBetween(t0, c.expiry); todos.push({ tone: d < 0 ? 'red' : 'amber', tag: '验车到期', title: `${c.plate} · ${c.customer}`, sub: `${fmtMD(c.expiry)} ${d < 0 ? `已过期 ${-d} 天` : `到期，还有 ${d} 天`} · WhatsApp 通知顾客来保养 / 验车`, cta: '通知顾客', href: '/inspections?view=fleet' }); });
-      insp.filter((i) => stageOf(i) === 'notify' && (expiryLeft(i) ?? 999) <= NOTIFY_DAYS).forEach((i) => todos.push({ tone: 'amber', tag: '验车到期', title: `${i.plate} · ${i.customer}`, sub: `${fmtMD(i.expiry)} 到期 · 用 WhatsApp 通知顾客`, cta: '通知顾客', href: `/inspections/${i.id}` }));
-      insp.filter((i) => ['renew', 'invoice'].includes(stageOf(i))).forEach((i) => todos.push({ tone: stageOf(i) === 'invoice' ? 'amber' : 'blue', tag: renewOnly(i) ? '保险 / 路税' : '验车通过', title: `${i.plate} · ${i.customer}`, sub: stageLabel(i), cta: '处理', href: `/inspections/${i.id}` }));
-      mine.forEach((w) => todos.push(ws(w, '处理工作表', w.status === 'repaired' ? 'amber' : 'blue')));
-      orders.filter((o) => o.step === 2).forEach((o) => todos.push({ tone: 'blue', tag: '租赁', title: `${o.no} · ${o.machineCode} 交机`, sub: `${o.client} · ${fmtMD(o.start)} 交机 · 开单并安排运输`, cta: '处理订单', href: `/rentals/${o.machineCode}` }));
-      const ending = machines.filter((m) => m.status === 'rented' && m.rentEnd && daysBetween(t0, m.rentEnd) <= 7 && daysBetween(t0, m.rentEnd) >= 0);
-      ending.forEach((m) => todos.push({ tone: 'amber', tag: '到期', title: `${m.code} 租期 ${fmtMD(m.rentEnd)} 到期`, sub: `${m.client} · 可问顾客是否续租`, cta: '续租', href: `/rentals/${m.code}` }));
-      stats.push({ n: `${mine.length} 张`, label: '维修完成，等你处理', tone: mine.length ? 'amber' : undefined }, { n: `${inspToday.length} 辆`, label: '今天验车', tone: inspToday.length ? 'amber' : undefined, href: '/inspections' }, { n: `${orders.filter((o) => o.step === 2).length} 单`, label: '待安排运输', href: '/rentals' });
-    } else {
-      const toReview = open.filter((w) => w.status === 'review');
-      toReview.forEach((w) => todos.push(ws(w, '开始检查', 'amber')));
-      open.filter(waitingCheck).forEach((w) => todos.push(ws(w, '检查工作表', 'amber', '待检查')));
-      // worksheets an admin took on themselves sit in their list like a mechanic's
-      open.filter((w) => ['pending', 'repairing', 'waiting_parts'].includes(w.status) && isAssignedTo(w, staff!.id)).forEach((w) => todos.push(ws(w, w.status === 'pending' ? '开始维修' : '继续维修', w.urgent ? 'red' : 'blue')));
-      dueCars(fleet || [], insp || []).forEach((c) => { const d = daysBetween(t0, c.expiry); todos.push({ tone: d < 0 ? 'red' : 'amber', tag: '验车到期', title: `${c.plate} · ${c.customer}`, sub: `${fmtMD(c.expiry)} ${d < 0 ? `已过期 ${-d} 天` : `到期，还有 ${d} 天`} · WhatsApp 通知顾客来保养 / 验车`, cta: '通知顾客', href: '/inspections?view=fleet' }); });
-      todos.push(...toBook(insp));
-      orders.filter((o) => o.step === 1 && !o.mechanic).forEach((o) => todos.push({ tone: 'blue', tag: '订单', title: `${o.no} · ${o.client}`, sub: '还没委派维修员', cta: '委派', href: `/rentals/${o.machineCode}` }));
-      stats.push({ n: `${toReview.length} 张`, label: '等你检查', tone: toReview.length ? 'amber' : undefined }, { n: `${open.filter((w) => (w.waitingParts || 0) > 0).length} 张`, label: '有零件待料', tone: open.some((w) => (w.waitingParts || 0) > 0) ? 'amber' : undefined, href: can('board.view') ? '/board' : '/worksheets' }, { n: `${open.length} 张`, label: '进行中的工作表', href: can('board.view') ? '/board' : '/worksheets' });
-    }
-    return { todos, stats, summary: todos.length ? `有 ${todos.length} 件事要处理` : '目前没有待处理的事' };
-  }, [open, insp, fleet, orders, trips, machines, role, staff, statuses, fields, can]);
+  const data = useTodos();
 
   const markAll = async () => {
     await Promise.all(unread.map((n) => store.update(`notifications/${n.id}`, { readBy: [...(n.readBy || []), staff!.id] })));
@@ -165,14 +95,24 @@ export default function Home() {
   const todos = data?.todos || [];
   const curTab = tab ?? 'ws';
   const people = [...new Set(ws.flatMap((w) => (w.assigneeName || '').split('、')).filter(Boolean))];
-  const list = scoped.filter((w) => (!typeF || wsTypesOf(w).includes(typeF as any)) && (!whoF || (w.assigneeName || '').split('、').includes(whoF)) && (!stF || w.status === stF))
-    .sort((a, b) => (a.statusSince > b.statusSince ? 1 : -1));
+  const types = [...new Set(ws.flatMap((w) => wsTypesOf(w)))];
+  // 筛选：手机按「筛选」打开面板，电脑用上方的下拉；两边是同一份条件
+  const wsF = useListFilter<Worksheet>('home-ws', wsSort, [
+    { k: 'status', l: '状态', opts: statuses.filter((x) => x.key !== 'closed').map((x) => ({ v: x.key, l: x.label })), test: (w, v) => w.status === v },
+    { k: 'type', l: '类型', opts: types.map((t) => ({ v: t, l: wsTypeLabel(t) })), test: (w, v) => wsTypesOf(w).includes(v as any) },
+    { k: 'who', l: '维修员', opts: people.map((p) => ({ v: p, l: p })), test: (w, v) => (w.assigneeName || '').split('、').includes(v) },
+  ], () => setPage(0));
+  const todoF = useListFilter<Todo & { id: string }>('home-todo', todoSort, []);
+  const noteF = useListFilter<AppNotification>('home-notes', noteSort, []);
+  const pickF = (k: string) => ({ value: wsF.sel[k]?.length === 1 ? wsF.sel[k][0] : '', onChange: (e: { target: { value: string } }) => wsF.setGroup(k, e.target.value ? [e.target.value] : []) });
+  const byAge = [...scoped].sort((a, b) => (a.statusSince > b.statusSince ? 1 : -1));
+  const list = wsF.filter(byAge);
   const PER = PAGE_SIZE;
   const pages = Math.max(1, Math.ceil(list.length / PER));
   const pg = Math.min(page, pages - 1);
   const sortedWs = wsSort.apply(urgentFirst(list));
   const shown = sortedWs.slice(pg * PER, pg * PER + PER);
-  const types = [...new Set(ws.flatMap((w) => wsTypesOf(w)))];
+  const todoRows = todos.map((t, i) => ({ ...t, id: `${i}|${t.title}` }));
 
   return (
     <>
@@ -239,21 +179,19 @@ export default function Home() {
       </section>
 
       <section className="darkzone" id="worklist" aria-label="工作列表">
-        <div className={`dzbar ${filtOpen ? 'open' : ''}`}>
-          <button className="fpill dzfilt" type="button" aria-expanded={filtOpen} onClick={() => setFiltOpen(!filtOpen)}><Icon name="sort" size={15} />{filtOpen ? '收起筛选' : '筛选与排序'}</button>
+        <div className="dzbar">
           <div className="dseg" role="tablist">
             <button type="button" role="tab" aria-selected={curTab === 'todo'} className={curTab === 'todo' ? 'on' : ''} onClick={() => setTab('todo')}>要处理 <span className="num">{todos.length}</span></button>
             <button type="button" role="tab" aria-selected={curTab === 'ws'} className={curTab === 'ws' ? 'on' : ''} onClick={() => setTab('ws')}>工作表 <span className="num">{list.length}</span></button>
             <button type="button" role="tab" aria-selected={curTab === 'notes'} className={curTab === 'notes' ? 'on' : ''} onClick={() => setTab('notes')}>通知{unread.length ? <span className="num red">{unread.length}</span> : null}</button>
           </div>
-          {curTab === 'ws' && <>
-            <label className="fpill"><span className="sr">类型</span><select value={typeF} onChange={(e) => { setTypeF(e.target.value); setPage(0); }}><option value="">全部类型</option>{types.map((t) => <option key={t} value={t}>{wsTypeLabel(t)}</option>)}</select><Icon name="chev" size={14} /></label>
-            <label className="fpill"><span className="sr">维修员</span><select value={whoF} onChange={(e) => { setWhoF(e.target.value); setPage(0); }}><option value="">维修员：全部</option>{people.map((p) => <option key={p} value={p}>{p}</option>)}</select><Icon name="chev" size={14} /></label>
-            <label className="fpill"><span className="sr">状态</span><select value={stF} onChange={(e) => { setStF(e.target.value); setPage(0); }}><option value="">状态：进行中</option>{statuses.filter((x) => x.key !== 'closed').map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select><Icon name="chev" size={14} /></label>
+          {phone && (curTab === 'ws' ? wsF.button(open ? byAge : null) : curTab === 'todo' ? todoF.button(data ? todoRows : null) : noteF.button(notes || null))}
+          {curTab === 'ws' && !phone && <>
+            <label className="fpill"><span className="sr">类型</span><select {...pickF('type')}><option value="">全部类型</option>{types.map((t) => <option key={t} value={t}>{wsTypeLabel(t)}</option>)}</select><Icon name="chev" size={14} /></label>
+            <label className="fpill"><span className="sr">维修员</span><select {...pickF('who')}><option value="">维修员：全部</option>{people.map((p) => <option key={p} value={p}>{p}</option>)}</select><Icon name="chev" size={14} /></label>
+            <label className="fpill"><span className="sr">状态</span><select {...pickF('status')}><option value="">状态：进行中</option>{statuses.filter((x) => x.key !== 'closed').map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select><Icon name="chev" size={14} /></label>
           </>}
-          {curTab === 'ws' && wsSort.pill}
-          {curTab === 'todo' && todoSort.pill}
-          {curTab === 'notes' && noteSort.pill}
+          {!phone && (curTab === 'ws' ? wsSort.pill : curTab === 'todo' ? todoSort.pill : noteSort.pill)}
           {curTab === 'notes' && unread.length > 0 && <button className="fpill" type="button" onClick={markAll}>全部标为已读</button>}
           {curTab === 'ws' && pages > 1 && !phone && (
             <div className="pager">
@@ -262,10 +200,11 @@ export default function Home() {
               <button className="dbtn" type="button" aria-label="下一页" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}><Icon name="right" /></button>
             </div>
           )}
+          {phone && (curTab === 'ws' ? wsF.chips : curTab === 'todo' ? todoF.chips : noteF.chips)}
         </div>
 
         {curTab === 'todo' && (!data ? <Loading /> : todos.length === 0 ? <p className="kd" style={{ margin: 0 }}>都处理完了，新的工作会在这里出现，也会弹窗通知你。</p> : (
-          <Rows rows={todoSort.apply(todos.map((t, i) => ({ ...t, id: `${i}|${t.title}` })))} label="要处理" sort={todoSort.sort} onSort={todoSort.choose} onOpen={(t) => (t.wsId && (open || []).some((w) => w.id === t.wsId) ? setSelId(t.wsId) : setSelTodo(t))}
+          <Rows rows={todoSort.apply(todoRows)} label="要处理" sort={todoSort.sort} onSort={todoSort.choose} onOpen={(t) => (t.wsId && (open || []).some((w) => w.id === t.wsId) ? setSelId(t.wsId) : setSelTodo(t))}
             tone={(t) => (t.tone === 'red' ? 'late' : '')}
             cols={[
               { h: '类别', w: '120px', m: 'side', sk: 'tag', c: (t) => <Pill tone={t.tone}>{t.tag}</Pill> },
@@ -275,7 +214,9 @@ export default function Home() {
             ]} />
         ))}
 
-        {curTab === 'ws' && (!open ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的工作表</p> : (
+        {curTab === 'ws' && (!open ? <Loading /> : shown.length === 0 ? <NoMatch filtered={wsF.filtered} text={wsF.filtered ? '没有符合筛选的工作表' : scope === 'mine' ? '没有你负责的工作表' : scope === 'parts' ? '没有待料的工作表' : '没有进行中的工作表'} onClear={wsF.clear}>
+            {scope !== 'all' && <button className="dbtn wide" type="button" onClick={() => { setScope('all'); setPage(0); }}>看全部工作表</button>}
+          </NoMatch> : (
           <><WsRows rows={shown} sort={wsSort.sort} onSort={(k) => { wsSort.choose(k); setPage(0); }} />{phone && <Pager page={pg} pages={pages} onChange={setPage} bottom />}</>
         ))}
 
@@ -292,7 +233,7 @@ export default function Home() {
             )}
             <div className="pushbar">
               <span className="col" style={{ gap: 2, minWidth: 0 }}><b>弹窗通知与提示音</b><span className="kd">在这台手机或电脑上接收弹窗通知和提示音</span>{pushMsg && <span className="kd">{pushMsg}</span>}</span>
-              <button className="btn ghost sm" type="button" onClick={async () => setPushMsg(await enablePush(staff!.id).catch((e) => e.message))}><Icon name="bell" />开启弹窗通知</button>
+              <button className="btn ghost sm" type="button" onClick={async () => setPushMsg(await enablePush(staff!.id).catch((e) => friendlyError(e, '没有开启成功，请再试一次')))}><Icon name="bell" />开启弹窗通知</button>
             </div>
           </div>
         )}

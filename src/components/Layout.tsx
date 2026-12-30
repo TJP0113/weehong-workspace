@@ -8,9 +8,9 @@ import { noteText } from '../lib/notifyTemplates';
 import { playSound, usePrefs } from '../lib/prefs';
 import { useCollection } from '../lib/store';
 import type { AppNotification, Inspection, Trip, Worksheet } from '../lib/types';
-import { waitingCheck } from '../lib/actions';
-import { assigneesOf, isAssignedTo, roleLabel } from '../lib/types';
-import { daysSince, initial, statusOf, today } from '../lib/utils';
+import { useTodos } from '../lib/todos';
+import { roleLabel } from '../lib/types';
+import { initial, today } from '../lib/utils';
 import { Icon } from './Icon';
 import { useSlider } from './motion';
 import { UpdateNotice } from './UpdateNotice';
@@ -35,7 +35,7 @@ export function useOpenWorksheets() {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { staff, role, statuses, general, signOut, can } = useApp();
+  const { staff, role, general, signOut, can } = useApp();
   const [prefs] = usePrefs();
   const nav = useNavigate();
   const { toast } = useUi();
@@ -52,23 +52,18 @@ export function Layout({ children }: { children: ReactNode }) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     nav.scrollTo({ left: a.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2, behavior: reduce ? 'auto' : 'smooth' });
   }, [loc.pathname, slide.ref]);
-  const open = useOpenWorksheets();
   const insp = useCollection<Inspection>('inspections', { where: [['date', '==', today()]] });
   const trips = useCollection<Trip>('trips', { where: [['date', '==', today()]] });
   const { rows: noteRows, unread } = useMyNotifications();
 
-  const counts = useMemo(() => {
-    const ws = open || [];
-    const mine = ws.filter((w) => (statusOf(statuses, w.status).owner === role && (role !== 'mechanic' || !assigneesOf(w).length || isAssignedTo(w, staff?.id)) && !(role === 'clerk' && waitingCheck(w)))
-      || (waitingCheck(w) && role !== 'clerk' && can('ws.check'))
-      || (role === 'admin' && statusOf(statuses, w.status).owner === 'mechanic' && isAssignedTo(w, staff?.id))).length;
-    return {
-      home: mine,
-      board: 0,
-      insp: (insp || []).filter((i) => i.result === 'booked').length,
-      route: (trips || []).filter((x) => x.status !== 'done').length,
-    };
-  }, [open, insp, trips, role, statuses, staff?.id, can]);
+  // 「我的工作」的红点 = 首页「要处理」的件数（同一份清单）
+  const todo = useTodos();
+  const counts = useMemo(() => ({
+    home: todo?.todos.length || 0,
+    board: 0,
+    insp: (insp || []).filter((i) => i.result === 'booked').length,
+    route: (trips || []).filter((x) => x.status !== 'done').length,
+  }), [todo, insp, trips]);
 
   // sound + toast when a new notification arrives while the system is open
   const seen = useRef<number | null>(null);
