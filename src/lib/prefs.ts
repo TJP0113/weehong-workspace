@@ -17,7 +17,7 @@ export const NOTIFY_KINDS = [
   { key: 'digest', label: '每天早上的待办摘要' },
 ];
 const KEY = 'weehong-prefs';
-const DEF: Prefs = { theme: 'glass', large: false, lang: 'zh', sound: 'dingdong', notify: { mine: true, overdue: true, due: true, trip: true, digest: false } };
+const DEF: Prefs = { theme: 'glass', large: false, lang: 'en', sound: 'dingdong', notify: { mine: true, overdue: true, due: true, trip: true, digest: false } };
 
 let current: Prefs = DEF;
 try {

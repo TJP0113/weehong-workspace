@@ -197,7 +197,7 @@ export function setTranslateLang(l: string) {
 export function startAutoTranslate() {
   if (started) return;
   started = true;
-  lang = (getPrefs().lang as Lang) || 'zh';
+  lang = (getPrefs().lang as Lang) || 'en';
   const pending = new Set<Element>();
   let scheduled = false;
   const run = () => {
