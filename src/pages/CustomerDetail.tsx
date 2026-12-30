@@ -8,7 +8,8 @@ import { DarkZone, DSeg, GlassStat } from '../components/glass';
 import { Icon } from '../components/Icon';
 import { CopyBtn } from '../components/CopyBtn';
 import { Dot, Rows } from '../components/Rows';
-import { Empty, Loading, Modal, useUi } from '../components/ui';
+import { ActButton, Empty, Loading, Modal, useUi } from '../components/ui';
+import { leaveOverlays } from '../lib/overlays';
 import { useWsSort, WsRows } from '../components/WsRows';
 import { useApp } from '../lib/app';
 import { customerPhone, findCustomer } from '../lib/customers';
@@ -119,8 +120,8 @@ export default function CustomerDetail() {
   return (
     <>
       {editing && <WalkinEditDialog name={name} names={names} walkin={walkin || null} cust={cust} onClose={() => setEditing(false)}
-        onRenamed={(to) => { setEditing(false); nav(customerHref(to), { replace: true }); }}
-        onDeleted={() => { setEditing(false); nav('/customers', { replace: true }); }} />}
+        onRenamed={async (to) => { setEditing(false); await leaveOverlays(); nav(customerHref(to), { replace: true }); }}
+        onDeleted={async () => { setEditing(false); await leaveOverlays(); nav('/customers', { replace: true }); }} />}
       <div className="wshead">
         <BackButton fallback="/customers" />
         <span className="gchip">顾客</span>
@@ -226,9 +227,9 @@ function PhoneButton({ c }: { c: Customer }) {
         <Modal title="WhatsApp 电话" sub="只存在本系统，不会改动 AutoCount。留空就用 AutoCount 的电话。" onClose={() => setOpen(false)}>
           <div className="field"><label htmlFor="cp-ph">WhatsApp 电话</label><input id="cp-ph" className="input" inputMode="tel" autoFocus value={v} onChange={(e) => setV(e.target.value)} placeholder={c.phone || '例如：012-345 6789'} /></div>
           {c.phoneOwnBy && <span className="small muted">上次由 {c.phoneOwnBy} 在 {fmtDate(c.phoneOwnAt)} 修改</span>}
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+          <div className="dlgfoot">
             <button className="btn ghost" type="button" onClick={() => setOpen(false)}>取消</button>
-            <button className="btn" type="button" disabled={v.trim().length > 0 && v.replace(/\D/g, '').length < 9} onClick={() => save(v)}>保存</button>
+            <ActButton className="btn" disabled={v.trim().length > 0 && v.replace(/\D/g, '').length < 9} onClick={() => save(v)}>保存</ActButton>
           </div>
         </Modal>
       )}
