@@ -30,9 +30,13 @@ export async function serviceToken(env: Env): Promise<string> {
 /* ---------- verify the app user's Firebase ID token ---------- */
 const JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 export async function verifyIdToken(env: Env, token: string): Promise<string> {
-  const { payload } = await jwtVerify(token, JWKS, { issuer: `https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`, audience: env.FIREBASE_PROJECT_ID });
+  const { payload } = await jwtVerify(token, JWKS, { issuer: `https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`, audience: env.FIREBASE_PROJECT_ID }).catch((e) => {
+    // 凭证过期或不对：请员工重新登录（401）。拿不到 Google 的公钥之类的问题照旧当系统错误
+    if (/^ERR_(JWT|JWS|JWKS_NO_MATCHING_KEY)/.test(String(e?.code || ''))) throw Object.assign(new Error('登录已过期，请重新登录'), { status: 401 });
+    throw e;
+  });
   const email = String((payload as any).email || '').toLowerCase();
-  if (!email || !(payload as any).email_verified) throw new Error('账号没有验证的电邮');
+  if (!email || !(payload as any).email_verified) throw Object.assign(new Error('账号没有验证的电邮'), { status: 403 });
   return email;
 }
 
