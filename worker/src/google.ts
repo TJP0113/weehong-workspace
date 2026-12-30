@@ -67,7 +67,7 @@ export async function userToken(env: Env): Promise<string | null> {
     body: new URLSearchParams({ refresh_token: refresh, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET!, grant_type: 'refresh_token' }),
   });
   const j: any = await r.json();
-  if (!r.ok) throw new Error(`Google 连接已失效，请到“设置 · 连接与整合”重新连接（${j.error || r.status}）`);
+  if (!r.ok) throw new Error(`Google 连接已失效，请到「设置 · 连接」重新连接（${j.error || r.status}）`);
   userCached = { token: j.access_token, exp: Date.now() + j.expires_in * 1000 };
   return userCached.token;
 }

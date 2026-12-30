@@ -143,7 +143,7 @@ export function WalkinEditDialog({ name, names, walkin, cust, onClose, onRenamed
   return (
     <Modal title="修改顾客资料" sub={ac ? `AutoCount 顾客 · ${cust!.code || '—'}。改的资料只存在本系统，不会回写 AutoCount。` : '这个顾客不在 AutoCount 名单，资料只存在本系统。'} onClose={busy ? () => undefined : onClose}>
       <div className="field">
-        <label htmlFor="wk-n">顾客名称</label>
+        <label htmlFor="wk-n">顾客名称 *</label>
         <CustomerInput id="wk-n" value={to} onChange={setTo} />
         <span className="small muted">打错字或名字被截断都可以在这里改。选到另一个 AutoCount 顾客，就会和那个顾客合并。</span>
       </div>

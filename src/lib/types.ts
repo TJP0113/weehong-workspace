@@ -509,7 +509,7 @@ export const PERM_GROUPS: { group: string; items: { key: Perm; label: string }[]
     ],
   },
   {
-    group: '仓库',
+    group: '货仓',
     items: [
       { key: 'parts.edit', label: '新增、修改、删除零件资料' },
     ],

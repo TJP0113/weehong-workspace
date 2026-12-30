@@ -60,8 +60,8 @@ export default function Integrations() {
   const sw = (k: keyof typeof o, l: string) => <div className="sub" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', padding: '8px 14px' }}><span>{l}</span><Switch on={o[k]} label={l} onChange={(v) => edit && setOpt(k, v)} /></div>;
   return (
     <>
-      {DEMO && <Banner tone="blue" title="示范模式">这里的连接要部署到 Firebase 和 Cloudflare 之后才能使用。</Banner>}
-      {!DEMO && !API_URL && <Banner tone="amber" title="还没设定后端网址">请在 Cloudflare Pages 的环境变量加入 VITE_API_URL（Worker 网址），重新部署。</Banner>}
+      {DEMO && <Banner tone="blue" title="示范模式">示范版不会真的连接，正式系统才能使用这里的功能。</Banner>}
+      {!DEMO && !API_URL && <Banner tone="amber" title="系统连接还没设好">同步、推送和 Google 连接暂时不能用，请联络负责系统的人完成设定。</Banner>}
       <div className="col" style={{ gap: 20 }}>
         {card('员工登录', '只有人员名单里的员工可以登录', 'user', <Pill tone="green">已启用</Pill>, <>
           {row('登录方式', 'Google 账号，或 email + 密码')}
@@ -100,7 +100,7 @@ export default function Integrations() {
           {ac?.counts && row('上次同步', `机械 ${ac.counts.machines ?? 0} · 顾客 ${ac.counts.customers ?? 0}（只同步编号、名字、电话）`)}
           {ac?.lastError && <span className="small" style={{ color: 'var(--amber-ink)', overflowWrap: 'anywhere' }}>上次出错：{ac.lastError}</span>}
           <div className="chips"><button className="btn ghost sm" type="button" disabled={busy === 'ac'} onClick={() => run('ac', '/api/autocount/sync', '同步完成')}><Icon name="sync" />立即同步</button></div>
-          <span className="small muted">经 Cloudflare Worker 连接；AutoCount 的 API Key 只放在 Worker 的机密变量里，不放在网页。</span>
+          <span className="small muted">AutoCount 的密钥只放在服务器，不会出现在网页上。</span>
         </>)}
         {card('TrustInsure', '有保险要更新的单自动送过去，办好自动收回', 'sync', <Pill tone={!ti || !ti.configured ? 'grey' : ti.ok ? 'green' : 'red'}>{!ti ? '还没测试' : !ti.configured ? '未设定' : ti.ok ? '已连接' : '连接失败'}</Pill>, <>
           {row('送过去', '只办保险，或保险 + 路税')}

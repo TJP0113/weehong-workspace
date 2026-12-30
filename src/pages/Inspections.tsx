@@ -446,7 +446,7 @@ function AddInspection({ onClose }: { onClose: () => void }) {
   };
   return (
     <Modal title="新登记" sub={insp ? '从第 1 步「通知顾客」开始；验车日期和地点到「预约验车」那一步再填' : sv.length ? '不用验车：登记后直接更新，更新好就开单' : '先选要做的服务'} onClose={onClose}>
-      <div className="field"><span className="lbl" id="i-sv">要做什么服务（可多选）</span>
+      <div className="field"><span className="lbl" id="i-sv">要做什么服务（可多选）*</span>
         <ServicePick value={sv} onPick={pick} labelledBy="i-sv" />
         {insp && renews.length > 0 && <span className="small muted">先验车；记录通过后，再更新保险 / 路税，最后一起开单。</span>}
       </div>
@@ -590,7 +590,7 @@ export function ResultDialog({ i, open, onClose }: { i: Inspection; open?: Works
         {open && <span className="small" style={{ color: 'var(--amber-ink)' }}>工作表 {open.no} 还没完成；记录通过后，工作表照常继续做。</span>}
         <div className="field"><span className="lbl">要帮顾客更新保险 / 路税吗？</span>
           <div className="chips">{toggle(insurance, setInsurance, '更新保险')}{toggle(roadtax, setRoadtax, '更新路税')}</div>
-          <span className="small muted">{insurance || roadtax ? '下一步先更新保险 / 路税，完成后交给 CLERK 开单' : '都不用的话，下一步直接交给 CLERK 开单'}</span>
+          <span className="small muted">{insurance || roadtax ? '下一步先更新保险 / 路税，完成后交给文员开单' : '都不用的话，下一步直接交给文员开单'}</span>
         </div>
         <div className="field"><label htmlFor="res-next">下一次验车到期日</label><DateInput id="res-next" value={nextExp} onChange={(v) => setNextExp(v)} />
           <span className="small muted">默认是这次到期日再加半年，会马上记进顾客名单；开单时还可以再改。</span></div>
@@ -598,10 +598,10 @@ export function ResultDialog({ i, open, onClose }: { i: Inspection; open?: Works
       </>}
       {pass === false && <>
         <div className="field"><label htmlFor="res-f">不通过的原因（选填）</label><input id="res-f" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：刹车效能不足" /></div>
-        <div className="field"><span className="lbl">Fail Report（照片或 PDF，可多个）</span>
+        <div className="field"><span className="lbl">不通过报告（照片或 PDF，可多个）</span>
           <div className="entryline">
             {reports.map((r) => <span key={r.path} className="filechip"><a href={r.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />{r.name}</a><button type="button" aria-label={`移除 ${r.name}`} onClick={() => setReports(reports.filter((x) => x.path !== r.path))}><Icon name="x" size={12} /></button></span>)}
-            <button className="btn ghost sm" type="button" onClick={() => fileRef.current?.click()}><Icon name="camera" size={14} />上传 Fail Report</button>
+            <button className="btn ghost sm" type="button" onClick={() => fileRef.current?.click()}><Icon name="camera" size={14} />上传不通过报告</button>
             {uploading > 0 && <span className="small muted">上传中…</span>}
           </div>
           <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => { upload(Array.from(e.target.files || [])); e.target.value = ''; }} />

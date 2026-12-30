@@ -26,7 +26,7 @@ export default function Login() {
       <Frame>
         <div className="col" style={{ gap: 8 }}>
           <h1 style={{ fontSize: '1.75rem' }}>维修工作表系统 · 示范</h1>
-          <p className="muted" style={{ margin: 0, lineHeight: 1.6 }}>还没有连接 Firebase，资料只存在这个浏览器里。选一个身份进入试用：</p>
+          <p className="muted" style={{ margin: 0, lineHeight: 1.6 }}>这是示范版，资料只存在这个浏览器里。选一个身份进入试用：</p>
         </div>
         <div className="col" style={{ gap: 8 }}>
           {DEMO_USERS.map((u) => (

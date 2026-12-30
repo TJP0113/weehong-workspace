@@ -36,7 +36,7 @@ export const NOTIFY_DEFS: NotifyDef[] = [
   { key: 'ws.urgent', group: '工作表', label: '标为紧急', to: '这张单的维修员、管理员', vars: [...W, '操作的人'], title: '紧急：{工作表号} {车牌}', body: '{操作的人} 标为紧急 · {顾客}' },
   { key: 'ws.lighting', group: '工作表', label: '检查后要换零件（CHECK LIGHTING）', to: '货仓管理员', vars: [...W, '项目'], title: '{工作表号} 需要更换零件', body: '{项目} 有坏的 · {车牌} · 请向维修员确认后加入零件并准备' },
   { key: 'parts.short', group: '零件', label: '零件不足，需要订货', to: '货仓管理员', vars: [...W, '零件'], title: '{工作表号} 零件不足，需要订货', body: '{零件} · {车牌} {顾客} · 备好后在工作表标为已备好' },
-  { key: 'parts.ready', group: '零件', label: '零件已备好，请领取', to: '这张单的维修员', vars: [...W, '零件', '零件进度'], title: '{工作表号} 零件已备好，请到仓库领取', body: '{零件} · {零件进度}' },
+  { key: 'parts.ready', group: '零件', label: '零件已备好，请领取', to: '这张单的维修员', vars: [...W, '零件', '零件进度'], title: '{工作表号} 零件已备好，请到货仓领取', body: '{零件} · {零件进度}' },
   { key: 'rent.check', group: '租赁', label: '出租前检查', to: '委派的维修员（没委派就所有维修员）', vars: ['订单号', '机械代号', '机械名称', '顾客', '日期'], title: '{订单号} 出租前检查 {机械代号}', body: '{顾客} · {日期} 起' },
   { key: 'rent.needWs', group: '租赁', label: '要开出租前检查工作表', to: '货仓管理员', vars: ['订单号', '机械代号', '机械名称', '顾客'], title: '{订单号} 需要开出租前检查工作表', body: '{机械代号} {机械名称}' },
   { key: 'rent.ship', group: '租赁', label: '检查完成，开单并安排运输', to: '文员', vars: ['订单号', '机械代号', '机械名称', '顾客', '日期'], title: '{订单号} 检查完成，请开单并安排运输', body: '{机械代号} 交给 {顾客} · {日期}' },
@@ -130,11 +130,11 @@ const DEF_TEXT: Record<string, [string, string, string, string]> = {
   "insp.tiNoTax": ["{车牌} insurance renewed, road tax not done yet", "{顾客} · Please check the road tax with TrustInsure", "Insurans {车牌} sudah diperbaharui, cukai jalan belum", "{顾客} · Sila semak cukai jalan dengan TrustInsure"],
   "insp.tiLost": ["{车牌} insurance not done by TrustInsure", "{顾客} · {原因}", "Insurans {车牌} tidak diuruskan oleh TrustInsure", "{顾客} · {原因}"],
   "trip.new": ["New trip {行程号}: {行程标题}", "{日期} {时间} · Tap to see the route", "Perjalanan baharu {行程号}: {行程标题}", "{日期} {时间} · Tekan untuk lihat laluan"],
-  "trip.resend": ["Trip {行程号}: {行程标题}", "{日期} {时间} · Stops: {地点数} · Tap to see the route", "Perjalanan {行程号}: {行程标题}", "{日期} {时间} · Lokasi: {地点数} · Tekan untuk lihat laluan"],
+  "trip.resend": ["Trip {行程号}: {行程标题}", "{日期} {时间} · Stops: {地点数} · Tap to see the route", "Perjalanan {行程号}: {行程标题}", "{日期} {时间} · Hentian: {地点数} · Tekan untuk lihat laluan"],
   "due.insp": ["Inspection today: {车牌}", "{顾客} · {验车地点}", "Pemeriksaan hari ini: {车牌}", "{顾客} · {验车地点}"],
   "due.maint": ["{机械代号} monthly service: {哪天}", "{保养方式}", "{机械代号} servis bulanan: {哪天}", "{保养方式}"],
   "due.rentEnd": ["{机械代号} rental ends: {哪天}", "{顾客} · Ask if the customer wants to renew", "Sewaan {机械代号} tamat: {哪天}", "{顾客} · Tanya pelanggan sama ada mahu sambung sewa"],
-  "due.trip": ["Today's trip {行程号}", "Stops: {地点数} · Tap for the Google Maps route", "Perjalanan hari ini {行程号}", "Lokasi: {地点数} · Tekan untuk laluan Google Maps"],
+  "due.trip": ["Today's trip {行程号}", "Stops: {地点数} · Tap for the Google Maps route", "Perjalanan hari ini {行程号}", "Hentian: {地点数} · Tekan untuk laluan Google Maps"],
   "due.digest": ["Good morning, today: {数量} {事项}", "Tap to see “My work”", "Selamat pagi, hari ini: {数量} {事项}", "Tekan untuk lihat “Kerja saya”"],
 };
 /** 这一种通知在某个语言的默认文字 */

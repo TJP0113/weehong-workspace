@@ -42,7 +42,7 @@ export default function Positions() {
     <>
       <section className="card">
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
-          <div className="col" style={{ gap: 6 }}><h2>位置选项组</h2><p className="small muted" style={{ margin: 0 }}>零件要区分前后、左右时在这里设定选项组，再到仓库给零件选用。</p></div>
+          <div className="col" style={{ gap: 6 }}><h2>位置选项组</h2><p className="small muted" style={{ margin: 0 }}>零件要区分前后、左右时在这里设定选项组，再到货仓给零件选用。</p></div>
           {edit && <button className="btn" type="button" onClick={() => setG({ id: uid(), name: '', options: [] })}><Icon name="plus" />新增选项组</button>}
         </div>
         {!edit && <ReadOnlyNote />}
@@ -76,7 +76,7 @@ export default function Positions() {
       </section>
       {g && (
         <Modal title={positions.some((x) => x.id === g.id) ? '编辑选项组' : '新增选项组'} onClose={() => setG(null)}>
-          <div className="field"><label htmlFor="gn">名称</label><input id="gn" className="input" value={g.name} onChange={(e) => setG({ ...g, name: e.target.value })} placeholder="例如：内 / 外" /></div>
+          <div className="field"><label htmlFor="gn">名称 *</label><input id="gn" className="input" value={g.name} onChange={(e) => setG({ ...g, name: e.target.value })} placeholder="例如：内 / 外" /></div>
           <div className="field"><label htmlFor="ge">英文（选填，打印用）</label><input id="ge" className="input" value={g.en || ''} onChange={(e) => setG({ ...g, en: e.target.value })} placeholder="例如：Inner / Outer" /></div>
           <div className="field"><label htmlFor="go">选项（用逗号分开）</label><ListInput id="go" className="input" value={g.options} onChange={(options) => setG({ ...g, options })} placeholder="内，外" /></div>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between' }}>

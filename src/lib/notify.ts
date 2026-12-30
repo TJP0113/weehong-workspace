@@ -30,7 +30,7 @@ export async function enablePush(email: string): Promise<string> {
   if (DEMO) { playSound(); return '示范模式：只播放提示音，不会真的弹出通知'; }
   const { getMessaging, getToken, isSupported } = await messaging();
   if (!(await isSupported())) return '这个浏览器不支持弹窗通知。iPhone 请先把系统“加到主画面”，再从主画面打开。';
-  if (!VAPID_KEY) return '还没有设定推送密钥（VITE_FIREBASE_VAPID_KEY）';
+  if (!VAPID_KEY) return '弹窗通知还没设好，请联络管理员';
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return '你没有允许通知，可在浏览器设置里重新开启';
   const reg = await registerSW();
@@ -67,7 +67,7 @@ export async function listenForeground(onMsg: (title: string, body: string) => v
 /** Calls the Cloudflare Worker with the signed-in user's ID token. */
 export async function callApi(path: string, body?: any) {
   if (DEMO) throw new Error('示范模式没有连接后端');
-  if (!API_URL) throw new Error('还没有设定后端网址（VITE_API_URL）');
+  if (!API_URL) throw new Error('系统连接还没设好，请联络管理员');
   const token = await auth!.currentUser!.getIdToken();
   const r = await fetch(API_URL + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({}));

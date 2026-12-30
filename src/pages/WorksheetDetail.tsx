@@ -148,7 +148,7 @@ export default function WorksheetDetail() {
     await notifyShort(ws, short);
     await notifyReady(ws, ready, partsWaiting + short.length);
     await syncHold(ws, { partsWaiting: partsWaiting + short.length, pendingConfirm }, staff!, statuses);
-    toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行待料，已通知仓库` : ''}${ready.length ? `，${ready.length} 行已备好，已通知维修员领取` : ''}`);
+    toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行待料，已通知货仓` : ''}${ready.length ? `，${ready.length} 行已备好，已通知维修员领取` : ''}`);
   };
   // 零件流程：待料 →（仓库）已备好，通知维修员领取 →（维修员）已领取。一次可以改一项或多项
   const setPartState = async (list: WsPart[], st: WsPart['state']) => {
@@ -164,7 +164,7 @@ export default function WorksheetDetail() {
     const left = after.filter((x) => x.state === 'waiting').length;
     await autoHold(ws, { partsWaiting: left, pendingConfirm });
     const what = list.length === 1 ? list[0].name : `${list.length} 项零件`;
-    if (st === 'waiting') { await notifyShort(ws, list); toast(`${what} 标为待料，已通知仓库`); }
+    if (st === 'waiting') { await notifyShort(ws, list); toast(`${what} 标为待料，已通知货仓`); }
     else if (st === 'ready') { const who = await notifyReady(ws, list, left); toast(`${what} 已备好，已通知${who}来领取`); }
     else toast(`${what} 已领取`);
   };
@@ -753,7 +753,7 @@ function CheckGroup({ name, items, canJudge, onJudge }: { name: string; items: W
         <ul className="checklist">
           {items.map((e) => (
             <li key={e.id} className={e.need === 'yes' ? 'bad' : e.need === 'no' ? 'ok' : ''}>
-              <span className="checklist-text"><span className="checklist-name">{label(e)}</span>{e.need && <span className="small muted">{e.need === 'yes' ? '要更换' : '正常'} · {e.needBy}</span>}</span>
+              <span className="checklist-text"><span className="checklist-name">{label(e)}</span>{e.need && <span className="small muted">{e.need === 'yes' ? '坏了要换' : '正常'} · {e.needBy}</span>}</span>
               {canJudge ? (
                 <span className="jobacts" role="group" aria-label={`${label(e)} 检查结果`}>
                   <button type="button" className={`needbtn icon yes ${e.need === 'yes' ? 'on' : ''}`} aria-pressed={e.need === 'yes'} aria-label="坏了，要更换" title="坏了，要更换" onClick={() => onJudge(e, 'yes')}><Icon name="check" size={16} stroke={3} /></button>

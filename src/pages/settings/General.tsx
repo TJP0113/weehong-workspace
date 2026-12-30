@@ -45,7 +45,7 @@ export default function General() {
       <fieldset className="setsec">
         <legend>运输</legend>
         <div className="grid2">
-          <div className="field" style={{ gridColumn: '1 / -1' }}><label htmlFor="g-d">仓库地址</label><input id="g-d" className="input" disabled={!edit} value={g.depotAddress} onChange={(e) => setG({ ...g, depotAddress: e.target.value })} placeholder="可直接贴 Google Maps 上的地址" />{hint('运输路线的起点和终点。')}</div>
+          <div className="field" style={{ gridColumn: '1 / -1' }}><label htmlFor="g-d">货仓地址</label><input id="g-d" className="input" disabled={!edit} value={g.depotAddress} onChange={(e) => setG({ ...g, depotAddress: e.target.value })} placeholder="可直接贴 Google Maps 上的地址" />{hint('运输路线的起点和终点。')}</div>
           <div className="field" style={{ gridColumn: '1 / -1' }}><label htmlFor="g-v">运输车辆</label><textarea id="g-v" className="input" rows={3} disabled={!edit} value={vehicles} onChange={(e) => setVehicles(e.target.value)} placeholder={'公司货车 JQT 2210\n拖车 JRB 5503'} />{hint('一行一辆。')}</div>
         </div>
       </fieldset>

@@ -70,8 +70,8 @@ export default function Parts() {
   };
   return (
     <>
-      <PageHero label="仓库" photo={false}
-        title={<>仓库</>}
+      <PageHero label="货仓" photo={false}
+        title={<>货仓</>}
         sub="零件在工作表里按「加入零件」添加；前后、左右等位置在加入时选择"
         actions={<>
           {edit && <button className="btn ghost" type="button" onClick={() => setUomOpen(true)}>常用单位</button>}
@@ -86,7 +86,7 @@ export default function Parts() {
       />
       <DarkZone label="零件" bar={<>
         <DSeg value={tab} onChange={(k) => { setTab(k); setMore(1); }} label="零件筛选" tabs={[{ k: 'all', l: '全部', n: nAll ?? undefined }, { k: 'pos', l: '有位置区分' }, { k: 'none', l: '无位置区分' }]} />
-        <DSearch value={q} onChange={(v) => { setQ(v); setMore(1); }} placeholder="搜索零件名称或编号开头" />
+        <DSearch value={q} onChange={(v) => { setQ(v); setMore(1); }} placeholder="搜索零件名称或编号" />
         {lf.button(parts)}
         {edit && <LimeAdd onClick={() => setForm('new')} label="新增零件" />}
         {lf.chips}

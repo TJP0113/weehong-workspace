@@ -94,7 +94,7 @@ export function Layout({ children }: { children: ReactNode }) {
     { to: '/customers', label: '顾客', icon: 'user' },
     { to: '/transport', label: '运输', n: counts.route, icon: 'route' },
     { to: '/calendar', label: '日历', icon: 'cal' },
-    { to: '/parts', label: '仓库', icon: 'parts' },
+    { to: '/parts', label: '货仓', icon: 'parts' },
   ];
   // 手机：底部放前 4 个，其余收进「更多」
   const primary = items.slice(0, 4);

@@ -104,7 +104,7 @@ export default function Rentals() {
             { n: n('repair'), unit: '台', label: '在维修', swatch: 'var(--fl-repair)', tone: n('repair') ? 'amber' : undefined, onClick: () => { setView('machines'); setTab('repair'); reset(); }, on: tab === 'repair' },
           ]}>
             {/* 颜色经过 dataviz 检查脚本（浅色、深色各一套），上面的数字前有同色圆点当图例 */}
-            <div className="fleetbar" role="img" aria-label={`在出租 ${n('rented')} 台，在闲置 ${n('idle')} 台，在维修 ${n('repair')} 台`}>{([['rented', '在出租'], ['idle', '在闲置'], ['repair', '在维修']] as const).filter(([k]) => n(k) > 0).map(([k, l]) => <i key={k} title={`${l} ${n(k)} 台`} style={{ flex: n(k), background: `var(--fl-${k})` }} />)}</div>
+            <div className="fleetbar" role="img" aria-label={`在出租 ${n('rented')} 台，在闲置 ${n('idle')} 台，在维修 ${n('repair')} 台`}>{([['rented', '在出租'], ['idle', '在闲置'], ['repair', '在维修']] as const).filter(([k]) => n(k) > 0).map(([k, l]) => <i key={k} title={`${l}：${n(k)} 台`} style={{ flex: n(k), background: `var(--fl-${k})` }} />)}</div>
           </GlassStat>
         </>}
       />

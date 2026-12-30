@@ -37,7 +37,7 @@ export default function Users() {
     if (users.some((u) => u.id === email)) { toast('这个账号已经在名单里'); return; }
     await store.set(`users/${email}`, { email, name: f.name.trim(), phone: f.phone.trim(), role: f.role, active: true });
     setF({ name: '', email: '', phone: '', role: 'mechanic' });
-    toast(`已加入 ${f.name}，他现在可以用这个 email 登录（Google 或 email + 密码）`);
+    toast(`已加入 ${f.name.trim()}，现在可以用这个 email 登录（Google 或 email + 密码）`);
   };
   const toggleActive = async (u: Staff) => {
     if (u.id === me!.id) { toast('不能停用自己'); return; }
@@ -90,7 +90,7 @@ export default function Users() {
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 12px 10px' }}>{sorter.pill}</div>
           <ExpandList rows={list} cols="minmax(0,1.6fr) minmax(0,1fr) minmax(0,0.7fr)" head={['姓名', '角色', '状态']} sortKeys={['name', 'role', 'active']} sort={sorter.sort} onSort={sorter.choose}
-            sheet={(u) => ({ label: `员工 ${u.name}`, title: u.name, sub: `${roleLabel(u.role)}${u.email ? ` · ${u.email}` : ''}`, chips: <span className={`dchip ${u.active ? '' : 'red'}`}>{u.active ? '启用中' : '已停用'}</span> })}
+            sheet={(u) => ({ label: `员工 ${u.name}`, title: u.name, sub: `${roleLabel(u.role)}${u.email ? ` · ${u.email}` : ''}`, chips: <span className={`dchip ${u.active ? '' : 'red'}`}>{u.active ? '使用中' : '已停用'}</span> })}
             summary={(u) => <>
               <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, opacity: u.active ? 1 : 0.55 }}><span className="avatar notranslate sm">{initial(u.name)}</span><b className="ell">{u.name}</b></span>
               <span><span className="tag">{roleLabel(u.role)}</span></span>
@@ -115,8 +115,8 @@ export default function Users() {
       {edit ? (
         <section className="card aside" style={{ border: '1px solid var(--line)' }}>
           <h2>新增人员</h2>
-          <div className="field"><label htmlFor="u-n">姓名</label><input id="u-n" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="例如：吴志强" /></div>
-          <div className="field"><label htmlFor="u-e">登录 email</label><input id="u-e" className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="name@gmail.com 或公司 Google 邮箱" /></div>
+          <div className="field"><label htmlFor="u-n">姓名 *</label><input id="u-n" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="例如：吴志强" /></div>
+          <div className="field"><label htmlFor="u-e">登录 email *</label><input id="u-e" className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="name@gmail.com 或公司 Google 邮箱" /></div>
           <div className="field"><label htmlFor="u-p">电话（选填）</label><input id="u-p" className="input" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
           <div className="field"><span className="lbl">角色</span><div className="grid2" style={{ gap: 8 }}>{ROLES.map((r) => <button key={r.key} type="button" role="radio" aria-checked={f.role === r.key} className={`choice ${f.role === r.key ? 'on' : ''}`} onClick={() => setF({ ...f, role: r.key })}>{r.label}</button>)}</div></div>
           <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>{DEMO ? '示范模式：新加的人员不能真的登录。' : '加入后，这位人员直接用这个 Google 账号登录，不需要另设密码。'}</p>

@@ -35,13 +35,13 @@ export function EditPartDialog({ wsId, p, staff, onClose }: { wsId: string; p: W
 
   return (
     <Modal title={`修改零件 ${p.name}`} sub="改错了可以再改；每次修改都会写进变更记录。" onClose={onClose}>
-      <div className="field"><label htmlFor="ep-n">零件名称</label><input id="ep-n" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} autoFocus /></div>
+      <div className="field"><label htmlFor="ep-n">零件名称 *</label><input id="ep-n" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} autoFocus /></div>
       <div className="grid2">
         <div className="field"><label htmlFor="ep-c">编号（选填）</label><input id="ep-c" className="input" value={f.code} onChange={(e) => set('code', e.target.value)} /></div>
         <div className="field"><label htmlFor="ep-p">位置（选填）</label><input id="ep-p" className="input" value={f.position} onChange={(e) => set('position', e.target.value)} placeholder="例如：前左、后轮" /></div>
       </div>
       <div className="grid2">
-        <div className="field"><label htmlFor="ep-q">数量</label><input id="ep-q" className="input num" type="number" inputMode="decimal" min={0} step="any" value={f.qty} onChange={(e) => set('qty', e.target.value)} /></div>
+        <div className="field"><label htmlFor="ep-q">数量 *</label><input id="ep-q" className="input num" type="number" inputMode="decimal" min={0} step="any" value={f.qty} onChange={(e) => set('qty', e.target.value)} /></div>
         <div className="field"><label htmlFor="ep-u">单位</label><input id="ep-u" className="input" value={f.unit} onChange={(e) => set('unit', e.target.value)} placeholder="例如：PC、SET、L" /></div>
       </div>
       <div className="field"><label htmlFor="ep-note">型号 / 序号 · 备注（选填）</label><input id="ep-note" className="input" value={f.note} onChange={(e) => set('note', e.target.value)} /></div>

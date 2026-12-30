@@ -69,7 +69,7 @@ export default function Transport() {
       <PageHero label="交通运输"
         title={<span translate="no">{t('运输')}</span>}
         sub="安排员工去多个地点取货、送货、交机或现场保养，按顺序用 Google Maps 导航"
-        side={<GlassStat title={tab === 'done' ? '已完成行程' : tab === 'today' ? '今天' : '这一周'} items={[
+        side={<GlassStat title={tab === 'done' ? '已完成行程' : tab === 'today' ? '今天' : '接下来 7 天'} items={[
           { n: list.length, unit: '趟', label: '行程' },
           { n: list.filter((x) => x.status === 'active').length, unit: '趟', label: '进行中' },
           { n: list.filter((x) => x.date === t0).length, unit: '趟', label: '今天' },
@@ -77,7 +77,7 @@ export default function Transport() {
         ]} />}
       />
       <DarkZone label="行程" bar={<>
-        <DSeg value={tab} onChange={(k) => { setTab(k); setSel(null); }} tabs={[{ k: 'week', l: '本周' }, { k: 'today', l: '今天' }, { k: 'done', l: `近 ${DONE_KEEP_DAYS} 天完成` }]} />
+        <DSeg value={tab} onChange={(k) => { setTab(k); setSel(null); }} tabs={[{ k: 'week', l: '接下来 7 天' }, { k: 'today', l: '今天' }, { k: 'done', l: `近 ${DONE_KEEP_DAYS} 天完成` }]} />
         {lf.button(trips ? list : null)}
         {edit && <LimeAdd onClick={() => setNewTrip(null)} label="新增行程" />}
         {lf.chips}
@@ -178,8 +178,8 @@ function TripDialog({ first, onClose, onCreated }: { first: TripStop | null; onC
   return (
     <Modal title="新增行程" sub="之后可以再加更多地点" onClose={onClose} wide>
       <div className="grid2">
-        <div className="field" style={{ gridColumn: '1 / -1' }}><label htmlFor="t-t">行程名称</label><input id="t-t" className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="例如：取零件 + 士乃现场保养" /></div>
-        <div className="field"><label htmlFor="t-d">日期</label><DateInput id="t-d" value={f.date} onChange={(v) => setF({ ...f, date: v })} /></div>
+        <div className="field" style={{ gridColumn: '1 / -1' }}><label htmlFor="t-t">行程名称 *</label><input id="t-t" className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="例如：取零件 + 士乃现场保养" /></div>
+        <div className="field"><label htmlFor="t-d">日期 *</label><DateInput id="t-d" value={f.date} onChange={(v) => setF({ ...f, date: v })} /></div>
         <div className="field"><label htmlFor="t-h">出发时间</label><input id="t-h" type="time" className="input" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></div>
         <div className="field"><label htmlFor="t-dr">负责员工</label><select id="t-dr" className="input" value={f.driver} onChange={(e) => setF({ ...f, driver: e.target.value })}><option value="">稍后指派</option>{(users || []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
         <div className="field"><label htmlFor="t-v">车辆</label>{general.vehicles.length ? <select id="t-v" className="input" value={f.vehicle} onChange={(e) => setF({ ...f, vehicle: e.target.value })}>{general.vehicles.map((v) => <option key={v}>{v}</option>)}</select> : <input id="t-v" className="input" value={f.vehicle} onChange={(e) => setF({ ...f, vehicle: e.target.value })} placeholder="可在“设置 · 公司资料”加入车辆" />}</div>

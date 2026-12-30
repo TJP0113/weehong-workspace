@@ -207,7 +207,7 @@ function RenewDialog({ m, onClose }: { m: Machine; onClose: () => void }) {
       {!m.rentStart && <div className="field"><label htmlFor="r-first">最初租用日期（旧资料没有，请补上）</label><DateInput id="r-first" value={first} max={m.rentEnd || undefined} onChange={(v) => setFirst(v)} /></div>}
       <div className="grid2">
         <div className="field"><span className="lbl">续租开始</span><span className="input" style={{ display: 'flex', alignItems: 'center', color: 'var(--muted)' }}>{fmtDate(from)}（接原到期日）</span></div>
-        <div className="field"><label htmlFor="r-end">新的结束日期</label><DateInput id="r-end" min={from} value={end} onChange={(v) => setEnd(v)} /></div>
+        <div className="field"><label htmlFor="r-end">新的结束日期 *</label><DateInput id="r-end" min={from} value={end} onChange={(v) => setEnd(v)} /></div>
       </div>
       <div className="field"><span className="lbl">续租性质</span><div role="radiogroup" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>{(['day', 'week', 'month'] as RentRate[]).map((r) => <button key={r} type="button" role="radio" aria-checked={rate === r} className={`choice ${rate === r ? 'on' : ''}`} onClick={() => setRate(r)}>按{RATE_LABEL[r]}</button>)}</div></div>
       <div className="field"><label htmlFor="r-note">备注（选填）</label><input id="r-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：客户来电续租" /></div>
@@ -284,7 +284,7 @@ function SwapDialog({ m, onClose }: { m: Machine; onClose: () => void }) {
   return (
     <Modal title="换机" sub={`${m.code} · ${m.name} · 目前租给 ${m.client || '—'}`} onClose={onClose}>
       <span className="small muted">换上的机械会接手同一个顾客、地点和租期（到 {fmtDate(m.rentEnd)}），两台机械都会留下换机记录。</span>
-      <div className="field"><span className="lbl">换上哪一台（在闲置）</span>
+      <div className="field"><span className="lbl">换上哪一台（在闲置）*</span>
         {!idle || !openOrders ? <Loading n={1} /> : list.length === 0 ? <p style={{ color: 'var(--amber-ink)', margin: 0 }}>目前没有在闲置的机械可以换</p> : (
           <div className="col" style={{ gap: 6 }}>
             {list.map((x) => <button key={x.code} type="button" aria-pressed={to === x.code} className={`choice ${to === x.code ? 'on' : ''}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, textAlign: 'left', minHeight: 48 }} onClick={() => setTo(x.code)}><span><b>{x.code}</b> · {x.name}</span><span className="small muted">{x.kind}{x.kind === m.kind ? ' · 同种类' : ''}</span></button>)}
@@ -292,7 +292,7 @@ function SwapDialog({ m, onClose }: { m: Machine; onClose: () => void }) {
         )}
       </div>
       <div className="grid2">
-        <div className="field"><label htmlFor="sw-date">换机日期</label><DateInput id="sw-date" value={date} onChange={(v) => setDate(v)} /></div>
+        <div className="field"><label htmlFor="sw-date">换机日期 *</label><DateInput id="sw-date" value={date} onChange={(v) => setDate(v)} /></div>
         <div className="field"><span className="lbl">换下的 {m.code} 改为</span><div className="chips">{(['repair', 'idle'] as const).map((k) => <button key={k} type="button" aria-pressed={oldTo === k} className={`choice ${oldTo === k ? 'on' : ''}`} onClick={() => setOldTo(k)}>{k === 'repair' ? '在维修' : '在闲置'}</button>)}</div></div>
       </div>
       <div className="field"><label htmlFor="sw-why">换机原因</label><input id="sw-why" className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例如：液压漏油，现场修不好" /></div>

@@ -161,11 +161,11 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
             </button>
           );
         })}
-        {!on && <p className="muted small" style={{ margin: 0 }}>输入零件名称的开头，例如 brake</p>}
+        {!on && <p className="muted small" style={{ margin: 0 }}>打零件名称的任何一段，例如 brake</p>}
         {on && parts && results.length === 0 && !tplHits && (
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
             <span className="muted">零件库里没有「{q.trim()}」。</span>
-            {can('parts.edit') ? <button className="btn ghost sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />新增这个零件</button> : <span className="small muted">请仓库管理员先在仓库新增。</span>}
+            {can('parts.edit') ? <button className="btn ghost sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />新增这个零件</button> : <span className="small muted">请货仓管理员先在货仓新增。</span>}
           </div>
         )}
       </div>

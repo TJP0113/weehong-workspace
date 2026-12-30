@@ -157,8 +157,8 @@ export default function NewWorksheet() {
               <button className="btn" type="submit" disabled={lookup.trim().length < 2}><Icon name="search" />查找</button>
             </form>
             {searchedDone && (found || mFound
-              ? <span className="small" style={{ color: 'var(--green-ink)' }}>找到 {found ? `${found.plate} 上次的工作表 ${found.no}` : `机械 ${mFound!.code}`}，已自动带入资料，可修改</span>
-              : <span className="small muted">没有 {key.toUpperCase()} 的记录，是新车辆。车牌已填入，请填写下面的资料。</span>)}
+              ? <span className="small" style={{ color: 'var(--green-ink)' }}>找到 {found ? `${found.plate} 上次的工作表 ${found.no}` : `机械 ${mFound!.code}`}，已补上空白的资料，请核对</span>
+              : <span className="small muted">没有 {key.toUpperCase()} 的记录，是新车辆。请填写下面的资料。</span>)}
             <div className="row" style={{ gap: 16 }}>
               <div className="grid2" style={{ flex: '2 1 360px' }}>
                 {enabled.map((f) => <FieldInput key={f.id} f={f} value={values[f.id] || ''} onChange={(v) => setValues({ ...values, [f.id]: v })} />)}

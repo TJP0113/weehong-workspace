@@ -77,7 +77,7 @@ export function AssignDialog({ w, onClose }: { w: Worksheet; onClose: () => void
     <Modal title="更换维修员" sub={`${w.no} · ${w.plate || w.machineCode || w.model || ''}`} onClose={onClose}>
       <div className="field"><span className="lbl">维修员（可多选）</span>
         <AssigneeChips people={mechanics} sel={sel} onChange={setSel} label="维修员，可多选" />
-        {mechanics && mechanics.length === 0 && <span className="small muted">还没有维修员帐号，请在设置 · 人员与权限新增</span>}
+        {mechanics && mechanics.length === 0 && <span className="small muted">还没有维修员账号，请在「设置 · 人员与权限」新增</span>}
         <span className="small muted">{sel.length ? '新加入的人会收到通知' : '不选任何人 = 取消派工，所有维修员都看得到这张单'}</span>
       </div>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>

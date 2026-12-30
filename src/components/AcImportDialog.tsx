@@ -124,7 +124,7 @@ export function AcImportDialog({ kind, machines, onClose }: { kind: ImportKind; 
   };
 
   return (
-    <Modal title={TITLE[kind]} sub="不用订阅 AOTG。同一个编号再导入只会更新资料，不会重复。" onClose={onClose} wide>
+    <Modal title={TITLE[kind]} sub="同一个编号再导入只会更新资料，不会重复。" onClose={onClose} wide>
       <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>{HOWTO[kind]}</p>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <button className="btn" type="button" disabled={!!busy} onClick={() => ref.current?.click()}><Icon name="folder" />选择 Excel 文件</button>
