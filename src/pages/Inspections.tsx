@@ -250,7 +250,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
     if (tiCanSend(i)) btns.push(<button key="ti" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.tiSend(i)}>{i.ti?.state === 'lost' ? '再送去 TrustInsure' : '送去 TrustInsure'}</button>);
     if (s === 'renew' && i.ti?.state === 'lost' && !renewOnly(i)) btns.push(<button key="sk" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.skipRenew(i)}>顾客不更新，直接开单</button>);
     // 只更新保险 / 路税：没有「预约」那一步，取消放在这里
-    if (s === 'renew' && renewOnly(i)) btns.push(<button key="cx" className="btn ghost" type="button" onClick={() => act.cancel(i)}>取消更新</button>);
+    if (s === 'renew' && renewOnly(i)) btns.push(<button key="cx" className="btn ghost" type="button" onClick={async () => { if (await confirm({ title: `取消 ${i.plate} 这次更新？`, body: '这笔保险 / 路税更新会结束，记录还在。', ok: '取消更新', cancel: '不取消', danger: true })) await act.cancel(i); }}>取消更新</button>);
     // 验车的单和保养 / 维修的单分开开：有工作表的也在这里开验车的单（工作表那边照原本流程开保养单）
     if (s === 'invoice') btns.push(<button key="iv" className={cls} type="button" onClick={() => setDlg('invoice')}>开单 / 完成</button>);
   }

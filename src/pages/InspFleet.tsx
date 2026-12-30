@@ -123,12 +123,13 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const selCar = listed || linked || undefined;
   // 打错的资料：从顾客名单删掉这辆车（验车流程里的记录不受影响）；提示里可以撤销
   const removeCar = async (c: FleetCar) => {
-    if (!(await confirm({ title: `删除 ${c.plate}？`, body: `从验车顾客名单删除这辆车（${c.customer || '没有顾客名'}）。验车流程里的记录不会删除。`, ok: '删除', danger: true }))) return;
+    if (!(await confirm({ title: `删除 ${c.plate}？`, body: `从验车顾客名单删除这辆车（${c.customer || '没有顾客名'}）。验车流程里的记录不会删除。`, ok: '删除', danger: true }))) return false;
     const { id, ...data } = c;
     await store.remove(`inspFleet/${id}`);
     setSel(null);
     setVer((n) => n + 1);
     toast(`已删除 ${c.plate}`, async () => { await store.set(`inspFleet/${id}`, data); setVer((n) => n + 1); });
+    return true;
   };
   const statusText = (c: FleetCar) => {
     const left = daysBetween(t0, c.expiry);
@@ -233,7 +234,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
         );
       })()}
       {upload && <UploadDialog onClose={() => setUpload(false)} onTemplate={template} />}
-      {edit && <EditCar car={edit === 'new' ? null : edit} onClose={() => { setEdit(null); setVer((n) => n + 1); }} />}
+      {edit && <EditCar car={edit === 'new' ? null : edit} onRemove={removeCar} onClose={() => { setEdit(null); setVer((n) => n + 1); }} />}
       {wa && <WhatsAppDialog i={{ id: '', plate: wa.plate, customer: wa.customer, model: wa.model, phone: wa.phone, expiry: wa.expiry, result: 'unbooked', stage: 'notify', attempt: 1, createdAt: '' }} kind="expiry" onSent={sent(wa)} onClose={() => setWa(null)} />}
     </>
   );
@@ -331,9 +332,9 @@ function UploadDialog({ onClose, onTemplate }: { onClose: () => void; onTemplate
   );
 }
 
-function EditCar({ car, onClose }: { car: FleetCar | null; onClose: () => void }) {
+function EditCar({ car, onRemove, onClose }: { car: FleetCar | null; onRemove: (c: FleetCar) => Promise<boolean>; onClose: () => void }) {
   const { toast, confirm } = useUi();
-  const { role, staff } = useApp();
+  const { staff } = useApp();
   const lastAuto = useRef({ v: '' });
   const [f, setF] = useState({ plate: car?.plate || '', customer: car?.customer || '', phone: car?.phone || '', model: car?.model || '', expiry: car?.expiry || '', note: car?.note || '' });
   const set = (k: string, v: string) => setF({ ...f, [k]: v });
@@ -365,7 +366,7 @@ function EditCar({ car, onClose }: { car: FleetCar | null; onClose: () => void }
         <div className="field"><label htmlFor="fc-n">备注</label><input id="fc-n" className="input" value={f.note} onChange={(e) => set('note', e.target.value)} placeholder="例如：顾客自己预约" /></div>
       </div>
       <div className="dlgfoot split">
-        {car && role === 'admin' ? <button className="btn ghost" type="button" style={{ color: 'var(--red-ink)' }} onClick={async () => { if (await confirm({ title: `从名单删除 ${car.plate}？`, body: '只是从名单拿掉，已经进行中的验车不受影响。', ok: '删除', danger: true })) { await store.remove(`inspFleet/${car.id}`); toast('已删除'); onClose(); } }}>删除</button> : <span />}
+        {car ? <ActButton className="btn ghost" busyText={null} style={{ color: 'var(--red-ink)' }} onClick={async () => { if (await onRemove(car)) onClose(); }}>删除</ActButton> : <span />}
         <div style={{ display: 'flex', gap: 10 }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><ActButton className="btn" disabled={!plateKey(f.plate) || !f.expiry} onClick={save}>保存</ActButton></div>
       </div>
     </Modal>

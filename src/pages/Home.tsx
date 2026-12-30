@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { urgentFirst } from '../lib/actions';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { WsSheet } from '../components/WsSheet';
 import { useWsSort, WsRows } from '../components/WsRows';
@@ -26,6 +26,7 @@ import { fmtMD, fmtTime, fmtWeekday, statusOf, today } from '../lib/utils';
 export default function Home() {
   const { staff, role, statuses } = useApp();
   const { toast } = useUi();
+  const nav = useNavigate();
   const open = useOpenWorksheets();
   const { rows: notes, unread } = useMyNotifications();
   const [pushMsg, setPushMsg] = useState('');
@@ -51,7 +52,6 @@ export default function Home() {
     { k: 'unread', l: '未读在前', v: (n) => ((n.readBy || []).includes(staff?.id || '') ? 1 : 0) },
   ]);
   const [selId, setSelId] = useState<string | null>(null);
-  const [selTodo, setSelTodo] = useState<Todo | null>(null);
   const [selNote, setSelNote] = useState<string | null>(null);
 
   // 右上角铃铛：切到「通知」并捲到列表。每按一次都是新的一格浏览记录；从别页返回的（已经记住分页）就不要再切
@@ -93,7 +93,8 @@ export default function Home() {
 
   // dark section
   const todos = data?.todos || [];
-  const curTab = tab ?? 'ws';
+  // 还有事要处理就先看「要处理」，没有才看工作表
+  const curTab = tab ?? (!data || todos.length ? 'todo' : 'ws');
   const people = [...new Set(ws.flatMap((w) => (w.assigneeName || '').split('、')).filter(Boolean))];
   const types = [...new Set(ws.flatMap((w) => wsTypesOf(w)))];
   // 筛选：手机按「筛选」打开面板，电脑用上方的下拉；两边是同一份条件
@@ -204,7 +205,7 @@ export default function Home() {
         </div>
 
         {curTab === 'todo' && (!data ? <Loading /> : todos.length === 0 ? <p className="kd" style={{ margin: 0 }}>都处理完了，新的工作会在这里出现，也会弹窗通知你。</p> : (
-          <Rows rows={todoSort.apply(todoRows)} label="要处理" sort={todoSort.sort} onSort={todoSort.choose} onOpen={(t) => (t.wsId && (open || []).some((w) => w.id === t.wsId) ? setSelId(t.wsId) : setSelTodo(t))}
+          <Rows rows={todoSort.apply(todoRows)} label="要处理" sort={todoSort.sort} onSort={todoSort.choose} onOpen={(t) => (t.wsId && (open || []).some((w) => w.id === t.wsId) ? setSelId(t.wsId) : nav(t.href))}
             tone={(t) => (t.tone === 'red' ? 'late' : '')}
             cols={[
               { h: '类别', w: '120px', m: 'side', sk: 'tag', c: (t) => <Pill tone={t.tone}>{t.tag}</Pill> },
@@ -239,12 +240,6 @@ export default function Home() {
         )}
       </section>
       {selId && (open || []).some((w) => w.id === selId) && <WsSheet w={(open || []).find((w) => w.id === selId)!} onClose={() => setSelId(null)} />}
-      {selTodo && (
-        <Sheet label={selTodo.title} title={selTodo.title} chips={<Pill tone={selTodo.tone}>{selTodo.tag}</Pill>} onClose={() => setSelTodo(null)}
-          foot={<Link className="btn" to={selTodo.href}>{selTodo.cta}<Icon name="right" /></Link>}>
-          <p style={{ margin: 0, lineHeight: 1.6 }}>{selTodo.sub}</p>
-        </Sheet>
-      )}
       {selNote && (() => { const n0 = (notes || []).find((x) => x.id === selNote); const n = n0 && { ...n0, ...noteText(n0, getPrefs().lang) }; return n && (
         <Sheet label={`通知 ${n.title}`} title={n.title} sub={fmtTime(n.createdAt)} onClose={() => setSelNote(null)}
           foot={n.href ? <Link className="btn" to={n.href}>打开<Icon name="right" /></Link> : undefined}>
