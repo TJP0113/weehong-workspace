@@ -5,12 +5,27 @@ import { DEMO_USERS } from '../lib/demo';
 import { DEMO } from '../lib/firebase';
 import { resetDemo, restartReads, retryReads } from '../lib/store';
 import { roleLabel } from '../lib/types';
+import { friendlyError } from '../lib/friendlyError';
+import { setPrefs, usePrefs, type Lang } from '../lib/prefs';
+
+/** 登录前也能换语言（不用先登录再到设置里找） */
+function LangSwitch() {
+  const [{ lang }] = usePrefs();
+  return (
+    <div className="loginlang notranslate" translate="no" role="group" aria-label="Language 语言 Bahasa">
+      {([['zh', '中文'], ['en', 'English'], ['ms', 'Bahasa Melayu']] as [Lang, string][]).map(([k, l]) => (
+        <button key={k} type="button" aria-pressed={lang === k} className={lang === k ? 'on' : ''} lang={k === 'zh' ? 'zh-Hans' : k} onClick={() => { if (lang !== k) { setPrefs({ lang: k }); location.reload(); } }}>{l}</button>
+      ))}
+    </div>
+  );
+}
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}>
       <section className="card" style={{ width: '100%', maxWidth: 460, padding: '40px 36px', gap: 24, border: '1px solid var(--line2)' }}>
         <div className="brand"><img className="logo-dark" src="/logo-white.png" alt="WEE HONG" style={{ height: 72 }} /><img className="logo-light" src="/logo-color.png" alt="WEE HONG" style={{ height: 72 }} /></div>
+        <LangSwitch />
         {children}
         <a className="small muted" href="/privacy.html" style={{ alignSelf: 'center' }}>隐私权政策</a>
       </section>
@@ -21,6 +36,12 @@ function Frame({ children }: { children: React.ReactNode }) {
 export default function Login() {
   const { signIn } = useApp();
   const [err, setErr] = useState('');
+  const [going, setGoing] = useState(false);
+  const google = async () => {
+    setErr(''); setGoing(true);
+    try { await signIn(); } catch (e) { setErr(authMsg(e)); }
+    setGoing(false);
+  };
   if (DEMO) {
     return (
       <Frame>
@@ -45,8 +66,8 @@ export default function Login() {
         <h1 style={{ fontSize: '1.75rem' }}>登录维修工作表系统</h1>
         <p className="muted" style={{ margin: 0 }}>用 Google 账号，或用 email + 密码登录。</p>
       </div>
-      <button className="btn big" type="button" style={{ background: '#fff', color: '#1A1A1D' }} onClick={() => signIn().catch((e) => setErr(authMsg(e)))}>
-        <Icon name="user" size={20} /> 使用 Google 账号登录
+      <button className="btn big" type="button" disabled={going} aria-busy={going || undefined} style={{ background: '#fff', color: '#1A1A1D' }} onClick={google}>
+        <Icon name="user" size={20} /> {going ? '登录中…' : '使用 Google 账号登录'}
       </button>
       {err && <p role="alert" style={{ color: 'var(--red-ink)', margin: 0 }}>{err}</p>}
       <div className="logindiv" aria-hidden="true"><span>或用 email 登录</span></div>
@@ -69,7 +90,7 @@ function authMsg(e: any): string {
   if (c === 'auth/network-request-failed') return '连不上网络，请检查网络后再试';
   if (c === 'auth/operation-not-allowed') return '系统还没开启 email + 密码登录，请联系管理员';
   if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return '';
-  return e?.message || '登录失败，请再试一次';
+  return friendlyError(e, '登录失败，请再试一次');
 }
 
 /** email + 密码：登录；第一次使用就设定密码（寄验证信）；忘记密码寄重设信 */
@@ -79,6 +100,7 @@ function PasswordLogin() {
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -103,9 +125,10 @@ function PasswordLogin() {
       <div className="field"><label htmlFor="lg-e">Email</label>
         <input id="lg-e" className="input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="例如：ali@gmail.com" /></div>
       {mode !== 'reset' && <div className="field"><label htmlFor="lg-p">{mode === 'setup' ? '设定密码（至少 6 个字）' : '密码'}</label>
-        <input id="lg-p" className="input" type="password" autoComplete={mode === 'setup' ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} /></div>}
+        <div className="pwbox"><input id="lg-p" className="input" type={show ? 'text' : 'password'} data-nocaps autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete={mode === 'setup' ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} />
+          <button className="linkbtn lglink" type="button" aria-pressed={show} onClick={() => setShow(!show)}>{show ? '隐藏密码' : '显示密码'}</button></div></div>}
       {mode === 'setup' && <div className="field"><label htmlFor="lg-p2">再输入一次密码</label>
-        <input id="lg-p2" className="input" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></div>}
+        <input id="lg-p2" className="input" type={show ? 'text' : 'password'} data-nocaps autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></div>}
       {err && <p role="alert" style={{ color: 'var(--red-ink)', margin: 0 }}>{err}</p>}
       {msg && <p role="status" className="sub small" style={{ margin: 0, lineHeight: 1.6 }}>{msg}</p>}
       <button className="btn big" type="submit" disabled={busy}>
@@ -133,12 +156,12 @@ export function VerifyEmail() {
       </div>
       <button className="btn big" type="button" disabled={busy} onClick={async () => {
         setBusy(true); setMsg('');
-        try { if (!(await recheckVerify())) setMsg('还没有验证。请先点验证信里的链接，再按一次。'); } catch (e: any) { setMsg(e.message); }
+        try { if (!(await recheckVerify())) setMsg('还没有验证。请先点验证信里的链接，再按一次。'); } catch (e) { setMsg(authMsg(e)); }
         setBusy(false);
       }}>我已经验证了</button>
       {msg && <p role="status" className="small" style={{ margin: 0, color: 'var(--amber-ink)' }}>{msg}</p>}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <button className="btn ghost" type="button" onClick={async () => { try { await resendVerify(); setMsg('已再寄一次验证信'); } catch (e: any) { setMsg(authMsg(e) || e.message); } }}>再寄一次验证信</button>
+        <button className="btn ghost" type="button" onClick={async () => { try { await resendVerify(); setMsg('已再寄一次验证信'); } catch (e) { setMsg(authMsg(e)); } }}>再寄一次验证信</button>
         <button className="btn ghost" type="button" onClick={() => signOut()}>换一个账号</button>
       </div>
     </Frame>

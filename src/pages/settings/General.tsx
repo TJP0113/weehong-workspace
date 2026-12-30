@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useUi } from '../../components/ui';
+import { ActButton, useUi } from '../../components/ui';
+import { useUnsaved } from '../../lib/useUnsaved';
 import { useApp } from '../../lib/app';
 import { store } from '../../lib/store';
 import type { GeneralSettings } from '../../lib/types';
@@ -16,14 +17,13 @@ export default function General() {
   const [vehicles, setVehicles] = useState(general.vehicles.join('\n'));
   const [kinds, setKinds] = useState(general.machineKinds.join('，'));
   const [cats, setCats] = useState(general.partCategories.join('\n'));
-  const [busy, setBusy] = useState(false);
+  const snap = JSON.stringify([g, vehicles, kinds, cats]);
+  const [saved, setSaved] = useState(snap);
+  useUnsaved(edit && snap !== saved);
   const save = async () => {
-    setBusy(true);
-    try {
-      await store.set('settings/general', { ...g, vehicles: list(vehicles), machineKinds: list(kinds), partCategories: list(cats) }, true);
-      toast('已保存公司资料');
-    } catch (e: any) { toast(`保存失败：${e?.message || e}`); }
-    setBusy(false);
+    await store.set('settings/general', { ...g, vehicles: list(vehicles), machineKinds: list(kinds), partCategories: list(cats) }, true);
+    setSaved(snap);
+    toast('已保存公司资料');
   };
   const hint = (t: string) => <span className="small muted">{t}</span>;
   return (
@@ -66,7 +66,7 @@ export default function General() {
         </div>
       </fieldset>
 
-      {edit && <button className="btn" style={{ alignSelf: 'flex-start' }} type="button" disabled={busy} onClick={save}>{busy ? '保存中…' : '保存'}</button>}
+      {edit && <ActButton className="btn" style={{ alignSelf: 'flex-start' }} onClick={save}>保存</ActButton>}
     </section>
   );
 }

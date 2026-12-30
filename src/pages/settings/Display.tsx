@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { Switch } from '../../components/ui';
 import { useApp } from '../../lib/app';
+import { friendlyError } from '../../lib/friendlyError';
 import { enablePush } from '../../lib/notify';
 import { store } from '../../lib/store';
 import { NOTIFY_KINDS, playSound, usePrefs, type Lang, type SoundKind, type Theme } from '../../lib/prefs';
@@ -46,7 +47,8 @@ export default function Display() {
       <div className="col" style={{ gap: 20 }}>
       <section className="card">
         <div className="col" style={{ gap: 4 }}><h2>弹窗通知与提示音</h2><span className="k">手机和电脑都会弹出通知，即使没有打开系统</span></div>
-        <button className="btn" type="button" onClick={async () => setMsg(await enablePush(staff!.id).catch((e) => e.message))}><Icon name="bell" />在这台设备开启弹窗通知</button>
+        <button className="btn" type="button" onClick={async () => setMsg(await enablePush(staff!.id)
+          .catch((e) => friendlyError(e, '没有开启成功，请再试一次')))}><Icon name="bell" />在这台设备开启弹窗通知</button>
         {msg && <span className="small muted">{msg}</span>}
         {NOTIFY_KINDS.map((n) => <div key={n.key} className="sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 14px' }}><span>{n.label}</span><Switch on={p.notify[n.key] !== false} label={n.label} onChange={(v) => { const notify = { ...p.notify, [n.key]: v }; set({ notify }); store.update(`users/${staff!.id}`, { notify }).catch(() => {}); }} /></div>)}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

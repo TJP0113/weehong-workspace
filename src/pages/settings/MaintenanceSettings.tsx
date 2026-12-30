@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon';
 import { DateInput } from '../../components/DateInput';
 import { useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
+import { useUnsaved } from '../../lib/useUnsaved';
 import { setMaintenance, whenLabel } from '../../lib/maintenance';
 
 // datetime-local 要本地时间格式 yyyy-mm-ddThh:mm
@@ -15,6 +16,7 @@ export default function MaintenanceSettings() {
   const [msg, setMsg] = useState(m.message || '');
   const [until, setUntil] = useState(toLocal(m.until));
   const [busy, setBusy] = useState(false);
+  useUnsaved(role === 'admin' && !busy && msg !== (m.message || ''));
   if (role !== 'admin') return <section className="card"><h2>网站维护</h2><p className="muted" style={{ margin: 0 }}>只有管理员可以开启或结束维护模式。</p></section>;
   const [uDate, uTime] = [until.slice(0, 10), until.slice(11, 16)];
   const setU = (d: string, t: string) => setUntil(d ? `${d}T${t || '17:00'}` : '');

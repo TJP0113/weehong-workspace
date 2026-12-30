@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
+import { friendlyError } from '../../lib/friendlyError';
 import { download, exportAll, markBackup, readFile, restore, summary, type BackupFile } from '../../lib/backup';
 import { setMaintenance } from '../../lib/maintenance';
 import { useDoc } from '../../lib/store';
@@ -29,13 +30,13 @@ export default function BackupSettings() {
       download(f);
       await markBackup(f, staff!).catch(() => undefined);
       toast(`已下载备份，共 ${f.docs.length} 笔资料`);
-    } catch (e: any) { toast(`备份失败：${e?.message || e}`); }
+    } catch (e) { toast(friendlyError(e, '没有备份成功，请再试一次'), undefined, 'error'); }
     setProg(null);
   };
 
   const pick = async (f?: File) => {
     if (!f) return;
-    try { setFile(await readFile(f)); setFileName(f.name); } catch (e: any) { setFile(null); toast(e?.message || String(e)); }
+    try { setFile(await readFile(f)); setFileName(f.name); } catch (e) { setFile(null); toast(friendlyError(e, '读不到这个备份文件'), undefined, 'error'); }
   };
 
   const doRestore = async () => {
@@ -52,8 +53,8 @@ export default function BackupSettings() {
       const r = await restore(file, staff!, onProg);
       toast(`已还原到 ${fmtTime(file.at)}：写回 ${r.written} 笔，删除 ${r.deleted} 笔`);
       setFile(null); setFileName('');
-    } catch (e: any) {
-      toast(`还原没有完成：${e?.message || e}。现在的资料已经先下载了，可以再试一次。`);
+    } catch (e) {
+      toast(`还原没有完成：${friendlyError(e, '出错了')}。现在的资料已经先下载了，可以再试一次。`, undefined, 'error');
     } finally {
       if (!wasOn) await setMaintenance(false, staff!, '', '').catch(() => undefined);
       setProg(null);

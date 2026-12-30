@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { Banner, Pill, Switch, useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
-import { API_URL, DEMO } from '../../lib/firebase';
+import { friendlyError } from '../../lib/friendlyError';
+import { API_URL, DEMO, VAPID_KEY } from '../../lib/firebase';
 import { apiRedirect, callApi } from '../../lib/notify';
 import { store, useDoc } from '../../lib/store';
 import { fmtTime } from '../../lib/utils';
@@ -32,17 +33,18 @@ export default function Integrations() {
   };
   const check = async () => {
     setBusy('pcheck');
-    try { setPs(await callApi('/api/push/status')); } catch (e: any) { toast(e.message); }
+    try { setPs(await callApi('/api/push/status')); } catch (e) { toast(friendlyError(e, '没有成功，请再试一次'), undefined, 'error'); }
     setBusy('');
   };
   const edit = can('settings.edit');
+  const pushReady = !DEMO && !!API_URL && !!VAPID_KEY;
   const ac = d?.autocount;
   const g = d?.google;
   const o = { drivePdf: true, drivePhotos: true, calMaint: true, calRentEnd: true, calInspection: true, calTrips: true, ...(d?.options || {}) };
   const setOpt = (k: keyof typeof o, v: boolean) => store.set('settings/integrations', { options: { ...o, [k]: v } }, true);
   const run = async (key: string, path: string, ok: string) => {
     setBusy(key);
-    try { await callApi(path); toast(ok); } catch (e: any) { toast(e.message); }
+    try { await callApi(path); toast(ok); } catch (e) { toast(friendlyError(e, '没有成功，请再试一次'), undefined, 'error'); }
     setBusy('');
   };
   const card = (title: string, sub: string, icon: string, status: React.ReactNode, children: React.ReactNode) => (
@@ -94,7 +96,7 @@ export default function Integrations() {
           <span className="small muted">连接 Google 账号后会自动建立日历，可在 Google 日历里再共享给员工。</span>
         </>)}
         {card('AutoCount', '同步机械、顾客资料（零件在本系统管理）', 'sync', <Pill tone={!ac?.configured ? 'grey' : ac.lastError && (!ac.lastSuccess || ac.lastRun! > ac.lastSuccess) ? 'amber' : 'green'}>{!ac?.configured ? '未设定' : ac.lastError && (!ac.lastSuccess || ac.lastRun! > ac.lastSuccess) ? '同步失败' : '已连接'}</Pill>, <>
-          {row('连接方式', 'AOTG API')}
+          {row('连接方式', '自动同步')}
           {row('同步频率', '每 15 分钟')}
           {row('最近成功同步', ac?.lastSuccess ? fmtTime(ac.lastSuccess) : '—')}
           {ac?.counts && row('上次同步', `机械 ${ac.counts.machines ?? 0} · 顾客 ${ac.counts.customers ?? 0}（只同步编号、名字、电话）`)}
@@ -111,8 +113,8 @@ export default function Integrations() {
           {can('users.edit') && <div className="chips"><button className="btn ghost sm" type="button" disabled={busy === 'ti'} onClick={pingTi}><Icon name="check" />测试连接</button></div>}
           <span className="small muted">只办路税的单不会送过去。</span>
         </>)}
-        {card('弹窗通知', '手机和电脑的推送通知', 'bell', <Pill tone="green">已启用</Pill>, <>
-          {row('推送服务', 'Firebase Cloud Messaging')}
+        {card('弹窗通知', '手机和电脑的推送通知', 'bell', <Pill tone={pushReady ? 'green' : 'amber'}>{pushReady ? '已启用' : '还没设好'}</Pill>, <>
+          {row('推送服务', '系统自带')}
           {row('发送频率', '每分钟检查一次')}
           <span className="small muted">每个人在“显示与语言”页按“开启弹窗通知”，就会在那台设备收到通知。</span>
           <div className="chips">

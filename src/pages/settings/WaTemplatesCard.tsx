@@ -2,6 +2,8 @@
 import { useRef, useState } from 'react';
 import { useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
+import { friendlyError } from '../../lib/friendlyError';
+import { useUnsaved } from '../../lib/useUnsaved';
 import { store } from '../../lib/store';
 import { WA_DEFAULTS, WA_KINDS, WA_LANGS, WA_TAGS, waFill, waTemplate, type WaKind, type WaLang, type WaTemplates } from '../../lib/inspection';
 
@@ -21,6 +23,7 @@ export function WaTemplatesCard() {
   const text = waTemplate(kind, lang, all);
   const custom = (k: string) => !!all[k as keyof WaTemplates]?.trim() && all[k as keyof WaTemplates] !== WA_DEFAULTS[k.split('.')[1] as WaLang][k.split('.')[0] as WaKind];
   const dirty = JSON.stringify(all) !== JSON.stringify(general.waTemplates || {});
+  useUnsaved(edit && dirty);
   const set = (v: string) => setAll((a) => ({ ...a, [key]: v }));
   const insert = (tag: string) => {
     const el = ta.current;
@@ -38,7 +41,7 @@ export function WaTemplatesCard() {
       await store.update('settings/general', { waTemplates: clean }).catch(() => store.set('settings/general', { waTemplates: clean }, true));
       setAll(clean);
       toast('已保存讯息范本');
-    } catch (x: any) { setErr(`保存失败：${x?.message || x}`); }
+    } catch (x) { setErr(friendlyError(x)); }
     setBusy(false);
   };
   return (
@@ -55,7 +58,7 @@ export function WaTemplatesCard() {
       </div>
       <div className="field">
         <label htmlFor="wa-tpl">内容{custom(key) ? '（已修改）' : '（系统默认）'}</label>
-        <textarea id="wa-tpl" data-nocaps ref={ta} className="input" rows={5} disabled={!edit} value={text} onChange={(e) => set(e.target.value)} />
+        <textarea id="wa-tpl" data-nocaps ref={ta} className="input autogrow" rows={5} disabled={!edit} value={text} onChange={(e) => set(e.target.value)} />
         {edit && <div className="chips" role="group" aria-label="插入资料">
           <span className="small muted">插入：</span>
           {WA_TAGS.map((t) => <button key={t.k} type="button" className="btn ghost sm" onClick={() => insert(t.k)}>{t.l}</button>)}

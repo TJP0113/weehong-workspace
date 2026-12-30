@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ListInput } from '../../components/ListInput';
 import { Icon } from '../../components/Icon';
-import { Loading, Modal, useUi } from '../../components/ui';
+import { ActButton, Loading, Modal, useUi } from '../../components/ui';
 import { now } from '../../lib/utils';
 import { useApp } from '../../lib/app';
 import { store, useCollection, useCount } from '../../lib/store';
@@ -14,7 +14,7 @@ export default function Positions() {
   const { positions, general, can, staff } = useApp();
   // 改了位置或分类，也记下是谁改的（仓库列表的「最后修改」）
   const stamp = () => ({ updatedAt: now(), updatedBy: staff!.name });
-  const { toast } = useUi();
+  const { toast, confirm } = useUi();
   const edit = can('settings.edit');
   const [q, setQ] = useState('');
   // parts that already have positions, or what the search finds — never the whole AutoCount list
@@ -24,10 +24,17 @@ export default function Positions() {
   const parts = dq ? found : withPos;
   const [g, setG] = useState<PositionGroup | null>(null);
   const saveGroups = async (list: PositionGroup[]) => { await store.set('settings/positions', { list }); toast('已保存'); };
-  const toggle = (p: Part, gid: string) => {
+  const toggle = async (p: Part, gid: string) => {
     const on = (p.groups || []).includes(gid);
     const groups = on ? (p.groups || []).filter((x) => x !== gid) : [...(p.groups || []), gid];
-    store.update(`parts/${p.id}`, { groups, hasPos: groups.length > 0, ...stamp() });
+    const prev = { groups: p.groups || [], hasPos: (p.groups || []).length > 0 };
+    await store.update(`parts/${p.id}`, { groups, hasPos: groups.length > 0, ...stamp() });
+    toast(`已保存 · ${p.name}`, () => store.update(`parts/${p.id}`, { ...prev, ...stamp() }));
+  };
+  const setCat = async (p: Part, category: string) => {
+    const prev = p.category || '';
+    await store.update(`parts/${p.id}`, { category, ...stamp() });
+    toast(`已保存 · ${p.name}`, () => store.update(`parts/${p.id}`, { category: prev, ...stamp() }));
   };
   const combos = (p: Part) => {
     let c: string[][] = [[]];
@@ -49,7 +56,7 @@ export default function Positions() {
         <div className="grid-auto">
           {positions.map((x) => (
             <div key={x.id} className="sub col" style={{ gap: 10, padding: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b>{x.name}</b>{edit && <button className="iconbtn" style={{ width: 32, height: 32 }} type="button" aria-label={`编辑 ${x.name}`} onClick={() => setG(x)}><Icon name="edit" size={14} /></button>}</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b>{x.name}</b>{edit && <button className="iconbtn" type="button" aria-label={`编辑 ${x.name}`} onClick={() => setG(x)}><Icon name="edit" size={14} /></button>}</div>
               <div className="chips">{x.options.map((o) => <span key={o} className="tag">{o}</span>)}</div>
               <span className="small muted">{x.en ? `${x.en} · ` : ''}用于 <GroupCount id={x.id} /> 个零件</span>
             </div>
@@ -68,7 +75,7 @@ export default function Positions() {
               <div key={p.id} className="lrow" style={{ minWidth: minW, display: 'grid', gridTemplateColumns: cols, gap: 12, alignItems: 'center', padding: '8px 14px' }}>
                 <span className="two"><b className="ell">{p.name}</b><span className="ell">{combos(p)}</span></span>
                 {positions.map((x) => { const on = (p.groups || []).includes(x.id); return <button key={x.id} type="button" role="checkbox" aria-checked={on} aria-label={`${p.name} ${x.name}`} disabled={!edit} onClick={() => toggle(p, x.id)} className={`check ${on ? 'on' : ''}`} style={{ width: 40, height: 40, borderRadius: 10, justifySelf: 'center', cursor: edit ? 'pointer' : 'default' }}>{on && <Icon name="check" size={14} stroke={3} />}</button>; })}
-                <select className="input" style={{ height: 40 }} aria-label={`${p.name} 分类`} disabled={!edit} value={p.category || ''} onChange={(e) => store.update(`parts/${p.id}`, { category: e.target.value, ...stamp() })}><option value="">不分类</option>{general.partCategories.map((c) => <option key={c}>{c}</option>)}</select>
+                <select className="input" style={{ height: 40 }} aria-label={`${p.name} 分类`} disabled={!edit} value={p.category || ''} onChange={(e) => setCat(p, e.target.value)}><option value="">不分类</option>{general.partCategories.map((c) => <option key={c}>{c}</option>)}</select>
               </div>
             ))}
           </div>
@@ -78,10 +85,16 @@ export default function Positions() {
         <Modal title={positions.some((x) => x.id === g.id) ? '编辑选项组' : '新增选项组'} onClose={() => setG(null)}>
           <div className="field"><label htmlFor="gn">名称 *</label><input id="gn" className="input" value={g.name} onChange={(e) => setG({ ...g, name: e.target.value })} placeholder="例如：内 / 外" /></div>
           <div className="field"><label htmlFor="ge">英文（选填，打印用）</label><input id="ge" className="input" value={g.en || ''} onChange={(e) => setG({ ...g, en: e.target.value })} placeholder="例如：Inner / Outer" /></div>
-          <div className="field"><label htmlFor="go">选项（用逗号分开）</label><ListInput id="go" className="input" value={g.options} onChange={(options) => setG({ ...g, options })} placeholder="内，外" /></div>
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between' }}>
-            {positions.some((x) => x.id === g.id) ? <button className="btn ghost" type="button" onClick={async () => { await saveGroups(positions.filter((x) => x.id !== g.id)); setG(null); }}>删除这个选项组</button> : <span />}
-            <div style={{ display: 'flex', gap: 10 }}><button className="btn ghost" type="button" onClick={() => setG(null)}>取消</button><button className="btn" type="button" disabled={!g.name || g.options.length < 2} onClick={async () => { await saveGroups(positions.some((x) => x.id === g.id) ? positions.map((x) => (x.id === g.id ? g : x)) : [...positions, g]); setG(null); }}>保存</button></div>
+          <div className="field"><label htmlFor="go">选项（用逗号分开，至少两个）*</label><ListInput id="go" className="input" value={g.options} onChange={(options) => setG({ ...g, options })} placeholder="内，外" /></div>
+          <div className="dlgfoot split">
+            {positions.some((x) => x.id === g.id) ? <ActButton className="btn ghost danger" busyText={null} onClick={async () => {
+              if (!(await confirm({ title: `删除「${g.name}」？`, body: '用这个选项组的零件，加入工作表时不会再问位置；已经在工作表里的零件不变。', ok: '删除', danger: true }))) return;
+              const prev = positions;
+              await store.set('settings/positions', { list: positions.filter((x) => x.id !== g.id) });
+              toast(`已删除 ${g.name}`, () => store.set('settings/positions', { list: prev }));
+              setG(null);
+            }}>删除这个选项组</ActButton> : <span />}
+            <div style={{ display: 'flex', gap: 10 }}><button className="btn ghost" type="button" onClick={() => setG(null)}>取消</button><ActButton className="btn" disabled={!g.name.trim() || g.options.length < 2} onClick={async () => { await saveGroups(positions.some((x) => x.id === g.id) ? positions.map((x) => (x.id === g.id ? g : x)) : [...positions, g]); setG(null); }}>保存</ActButton></div>
           </div>
         </Modal>
       )}

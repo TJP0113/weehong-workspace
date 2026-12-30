@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pill, useUi } from '../../components/ui';
+import { ActButton, Pill, useUi } from '../../components/ui';
+import { useUnsaved } from '../../lib/useUnsaved';
 import { useApp } from '../../lib/app';
 import { store } from '../../lib/store';
 import { ROLES, type Role, type StatusDef, type Tone } from '../../lib/types';
@@ -12,6 +13,15 @@ export default function Statuses() {
   const { toast } = useUi();
   const edit = can('settings.edit');
   const [list, setList] = useState<StatusDef[]>(statuses);
+  const [saved, setSaved] = useState(() => JSON.stringify(statuses));
+  useUnsaved(edit && JSON.stringify(list) !== saved);
+  const blank = list.some((s) => !s.label.trim());
+  const save = async () => {
+    const next = list.map((s) => ({ ...s, label: s.label.trim() }));
+    await store.set('settings/statuses', { list: next });
+    setList(next); setSaved(JSON.stringify(next));
+    toast('已保存');
+  };
   const set = (i: number, p: Partial<StatusDef>) => setList(list.map((s, j) => (j === i ? { ...s, ...p } : s)));
   return (
     <section className="card">
@@ -25,7 +35,8 @@ export default function Statuses() {
           <Pill tone={s.tone}>{s.label}</Pill>
         </div>
       ))}
-      {edit && <button className="btn" style={{ alignSelf: 'flex-start' }} type="button" onClick={async () => { await store.set('settings/statuses', { list }); toast('已保存'); }}>保存</button>}
+      {blank && <span className="small" role="alert" style={{ color: 'var(--red-ink)' }}>状态名称不能空白</span>}
+      {edit && <ActButton className="btn" style={{ alignSelf: 'flex-start' }} disabled={blank} onClick={save}>保存</ActButton>}
     </section>
   );
 }
