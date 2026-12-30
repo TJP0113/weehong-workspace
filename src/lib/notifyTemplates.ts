@@ -88,12 +88,12 @@ export function renderNotify(key: string, vars: Record<string, string | number |
    范本里存的变数一律是中文名（{状态}）；画面上按语言显示成 {Status}，存回去时再换成中文名。 */
 export type NotifyLang = 'zh' | 'en' | 'ms';
 const TAGS: Record<string, [string, string]> = {
-  工作表号: ['Sheet no.', 'No. helaian'], 车牌: ['No. Plate', 'No. Plat'], 顾客: ['Customer', 'Pelanggan'], 车型: ['Model', 'Model'],
-  操作的人: ['Staff', 'Staf'], 状态: ['Status', 'Status'], 原因: ['Reason', 'Sebab'], 紧急标记: ['Urgent mark', 'Tanda segera'],
+  工作表号: ['Sheet no.', 'No. helaian'], 车牌: ['No. plate', 'No. plat'], 顾客: ['Customer', 'Pelanggan'], 车型: ['Model', 'Model'],
+  操作的人: ['Staff', 'Kakitangan'], 状态: ['Status', 'Status'], 原因: ['Reason', 'Sebab'], 紧急标记: ['Urgent mark', 'Tanda segera'],
   零件: ['Parts', 'Alat ganti'], 零件进度: ['Parts progress', 'Kemajuan alat ganti'], 项目: ['Item', 'Perkara'], 订单号: ['Rental no.', 'No. sewaan'],
   机械代号: ['Machine code', 'Kod mesin'], 机械名称: ['Machine name', 'Nama mesin'], 新代号: ['New code', 'Kod baharu'], 日期: ['Date', 'Tarikh'], 时间: ['Time', 'Masa'],
   起: ['From', 'Dari'], 止: ['To', 'Hingga'], 计费: ['Billing', 'Kadar bil'], 行程号: ['Trip no.', 'No. perjalanan'], 行程标题: ['Trip title', 'Tajuk perjalanan'],
-  地点数: ['Stops', 'Bilangan lokasi'], 开单提示: ['Invoice note', 'Nota invois'], 验车地点: ['Inspection place', 'Tempat pemeriksaan'], 哪天: ['Day', 'Hari'],
+  地点数: ['Stops', 'Bilangan hentian'], 开单提示: ['Invoice note', 'Nota invois'], 验车地点: ['Inspection place', 'Tempat pemeriksaan'], 哪天: ['Day', 'Hari'],
   保养方式: ['Service place', 'Tempat servis'], 数量: ['Quantity', 'Kuantiti'], 事项: ['To-do', 'Tugasan'],
 };
 export const tagLabel = (v: string, lang: NotifyLang) => (lang === 'zh' ? v : TAGS[v]?.[lang === 'en' ? 0 : 1] || v);

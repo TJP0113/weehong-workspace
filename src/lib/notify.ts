@@ -1,5 +1,5 @@
 import { API_URL, DEMO, app, auth, firebaseConfig, VAPID_KEY } from './firebase';
-import { tr } from './autoTranslate';
+import { loadDict, tr } from './autoTranslate';
 import { getPrefs, playSound } from './prefs';
 import { store } from './store';
 import type { Role, Tone } from './types';
@@ -20,7 +20,9 @@ let saved: NotifyTemplates = {};
 export const setNotifyTemplates = (t?: NotifyTemplates) => { saved = t || {}; };
 
 /** 用范本发通知：key 见 notifyTemplates.ts 的 NOTIFY_DEFS，vars 填 {变数}。 */
-export function notifyT(to: string | { role: Role }, key: string, vars: Record<string, string | number | null | undefined>, href: string, tone: Tone = 'blue', kind = 'mine') {
+export async function notifyT(to: string | { role: Role }, key: string, vars: Record<string, string | number | null | undefined>, href: string, tone: Tone = 'blue', kind = 'mine') {
+  // 收件人可能用英文或马来文：先有翻译表才写得出那两种语言（网络慢就不等太久）
+  await Promise.race([loadDict().catch(() => undefined), new Promise((r) => { setTimeout(r, 4000); })]);
   const t = renderNotify(key, vars, saved);
   return notify(to, t.title, t.body, href, tone, kind, notifyI18n(key, vars, saved, tr));
 }
@@ -71,7 +73,10 @@ export async function callApi(path: string, body?: any) {
   const token = await auth!.currentUser!.getIdToken();
   const r = await fetch(API_URL + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || `请求失败 (${r.status})`);
+  if (!r.ok) {
+    if (!j.error) console.error(path, r.status);
+    throw new Error(j.error || (r.status === 401 ? '登录已过期，请重新登录' : '没有成功，请再试一次'));
+  }
   return j;
 }
 export async function apiRedirect(path: string) {

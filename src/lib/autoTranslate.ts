@@ -2,22 +2,32 @@
    (with {0}-style placeholders for values), so the page is written in Chinese and switched to English or
    Malay here, after React renders. Data people enter (customer names, notes) and AutoCount part names are
    left as they are. Elements with translate="no" or class "notranslate" are skipped. */
-import DICT from './dict.json';
 import { getPrefs } from './prefs';
 
 type Lang = 'zh' | 'en' | 'ms';
 const CJK = /[一-鿿]/;
-const D = DICT as unknown as Record<string, [string, string]>;
 
 const exact = new Map<string, [string, string]>();
 const patterns: { re: RegExp; out: [string, string]; w: number; dot: boolean; lead: boolean }[] = [];
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
-for (const [k, v] of Object.entries(D)) {
-  if (!/\{\d\}/.test(k)) { exact.set(k.trim(), v); continue; }
-  const parts = k.trim().split(/\{\d\}/);
-  patterns.push({ re: new RegExp('^' + parts.map(esc).join('(.*?)') + '$', 's'), out: v, w: parts.join('').replace(/\s/g, '').length + (parts[0].trim() ? 0.5 : 0), dot: k.includes('·'), lead: !parts[0].trim() && parts.length > 2 && CJK.test(parts[1].slice(-1)) });
+function build(D: Record<string, [string, string]>) {
+  for (const [k, v] of Object.entries(D)) {
+    if (!/\{\d\}/.test(k)) { exact.set(k.trim(), v); continue; }
+    const parts = k.trim().split(/\{\d\}/);
+    patterns.push({ re: new RegExp('^' + parts.map(esc).join('(.*?)') + '$', 's'), out: v, w: parts.join('').replace(/\s/g, '').length + (parts[0].trim() ? 0.5 : 0), dot: k.includes('·'), lead: !parts[0].trim() && parts.length > 2 && CJK.test(parts[1].slice(-1)) });
+  }
+  patterns.sort((a, b) => b.w - a.w);
 }
-patterns.sort((a, b) => b.w - a.w);
+// 翻译检查工具（weehong-check 的 i18n_gap）会先把翻译表放在这里，不经过下载
+const preset = (globalThis as { __DICT?: Record<string, [string, string]> }).__DICT;
+if (preset) build(preset);
+
+/** 翻译表单独一个文件：中文画面不用下载。要用到英文 / 马来文的地方（选了那个语言、发通知、打印）先等它 */
+let loading: Promise<void> | null = null;
+export function loadDict(): Promise<void> {
+  if (!loading) loading = import('./dict.json').then((m) => { build(m.default as unknown as Record<string, [string, string]>); cache.en.clear(); cache.ms.clear(); }).catch((e) => { loading = null; throw e; });
+  return loading;
+}
 
 // 单字的位置选项（中、内、外、旧…）只有自己成一个词时才翻译；「维修中」「厂内」这种是词的一部分，不能拆开翻
 const HAN = '[一-鿿]';
@@ -42,6 +52,8 @@ export function tr(s: string, lang: Lang = getPrefs().lang as Lang, depth = 0): 
   let out: string | null = null;
   const ex = exact.get(core);
   if (ex) out = ex[li];
+  // 必填栏位的「名称 *」：照名称翻译，星号留着
+  if (out === null && core.length > 1 && core.endsWith('*')) { const base = tr(core.slice(0, -1).trimEnd(), lang, depth + 1); if (!CJK.test(base)) out = `${base} *`; }
   if (out === null && depth < 4) {
     for (const p of patterns) {
       const m = core.match(p.re);
@@ -159,11 +171,19 @@ function processTree(root: Element) {
   root.querySelectorAll('*').forEach(processEl);
 }
 
-let titleOrig = '';
+// 浏览器分页的标题：页面名称 · WEE HONG，跟着画面语言
+let title: (() => string) | null = null;
+const putTitle = () => { if (title) document.title = `${tr(title(), lang)} · WEE HONG`; };
+export function setPageTitle(fn: () => string) { title = fn; putTitle(); }
+
 function all() {
   processTree(document.body);
-  if (!titleOrig) titleOrig = document.title;
-  document.title = lang === 'zh' ? titleOrig : tr(titleOrig, lang);
+  putTitle();
+}
+/** 选了英文 / 马来文：翻译表下载好就整页换过去；网络不好先显示中文，隔几秒再试 */
+function ensureDict() {
+  if (lang === 'zh') return;
+  loadDict().then(all).catch(() => setTimeout(ensureDict, 5000));
 }
 
 let started = false;
@@ -171,7 +191,7 @@ export function setTranslateLang(l: string) {
   const next = (['zh', 'en', 'ms'].includes(l) ? l : 'zh') as Lang;
   if (next === lang && started) return;
   lang = next;
-  if (started) all();
+  if (started) { all(); ensureDict(); }
 }
 
 export function startAutoTranslate() {
@@ -199,4 +219,5 @@ export function startAutoTranslate() {
   window.addEventListener('prefs-changed', () => setTranslateLang(getPrefs().lang));
   obs.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   all();
+  ensureDict();
 }
