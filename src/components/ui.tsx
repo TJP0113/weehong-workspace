@@ -8,6 +8,7 @@ import { Sheet } from './Sheet';
 import type { SortState } from '../lib/useSort';
 import type { StatusDef, Tone } from '../lib/types';
 import { TONES } from '../lib/utils';
+import { getPrefs } from '../lib/prefs';
 
 /* ---------- pills ---------- */
 export function Pill({ tone = 'grey', children }: { tone?: Tone; children: ReactNode }) {
@@ -212,7 +213,7 @@ export function ActButton({ onClick, disabled, children, busyText = '保存中�
 }
 
 /** 按钮还不能按的原因：写在按钮旁边，不用猜 */
-export const Missing = ({ list }: { list: string[] }) => <span className="missing" role="status">还没填：{list.map((x, i) => <span key={x}>{i > 0 && '、'}<span>{x}</span></span>)}</span>;
+export const Missing = ({ list }: { list: string[] }) => <span className="missing" role="status">{list.length > 0 && <>还没填：{list.map((x, i) => <span key={x}>{i > 0 && (getPrefs().lang === 'zh' ? '、' : ', ')}<span>{x}</span></span>)}</>}</span>;
 
 /** guard：有填过内容时，点外面、按 ×、Esc 或返回键会先问要不要放弃（「取消」按钮直接关）。
     里面的栏位本来就会马上保存的弹窗传 guard={false}；只是搜索用的输入框加 data-nodirty。 */

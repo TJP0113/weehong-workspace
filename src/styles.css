@@ -428,7 +428,7 @@ html, body { overflow-x: clip; }
 .fpill { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); color: #F1F4F9; font-size: 0.93rem; cursor: pointer; white-space: nowrap; }
 .fpill select { appearance: none; -webkit-appearance: none; background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; outline: none; padding-right: 2px; }
 .fpill select option { color: #0B1A30; }
-.limebtn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #D2F45C; color: #0B1A30; flex: none; }
+.limebtn { border: 0; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #D2F45C; color: #0B1A30; flex: none; }
 .limebtn.txt { width: auto; border-radius: 999px; padding: 0 18px 0 14px; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; text-decoration: none; }
 .limebtn.txt.alt { background: transparent; color: #D2F45C; box-shadow: inset 0 0 0 1.5px #D2F45C; }
 .pager { margin-left: auto; display: flex; align-items: center; gap: 10px; }
@@ -1717,6 +1717,7 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-siz
 .wapreview { white-space: pre-wrap; line-height: 1.55; padding: 12px 14px; border-radius: 16px 16px 16px 4px; background: rgba(255, 255, 255, 0.55); border: 1px solid var(--line2); font-size: 0.93rem; max-width: 560px; }
 /* 危险操作（删除）：平时是红字，确认框里才是红底按钮 */
 .btn.ghost.danger { background: transparent; color: var(--red-ink); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.qsheet .btn.ghost.danger { color: #FF9B93; border-color: rgba(255, 155, 147, 0.45); } /* 侧栏是深蓝底：用浅红才看得清 */
 .wsmore .menu .btn.danger { color: #B42318; background: rgba(180, 35, 24, 0.06); border-color: rgba(180, 35, 24, 0.2); }
 .iconbtn.danger:hover, .iconbtn.danger:focus-visible { color: #fff; background: var(--red); border-color: var(--red); }
 /* 租赁「7 天内到期」：固定显示 5 项，其余在框里滑；底部淡出提示还有 */
@@ -1843,7 +1844,10 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-siz
 .nomatch .acts { display: flex; flex-wrap: wrap; gap: 8px; }
 /* 按钮旁边「还没填：…」 */
 .missing { flex: 1 1 200px; min-width: 0; align-self: center; font-size: 0.87rem; line-height: 1.45; color: var(--amber-ink); }
+.missing:empty { display: none; }
 .dlgfoot .missing { margin-right: auto; }
+/* 新建工作表：左边步骤长，电脑往下填时右边的总结和「建立」按钮跟着走 */
+@media (min-width: 1000px) { .aside.stick { position: sticky; top: 96px; } }
 @media (max-width: 760px) { .dlgfoot .missing { flex: 1 1 100%; } }
 .qsheet .missing { color: #FFD27A; }
 /* 到期清单：过期的排最前、标红 */
