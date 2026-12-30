@@ -5,7 +5,7 @@ import { Banner, Pill, Switch, useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
 import { friendlyError } from '../../lib/friendlyError';
 import { API_URL, DEMO, VAPID_KEY } from '../../lib/firebase';
-import { apiRedirect, callApi } from '../../lib/notify';
+import { callApi } from '../../lib/notify';
 import { store, useDoc } from '../../lib/store';
 import { fmtTime } from '../../lib/utils';
 import { NOTIFY_KINDS } from '../../lib/prefs';
@@ -41,7 +41,14 @@ export default function Integrations() {
   const ac = d?.autocount;
   const g = d?.google;
   const o = { drivePdf: true, drivePhotos: true, calMaint: true, calRentEnd: true, calInspection: true, calTrips: true, ...(d?.options || {}) };
-  const setOpt = (k: keyof typeof o, v: boolean) => store.set('settings/integrations', { options: { ...o, [k]: v } }, true);
+  const setOpt = async (k: keyof typeof o, v: boolean) => {
+    try { await store.set('settings/integrations', { options: { ...o, [k]: v } }, true); toast('已保存'); } catch (e) { toast(friendlyError(e), undefined, 'error'); }
+  };
+  // 后端先确认是管理员，再给回 Google 的授权网址；登录凭证不放进网址
+  const connectGoogle = async () => {
+    setBusy('google');
+    try { window.location.href = (await callApi('/api/google/connect', { back: window.location.href })).url; } catch (e) { toast(friendlyError(e, '没有成功，请再试一次'), undefined, 'error'); setBusy(''); }
+  };
   const run = async (key: string, path: string, ok: string) => {
     setBusy(key);
     try { await callApi(path); toast(ok); } catch (e) { toast(friendlyError(e, '没有成功，请再试一次'), undefined, 'error'); }
@@ -78,7 +85,7 @@ export default function Integrations() {
           <span className="small muted">复制到 Drive 满 3 个月后，系统里的那份会自动删掉，只留 Drive。</span>
           {g?.lastError && <span className="small" style={{ color: 'var(--red-ink)', overflowWrap: 'anywhere' }}>上次出错：{g.lastError}</span>}
           <div className="chips">
-            {edit && !DEMO && <button className="btn sm" type="button" onClick={() => apiRedirect('/google/connect')}>{g?.connected ? '重新连接 Google' : '连接 Google 账号'}</button>}
+            {edit && !DEMO && <button className="btn sm" type="button" disabled={busy === 'google'} onClick={connectGoogle}>{g?.connected ? '重新连接 Google' : '连接 Google 账号'}</button>}
             {g?.folderUrl && <a className="btn ghost sm" href={g.folderUrl} target="_blank" rel="noreferrer">打开文件夹</a>}
           </div>
         </>)}

@@ -122,7 +122,7 @@ export async function deleteWsPhoto(env: Env, u: any, wsId: string, path: string
   if (ws.status === 'closed') throw Object.assign(new Error('已结案的工作表不能删照片'), { status: 403 });
   const ph = (ws.photos || []).find((p: any) => p.path === path);
   if (!ph) throw Object.assign(new Error('找不到这张照片'), { status: 404 });
-  if (u.role !== 'admin' && ph.by !== u.name) throw Object.assign(new Error('只有上传的人或管理员可以删除这张照片'), { status: 403 });
+  if (u.role !== 'admin' && (ph.byId ? ph.byId !== u.id : ph.by !== u.name)) throw Object.assign(new Error('只有上传的人或管理员可以删除这张照片'), { status: 403 });
   if (!path.startsWith(`worksheets/${wsId}/`)) throw Object.assign(new Error('照片路径不对'), { status: 400 });
   if (!ph.purged) await removeObject(await serviceToken(env), ph.url, path);
   const t = nowIso();

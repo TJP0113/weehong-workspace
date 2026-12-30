@@ -38,6 +38,14 @@ function allowedOrigin(env: Env, origin: string | null) {
   return origin && list.includes(origin) ? origin : env.APP_URL;
 }
 
+/** 授权完回到哪一页：只准回本系统的网址，其他一律回首页 */
+function safeReturn(env: Env, back: unknown) {
+  try {
+    const u = new URL(String(back || ''));
+    return allowedOrigin(env, u.origin) === u.origin ? u.href : env.APP_URL;
+  } catch { return env.APP_URL; }
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const res = await handle(req, env);
@@ -113,17 +121,20 @@ async function handle(req: Request, env: Env): Promise<Response> {
       }
 
       // Connect a company Google account for Drive + Calendar (admin only)
-      if (url.pathname === '/google/connect') {
-        await staffOf(env, url.searchParams.get('token'), ['admin']);
-        if (!env.GOOGLE_CLIENT_ID) return new Response('还没有设定 GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET', { status: 500 });
+      // 网页带登录凭证（Bearer）来问，这里给回 Google 的授权网址；凭证不会出现在网址里
+      if (url.pathname === '/api/google/connect' && req.method === 'POST') {
+        await staffOf(env, bearer, ['admin']);
+        if (!env.GOOGLE_CLIENT_ID) return json(env, { error: '还没有设定 GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET' }, 500);
+        const b: any = await req.json().catch(() => ({}));
         const state = crypto.randomUUID();
-        await env.KV.put(`oauth_state:${state}`, url.searchParams.get('return') || env.APP_URL, { expirationTtl: 600 });
-        return Response.redirect(authUrl(env, `${url.origin}/google/callback`, state), 302);
+        await env.KV.put(`oauth_state:${state}`, safeReturn(env, b.back), { expirationTtl: 600 });
+        return json(env, { url: authUrl(env, `${url.origin}/google/callback`, state) });
       }
       if (url.pathname === '/google/callback') {
         const state = url.searchParams.get('state') || '';
         const back = await env.KV.get(`oauth_state:${state}`);
         if (!back) return new Response('授权已过期，请回到系统重新按“连接 Google 账号”', { status: 400 });
+        await env.KV.delete(`oauth_state:${state}`); // 只能用一次
         const tok = await exchangeCode(env, url.searchParams.get('code') || '', `${url.origin}/google/callback`);
         if (!tok.refresh_token) return new Response('Google 没有给出长期授权，请到 Google 账号的“第三方应用”移除本系统后再连接一次', { status: 400 });
         await env.KV.put('google_refresh_token', tok.refresh_token);

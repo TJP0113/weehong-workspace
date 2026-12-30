@@ -214,7 +214,7 @@ export async function addPhoto(ws: Worksheet, staff: Staff, file: File) {
   const path = `worksheets/${ws.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, '_')}`;
   const small = await shrink(file);
   const url = await store.upload(path, small);
-  const photos = [...(ws.photos || []), { url, path, at: now(), by: staff.name }];
+  const photos = [...(ws.photos || []), { url, path, at: now(), by: staff.name, byId: staff.id }];
   await store.update(`worksheets/${ws.id}`, { photos, updatedAt: now() });
   await logChange(ws.id, staff, '上传维修照片');
   return { url, path };

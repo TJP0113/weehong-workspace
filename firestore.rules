@@ -61,8 +61,13 @@ service cloud.firestore {
     }
     match /machines/{id} {
       allow read: if staff();
-      // 机械本身来自 AutoCount；系统内只改状态、地点、租期、保养
-      allow update: if staff() && only(['status', 'location', 'client', 'rentStart', 'rentEnd', 'rate', 'nextMaintenance']);
+      // 机械本身来自 AutoCount；系统内只改状态、地点、租期、保养。谁能改和画面上的按钮一样：
+      // 交机、收回、换机、改为在维修
+      allow update: if can('rent.ship', ['admin', 'clerk']) && only(['status', 'location', 'client', 'rentStart', 'rentEnd', 'rate', 'nextMaintenance']);
+      // 续租（撤销也是）
+      allow update: if can('rent.renew', ['admin', 'clerk']) && only(['rentStart', 'rentEnd', 'rate']);
+      // 保养工作表结案后，写下次保养日期；顾客改名时一起改租赁公司的名字
+      allow update: if can('ws.review', ['admin']) && only(['nextMaintenance', 'client']);
       // AutoCount 没有的机械，可以在系统里手动新增（manual = true）；之后同步不会删掉它
       allow create: if can('rent.order', ['admin']) && request.resource.data.manual == true;
       // 从 AutoCount 导出的 Excel 导入：新增，或只更新机械本身的资料（不动出租状态）
@@ -79,13 +84,14 @@ service cloud.firestore {
       }
       match /renewals/{r} {
         allow read: if staff();
-        allow create, delete: if staff();
+        allow create, delete: if can('rent.renew', ['admin', 'clerk']);
         // 续租后由文员补上开单号码
-        allow update: if staff() && only(['invoiceNo', 'invoicedBy', 'invoicedAt']);
+        allow update: if can('rent.ship', ['admin', 'clerk']) && only(['invoiceNo', 'invoicedBy', 'invoicedAt']);
       }
       // 换机记录：只可新增，不可修改
       match /swaps/{s} {
-        allow read, create: if staff();
+        allow read: if staff();
+        allow create: if can('rent.ship', ['admin', 'clerk']);
         allow update, delete: if isAdmin();
       }
     }
@@ -143,28 +149,45 @@ service cloud.firestore {
     }
     match /rentalOrders/{id} {
       allow read: if staff();
-      allow create: if staff();
-      allow update: if staff();
+      // 接单、修改、取消订单
+      allow create, update: if can('rent.order', ['admin']);
+      // 检查完成，交给文员
+      allow update: if roleIn(['mechanic', 'warehouse']) && resource.data.step == 1 && request.resource.data.step == 2 && only(['step', 'log']);
+      // 开单、运输、交机
+      allow update: if can('rent.ship', ['admin', 'clerk']) && resource.data.step in [2, 3] && request.resource.data.step in [3, 4] && only(['step', 'log', 'invoiceNo']);
+      // 开出租前检查工作表后连回订单
+      allow update: if can('ws.create', ['admin', 'warehouse']) && only(['worksheetId']);
+      // 顾客改名
+      allow update: if can('ws.review', ['admin']) && only(['client', 'customerCode']);
       allow delete: if isAdmin();
     }
     // 不在 AutoCount 名单的顾客：本系统自己存的 WhatsApp 电话（编号是小写的顾客名称）
     match /walkins/{id} {
       allow read, create, update, delete: if staff();
     }
-    // 验车顾客名单（Excel 导入）；删除只限管理员
+    // 验车顾客名单（Excel 导入）：有「登记验车」权限的人（默认管理员、文员）可以新增、修改、删除
     match /inspFleet/{id} {
-      allow read, create, update: if staff();
-      // 打错的资料：有「验车资料」权限的人（默认管理员、文员）可以删除
-      allow delete: if can('inspection.edit', ['admin', 'clerk']);
+      allow read: if staff();
+      allow create, update, delete: if can('inspection.edit', ['admin', 'clerk']);
+      // 顾客改名
+      allow update: if can('ws.review', ['admin']) && only(['customer', 'customerCode', 'words', 'changed']);
     }
     match /inspections/{id} {
       allow read: if staff();
-      allow create, update: if staff();
+      allow create, update: if can('inspection.edit', ['admin', 'clerk']);
+      // 货仓管理员收车、开工作表后连回验车单
+      allow update: if can('ws.create', ['admin', 'warehouse']) && only(['receivedAt', 'worksheetId']);
+      // 顾客改名
+      allow update: if can('ws.review', ['admin']) && only(['customer', 'customerCode', 'words']);
       allow delete: if isAdmin();
     }
     match /trips/{id} {
       allow read: if staff();
-      allow create, update: if staff();
+      allow create, update: if can('transport.edit', ['admin', 'clerk']);
+      // 司机自己：出发、每一站完成、整趟完成
+      allow update: if staff() && resource.data.get('driver', '') == email() && request.resource.data.status in ['planned', 'active', 'done'] && resource.data.status != 'cancelled' && only(['status', 'stops']);
+      // 员工改 email 时，把行程转到新的 email
+      allow update: if can('users.edit', ['admin']) && only(['driver']);
       allow delete: if isAdmin();
     }
     match /notifications/{id} {

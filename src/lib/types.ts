@@ -132,7 +132,7 @@ export interface Worksheet {
   partsCount?: number;
   waitingParts?: number;
   /** driveId：已复制到 Google Drive；purged：满三个月后系统里的照片已删掉，只留 Drive */
-  photos?: { url: string; path: string; at: string; by: string; driveId?: string; purged?: boolean }[];
+  photos?: { url: string; path: string; at: string; by: string; /** 上传的人的账号（旧照片只有名字） */ byId?: string; driveId?: string; purged?: boolean }[];
   /** 维修完成后，管理员或货仓管理员确认工作表检查完毕，文员才可以开单；回到维修完成时清除 */
   checked?: { by: string; name: string; at: string } | null;
   review?: { result: 'pass' | 'reject'; note?: string; by: string; at: string; to?: 'mechanic' | 'warehouse' | 'clerk' };

@@ -79,10 +79,6 @@ export async function callApi(path: string, body?: any) {
   }
   return j;
 }
-export async function apiRedirect(path: string) {
-  const token = await auth!.currentUser!.getIdToken();
-  window.location.href = `${API_URL}${path}?token=${encodeURIComponent(token)}&return=${encodeURIComponent(window.location.href)}`;
-}
 
 export async function registerSW() {
   if (!('serviceWorker' in navigator)) return undefined as any;

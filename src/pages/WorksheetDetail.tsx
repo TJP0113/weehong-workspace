@@ -303,7 +303,7 @@ export default function WorksheetDetail() {
     for (const f of files) {
       try {
         const ph = await addPhoto(cur, staff!, f);
-        cur = { ...cur, photos: [...(cur.photos || []), { ...ph, at: new Date().toISOString(), by: staff!.name }] };
+        cur = { ...cur, photos: [...(cur.photos || []), { ...ph, at: new Date().toISOString(), by: staff!.name, byId: staff!.id }] };
         if (target === 'draft') setDraftPhotos((x) => [...x, ph]);
         if (target === 'edit') setEditPhotos((x) => [...x, ph]);
         done += 1;
@@ -315,7 +315,7 @@ export default function WorksheetDetail() {
     else if (target === 'gallery') toast(done > 1 ? `已上传 ${done} 张照片` : '照片已上传');
   };
   // 上传的人或管理员可以删照片（结案后不能）；系统和 Storage 里的那份一起删掉
-  const canDelPhoto = (p: { by?: string }) => !closed && (role === 'admin' || p.by === staff!.name);
+  const canDelPhoto = (p: { by?: string; byId?: string }) => !closed && (role === 'admin' || (p.byId ? p.byId === staff!.id : p.by === staff!.name)); // 旧照片没有账号，才看名字
   const delPhoto = async (p: { path: string; at?: string; by?: string }) => {
     const used = (entries || []).some((e) => (e.photos || []).some((x) => x.path === p.path));
     if (!(await confirm({ title: '删除这张照片？', body: `照片会从工作表${used ? '和维修事项' : ''}拿掉，删除后不能复原。`, ok: '删除', danger: true }))) return;
