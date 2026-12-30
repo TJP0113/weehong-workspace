@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useApp } from '../lib/app';
 import { useCollection } from '../lib/store';
 import { qPartsByCode, qPartsByName, qWords, useDebounced } from '../lib/queries';
 import type { Part, WsPart } from '../lib/types';
-import { includesAny } from '../lib/utils';
+import { includesAny, oneDot } from '../lib/utils';
 import { Icon } from './Icon';
 import { PartForm } from './PartForm';
 import { Sheet } from './Sheet';
+import { ActButton } from './ui';
 import { TplList, useTplPick, type TplService } from './PartTemplatePanel';
 import { wsTypeLabel, type WorksheetType, type WsEntry } from '../lib/types';
 
@@ -95,7 +96,6 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
   const t = useTplPick(tpl?.types || [], tpl?.parts || [], tpl?.entries || []);
   const hasTpl = !!tpl && t.groups.length > 0;
   const [tab, setTab] = useState<'tpl' | 'search'>(hasTpl ? 'tpl' : 'search');
-  const [busy, setBusy] = useState(false);
   const [state, setState] = useState<NewLine['state']>('ready');
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState('');
@@ -110,15 +110,25 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
   const parts = on ? (byName && byCode ? [...new Map([...byName, ...byCode, ...(byWord || []).filter((p) => includesAny([p.name, p.code], dq))].map((p) => [p.id, p])).values()] : null) : [];
   const [pick, setPick] = useState<Part | null>(null);
   const [sel, setSel] = useState<Record<string, string[]>>({});
-  const [qty, setQty] = useState(1);
+  // 数量可以直接打（含半个，例如 0.5），也可以按 − / +
+  const [qtyText, setQtyText] = useState('1');
+  const qty = Number(qtyText) || 0;
+  const setQty = (n: number) => setQtyText(String(n));
+  const searchRef = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState('');
   const results = useMemo(() => (parts || []).slice(0, 8), [parts]);
-  const lines = pick ? linesFor(pick, positions, sel, qty, note, state) : null;
+  const placed = pick ? linesFor(pick, positions, sel, qty, note, state) : null;
+  const lines = qty > 0 ? placed : null;
   const close = onClose;
   const addTpl = async () => {
     const { lines: ls, services } = t.build();
-    setBusy(true);
-    try { await tpl!.onAdd(ls, services); t.clear(); close(); } finally { setBusy(false); }
+    await tpl!.onAdd(ls, services); t.clear(); close();
+  };
+  // 加入后留在这里，清空搜索，接着找下一个零件
+  const addMore = async () => {
+    await onAdd(lines!);
+    setPick(null); setSel({}); setQty(1); setNote(''); setQ('');
+    searchRef.current?.focus();
   };
   // 搜索时也会列出默认清单里名称相符的零件（例如 DRAG LINK），勾选后用默认清单的方式加入
   const tplHits = !!tpl && on ? t.allGroups.some((g) => g.items.some((it) => it.name.toUpperCase().includes(dq.trim().toUpperCase()) || (it.code || '').toUpperCase().includes(dq.trim().toUpperCase()))) : false;
@@ -126,12 +136,13 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
     <>
       <span className="small qfoot-note">{t.picked.length === 0 ? '点一行勾选，可以一次选多项' : t.missing.length ? `还要选规格、位置或填数量：${t.missing.map((m) => m.it.name).join('、')}` : `已选 ${t.summary}`}</span>
       {t.picked.length > 0 && <button className="btn ghost" type="button" onClick={t.clear}>清除</button>}
-      <button className="btn" type="button" disabled={busy || t.picked.length === 0 || t.missing.length > 0} onClick={addTpl}><Icon name="plus" />加入</button>
+      <ActButton className="btn" disabled={t.picked.length === 0 || t.missing.length > 0} onClick={addTpl}><Icon name="plus" />加入</ActButton>
     </>
   ) : (
     <>
       <button className="btn ghost" type="button" onClick={close}>取消</button>
-      <button className="btn" type="button" disabled={!lines} onClick={async () => { await onAdd(lines!); close(); }}>加入 {lines?.length || 0} 行</button>
+      {pick && <ActButton className="btn ghost" disabled={!lines} onClick={addMore}>加入并继续</ActButton>}
+      <ActButton className="btn" disabled={!lines} onClick={async () => { await onAdd(lines!); close(); }}>加入 {lines?.length || 0} 行</ActButton>
     </>
   );
   return (
@@ -149,7 +160,7 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
         <TplList t={t} />
       </>}
       {tab === 'search' && <>
-      <label className="searchbox" style={{ maxWidth: 'none', height: 48 }}><Icon name="search" /><input autoFocus={!hasTpl} value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索零件名称" aria-label="搜索零件" /></label>
+      <label className="searchbox" style={{ maxWidth: 'none', height: 48 }}><Icon name="search" /><input ref={searchRef} autoFocus={!hasTpl} value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索零件名称或编号" aria-label="搜索零件" /></label>
       {tplHits && <TplList t={t} query={dq} />}
       <div className="col" style={{ gap: 6 }}>
         {tplHits && results.length > 0 && <div className="tsub">零件库</div>}
@@ -161,11 +172,11 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
             </button>
           );
         })}
-        {!on && <p className="muted small" style={{ margin: 0 }}>输入零件名称的开头，例如 brake</p>}
+        {!on && <p className="muted small" style={{ margin: 0 }}>打零件名称的任何一段，例如 brake</p>}
         {on && parts && results.length === 0 && !tplHits && (
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
             <span className="muted">零件库里没有「{q.trim()}」。</span>
-            {can('parts.edit') ? <button className="btn ghost sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />新增这个零件</button> : <span className="small muted">请仓库管理员先在仓库新增。</span>}
+            {can('parts.edit') ? <button className="btn ghost sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />新增这个零件</button> : <span className="small muted">请货仓管理员先在货仓新增。</span>}
           </div>
         )}
       </div>
@@ -176,9 +187,9 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <div className="field"><span className="lbl">每个位置的数量</span>
               <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 12, background: 'var(--input)' }}>
-                <button type="button" className="iconbtn" style={{ border: 0, background: 'transparent' }} aria-label="减少" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
-                <span style={{ minWidth: 36, textAlign: 'center', fontWeight: 600 }}>{qty}</span>
-                <button type="button" className="iconbtn" style={{ border: 0, background: 'transparent' }} aria-label="增加" onClick={() => setQty(qty + 1)}>+</button>
+                <button type="button" className="iconbtn" style={{ border: 0, background: 'transparent' }} aria-label="减少" onClick={() => setQty(Math.max(1, Math.ceil(qty) - 1))}>−</button>
+                <input className="qtyinput" type="text" inputMode="decimal" value={qtyText} aria-label="每个位置的数量" aria-invalid={!(qty > 0)} onFocus={(e) => e.target.select()} onChange={(e) => setQtyText(oneDot(e.target.value.replace(',', '.')))} />
+                <button type="button" className="iconbtn" style={{ border: 0, background: 'transparent' }} aria-label="增加" onClick={() => setQty(Math.floor(qty) + 1)}>+</button>
               </div>
             </div>
             <div className="field" style={{ flex: '1 1 220px' }}><label htmlFor="pnote">备注（选填）</label><input id="pnote" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：原厂件 / 顾客自备" /></div>
@@ -190,7 +201,7 @@ export function AddPartDialog({ title, onClose, onAdd, tpl }: {
             </div>
             {state === 'waiting' && <span className="small" style={{ color: 'var(--amber-ink)' }}>备好后在工作表标为已备好，会通知维修员来领取</span>}
           </div>
-          {lines ? <div className="col" style={{ gap: 4 }}>{lines.map((l, i) => <span key={i} className="small">· {l.name}{l.position ? `（${l.position}）` : ''} × {l.qty}{l.state === 'waiting' ? ' · 待料' : ' · 已备好'}</span>)}</div> : <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一个位置</span>}
+          {lines ? <div className="col" style={{ gap: 4 }}>{lines.map((l, i) => <span key={i} className="small">· {l.name}{l.position ? `（${l.position}）` : ''} × {l.qty}{l.state === 'waiting' ? ' · 待料' : ' · 已备好'}</span>)}</div> : <span className="small" style={{ color: 'var(--amber-ink)' }}>{placed ? '数量要大过 0' : '至少选一个位置'}</span>}
         </div>
       )}
       </>}

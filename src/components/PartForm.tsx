@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { searchWords } from '../lib/searchWords';
 import { useApp } from '../lib/app';
+import { friendlyError } from '../lib/friendlyError';
 import { store } from '../lib/store';
 import type { Part } from '../lib/types';
 import { now } from '../lib/utils';
@@ -53,7 +54,7 @@ export function PartForm({ part, initialName = '', onClose, onSaved }: { part?: 
       toast(part ? `已修改 ${saved.name}` : `已新增零件 ${saved.name}`);
       onSaved?.(saved);
       onClose();
-    } catch (e: any) { setErr(e.message); }
+    } catch (e) { setErr(friendlyError(e)); }
     setBusy(false);
   };
   return (
@@ -74,11 +75,11 @@ export function PartForm({ part, initialName = '', onClose, onSaved }: { part?: 
       <div className="field"><span className="lbl">位置区分（加入工作表时要选哪个位置）</span>
         <div className="chips" role="group" aria-label="位置区分，可多选">
           {positions.map((g) => { const on = groups.includes(g.id); return <button key={g.id} type="button" aria-pressed={on} className={`choice ${on ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => set('groups', on ? groups.filter((x) => x !== g.id) : [...groups, g.id])}>{on && <Icon name="check" size={13} stroke={3} />}{g.name}</button>; })}
-          {positions.length === 0 && <span className="small muted">还没有位置选项组，可以在设置 · 零件位置区分新增</span>}
+          {positions.length === 0 && <span className="small muted">还没有位置选项组，可以在「设置 · 零件位置」新增</span>}
         </div>
       </div>
       {err && <span className="small" style={{ color: 'var(--red-ink)' }}>{err}</span>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="dlgfoot">
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
         <button className="btn" type="button" disabled={busy || !(f.name || '').trim()} onClick={save}>{busy ? '保存中…' : part ? '保存' : '新增零件'}</button>
       </div>

@@ -2,6 +2,7 @@
    只存有改动的栏位，变更记录写清楚改了什么（例如「AIR FILTER 数量 1 → 2PC」）。 */
 import { useState } from 'react';
 import { Modal, useUi } from './ui';
+import { friendlyError } from '../lib/friendlyError';
 import { store } from '../lib/store';
 import { logChange } from '../lib/actions';
 import type { Staff, WsPart } from '../lib/types';
@@ -30,25 +31,25 @@ export function EditPartDialog({ wsId, p, staff, onClose }: { wsId: string; p: W
       await logChange(wsId, staff, `修改零件 ${p.name}：${what}`);
       toast('已保存零件');
       onClose();
-    } catch (e: any) { toast(`保存失败：${e.message}`); setBusy(false); }
+    } catch (e) { toast(friendlyError(e), undefined, 'error'); setBusy(false); }
   };
 
   return (
     <Modal title={`修改零件 ${p.name}`} sub="改错了可以再改；每次修改都会写进变更记录。" onClose={onClose}>
-      <div className="field"><label htmlFor="ep-n">零件名称</label><input id="ep-n" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} autoFocus /></div>
+      <div className="field"><label htmlFor="ep-n">零件名称 *</label><input id="ep-n" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} autoFocus /></div>
       <div className="grid2">
         <div className="field"><label htmlFor="ep-c">编号（选填）</label><input id="ep-c" className="input" value={f.code} onChange={(e) => set('code', e.target.value)} /></div>
         <div className="field"><label htmlFor="ep-p">位置（选填）</label><input id="ep-p" className="input" value={f.position} onChange={(e) => set('position', e.target.value)} placeholder="例如：前左、后轮" /></div>
       </div>
       <div className="grid2">
-        <div className="field"><label htmlFor="ep-q">数量</label><input id="ep-q" className="input num" type="number" inputMode="decimal" min={0} step="any" value={f.qty} onChange={(e) => set('qty', e.target.value)} /></div>
+        <div className="field"><label htmlFor="ep-q">数量 *</label><input id="ep-q" className="input num" type="number" inputMode="decimal" min={0} step="any" value={f.qty} onChange={(e) => set('qty', e.target.value)} /></div>
         <div className="field"><label htmlFor="ep-u">单位</label><input id="ep-u" className="input" value={f.unit} onChange={(e) => set('unit', e.target.value)} placeholder="例如：PC、SET、L" /></div>
       </div>
       <div className="field"><label htmlFor="ep-note">型号 / 序号 · 备注（选填）</label><input id="ep-note" className="input" value={f.note} onChange={(e) => set('note', e.target.value)} /></div>
       {err && <span className="small" role="alert" style={{ color: 'var(--red-ink)' }}>{err}</span>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="dlgfoot">
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
-        <button className="btn" type="button" disabled={busy} onClick={save}>保存</button>
+        <button className="btn" type="button" disabled={busy} onClick={save}>{busy ? '保存中…' : '保存'}</button>
       </div>
     </Modal>
   );

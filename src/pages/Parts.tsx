@@ -1,17 +1,17 @@
 /* 仓库：零件资料。零件在本系统自己管理（不从 AutoCount 同步、不记库存）。 */
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { UomManager } from '../components/UomManager';
 import { SpecManager } from '../components/SpecManager';
-import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero } from '../components/glass';
+import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, NoMatch, PageHero } from '../components/glass';
 import { PartForm } from '../components/PartForm';
 import { Rows } from '../components/Rows';
 import { useListFilter } from '../lib/useListFilter';
 import { useSort } from '../lib/useSort';
 import { Sheet, SheetRow } from '../components/Sheet';
-import { Loading, useUi } from '../components/ui';
+import { ActButton, Loading, useUi } from '../components/ui';
 import { useApp } from '../lib/app';
-import { prefix, store, useCollection, useCount, type Where } from '../lib/store';
+import { prefix, store, useCollection, useCount, useDoc, type Where } from '../lib/store';
 import { qWords, upperPrefix, useDebounced } from '../lib/queries';
 import { useBackState } from '../lib/useBackState';
 import type { Part } from '../lib/types';
@@ -27,8 +27,8 @@ export default function Parts() {
   const [uomOpen, setUomOpen] = useState(false);
   const [specOpen, setSpecOpen] = useState(false);
   const [tab, setTab] = useBackState<Tab>('parts.tab', 'all');
-  const [q, setQ] = useState('');
-  const [more, setMore] = useState(1);
+  const [q, setQ] = useBackState('parts.q', '');
+  const [more, setMore] = useBackState('parts.more', 1);
   const [sel, setSel] = useState<string | null>(null);
   const [form, setForm] = useState<Part | 'new' | null>(null);
   // the list is read 50 at a time and searched on the server; the totals are counts, not reads of every part
@@ -53,13 +53,23 @@ export default function Parts() {
   ]);
   const lf = useListFilter<Part>('parts', sorter, []);
   const list = lf.apply(parts || []);
-  const cur = list.find((p) => p.id === sel);
+  // 从全局搜索点进来的零件（?part=编号）：不在目前这 50 笔里也打得开
+  const picked = useDoc<Part>(sel ? `parts/${sel}` : null);
+  const cur = list.find((p) => p.id === sel) || (picked && picked.id === sel ? picked : undefined);
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    const id = params.get('part');
+    if (!id) return;
+    setSel(id);
+    const p = new URLSearchParams(params);
+    p.delete('part');
+    setParams(p, { replace: true }); // 打开就把参数拿掉，按返回才不会又打开
+  }, [params, setParams]);
   const posName = (p: Part) => (p.groups || []).map((g) => positions.find((x) => x.id === g)?.name).filter(Boolean).join(' · ');
   const [importing, setImporting] = useState(false);
   const importSeed = async () => {
     setImporting(true);
-    await Promise.all(SEED_PARTS.map((sp) => store.set(`parts/${sp[0]}`, { ...seedPart(sp), updatedAt: now(), updatedBy: staff!.name })));
-    setImporting(false);
+    try { await Promise.all(SEED_PARTS.map((sp) => store.set(`parts/${sp[0]}`, { ...seedPart(sp), updatedAt: now(), updatedBy: staff!.name }))); } finally { setImporting(false); }
     toast(`已导入 ${SEED_PARTS.length} 项零件，可以再按「+」新增或点开修改`);
   };
   const remove = async (p: Part) => {
@@ -70,8 +80,8 @@ export default function Parts() {
   };
   return (
     <>
-      <PageHero label="仓库" photo={false}
-        title={<>仓库</>}
+      <PageHero label="货仓" photo={false}
+        title={<>货仓</>}
         sub="零件在工作表里按「加入零件」添加；前后、左右等位置在加入时选择"
         actions={<>
           {edit && <button className="btn ghost" type="button" onClick={() => setUomOpen(true)}>常用单位</button>}
@@ -86,21 +96,21 @@ export default function Parts() {
       />
       <DarkZone label="零件" bar={<>
         <DSeg value={tab} onChange={(k) => { setTab(k); setMore(1); }} label="零件筛选" tabs={[{ k: 'all', l: '全部', n: nAll ?? undefined }, { k: 'pos', l: '有位置区分' }, { k: 'none', l: '无位置区分' }]} />
-        <DSearch value={q} onChange={(v) => { setQ(v); setMore(1); }} placeholder="搜索零件名称或编号开头" />
+        <DSearch value={q} onChange={(v) => { setQ(v); setMore(1); }} placeholder="搜索零件名称或编号" />
         {lf.button(parts)}
         {edit && <LimeAdd onClick={() => setForm('new')} label="新增零件" />}
         {lf.chips}
       </>}>
         {!parts ? <Loading /> : list.length === 0 ? (
           <div className="col" style={{ gap: 12, alignItems: 'flex-start' }}>
-            <p className="kd" style={{ margin: 0 }}>{dq ? `没有「${dq}」开头的零件。` : '还没有零件。'}{edit && ' 按「+」新增零件。'}</p>
+            <NoMatch q={dq} filtered={dq ? tab !== 'all' : false} text={<>{dq ? `找不到「${dq}」。` : '还没有零件。'}{edit && ' 按「+」新增零件。'}</>} onClear={() => { setQ(''); setTab('all'); setMore(1); }} />
             {/* first start on the real database: bring in the part names already in use */}
             {edit && !dq && tab === 'all' && nAll === 0 && (
               <button className="btn" type="button" disabled={importing} onClick={importSeed}>{importing ? '导入中…' : `导入现有零件清单（${SEED_PARTS.length} 项）`}</button>
             )}
           </div>
         ) : (
-          <Rows rows={list} label="零件" onOpen={(p) => setSel(p.id)} sort={sorter.sort} onSort={sorter.choose} rowLabel={(p) => `${p.name}，查看零件`}
+          <Rows rows={list} label="零件" onOpen={(p) => setSel(p.id)} sort={sorter.sort} onSort={sorter.choose} resetKey={`${tab}|${dq}`} rowLabel={(p) => `${p.name}，查看零件`}
             cols={[
               { h: '零件', w: 'minmax(200px, 2fr)', m: 'main', cls: 'b', sk: 'name', c: (p) => p.name },
               { h: '分类', w: 'minmax(120px, 1fr)', cls: 'k', sk: 'category', c: (p) => p.category || '不分类' },
@@ -117,7 +127,7 @@ export default function Parts() {
           chips={<><span className="dchip">{cur.category || '不分类'}</span>{posName(cur) && <span className="dchip">{posName(cur)}</span>}</>}
           foot={edit ? <>
             <button className="btn" type="button" onClick={() => setForm(cur)}>修改</button>
-            <button className="btn ghost" type="button" style={{ color: '#FF8A8F' }} onClick={() => remove(cur)}>删除</button>
+            <ActButton className="btn ghost" busyText={null} style={{ color: '#FF8A8F' }} onClick={() => remove(cur)}>删除</ActButton>
           </> : undefined}>
           <div>
             <SheetRow k="编号">{cur.code || '—'}</SheetRow>

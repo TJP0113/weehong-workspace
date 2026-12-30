@@ -12,6 +12,7 @@ import { fetchAll, store, type Q } from '../lib/store';
 import { customerCodeOf } from '../lib/customers';
 import { logChange } from '../lib/actions';
 import { useApp } from '../lib/app';
+import { friendlyError } from '../lib/friendlyError';
 import { now } from '../lib/utils';
 import type { Customer } from '../lib/types';
 import { Icon } from './Icon';
@@ -108,7 +109,7 @@ export function WalkinEditDialog({ name, names, walkin, cust, onClose, onRenamed
         toast('已保存电话');
       }
       onClose();
-    } catch (e: any) { toast(`保存失败：${e.message}`); setBusy(''); }
+    } catch (e) { toast(friendlyError(e), undefined, 'error'); setBusy(''); }
   };
 
   const remove = async () => {
@@ -126,7 +127,7 @@ export function WalkinEditDialog({ name, names, walkin, cust, onClose, onRenamed
       if (!(await confirm({
         title: `删除顾客「${name}」？`,
         body: ac ? '会从顾客名单拿掉。AutoCount 里没有删的话，这个顾客的资料有变动时会再同步回来。' : '会从顾客名单拿掉，存在本系统的电话也会一起删除。',
-        ok: '删除',
+        ok: '删除', danger: true,
       }))) return;
       setBusy('正在删除…');
       if (walkin) await store.remove(`walkins/${walkin.id}`);
@@ -137,13 +138,13 @@ export function WalkinEditDialog({ name, names, walkin, cust, onClose, onRenamed
       }
       toast(`已删除顾客 ${name}`);
       onDeleted?.();
-    } catch (e: any) { setBusy(''); toast(`删除失败：${e.message}`); }
+    } catch (e) { setBusy(''); toast(friendlyError(e, '没有删除成功，请再试一次'), undefined, 'error'); }
   };
 
   return (
-    <Modal title="修改顾客资料" sub={ac ? `AutoCount 顾客 · ${cust!.code || '—'}。改的资料只存在本系统，不会回写 AutoCount。` : '这个顾客不在 AutoCount 名单，资料只存在本系统。'} onClose={busy ? () => undefined : onClose}>
+    <Modal title="修改顾客资料" sub={ac ? `AutoCount 顾客 · ${cust!.code || '—'}。改的资料只存在本系统，不会回写 AutoCount。` : '这个顾客不在 AutoCount 名单，资料只存在本系统。'} onClose={onClose} locked={!!busy}>
       <div className="field">
-        <label htmlFor="wk-n">顾客名称</label>
+        <label htmlFor="wk-n">顾客名称 *</label>
         <CustomerInput id="wk-n" value={to} onChange={setTo} />
         <span className="small muted">打错字或名字被截断都可以在这里改。选到另一个 AutoCount 顾客，就会和那个顾客合并。</span>
       </div>
@@ -155,7 +156,7 @@ export function WalkinEditDialog({ name, names, walkin, cust, onClose, onRenamed
       {err && <span className="small" role="alert" style={{ color: 'var(--red-ink)' }}>{err}</span>}
       {blocked && <span className="small" role="alert" style={{ color: 'var(--red-ink)' }}>{blocked}</span>}
       {busy && <span className="small" role="status">{busy}</span>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+      <div className="dlgfoot">
         {role === 'admin' && <button className="btn ghost danger" type="button" style={{ marginRight: 'auto' }} disabled={!!busy} onClick={remove}><Icon name="trash" />删除顾客</button>}
         <button className="btn ghost" type="button" disabled={!!busy} onClick={onClose}>取消</button>
         <button className="btn" type="button" disabled={!!busy} onClick={save}>{renaming ? '改名并保存' : '保存'}</button>

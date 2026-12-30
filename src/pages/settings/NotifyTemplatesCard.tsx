@@ -2,6 +2,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
+import { friendlyError } from '../../lib/friendlyError';
+import { useUnsaved } from '../../lib/useUnsaved';
 import { NOTIFY_DEFS, NOTIFY_SAMPLE, defaultText, fillNotifyIn, showTags, storeTags, tagLabel, templateIn, type NotifyDef, type NotifyTemplates } from '../../lib/notifyTemplates';
 import { tr } from '../../lib/autoTranslate';
 import { usePrefs } from '../../lib/prefs';
@@ -31,6 +33,7 @@ export function NotifyTemplatesCard() {
   const titleShown = title.trim() ? showTags(shown.title, lang) : title, bodyShown = body.trim() ? showTags(shown.body, lang) : body;
   const isCustom = (d: NotifyDef) => { const s = all[d.key]; return !!s && ((s.title ?? d.title) !== d.title || (s.body ?? d.body) !== d.body); };
   const dirty = useMemo(() => JSON.stringify(clean(all)) !== JSON.stringify(clean(general.notifyTemplates || {})), [all, general.notifyTemplates]);
+  useUnsaved(edit && dirty);
   const set = (part: 'title' | 'body', v: string) => {
     const s = storeTags(v, lang);
     // 改回和默认一样就当作没改过，其他语言的人才会继续收到自己语言的默认文字
@@ -56,7 +59,7 @@ export function NotifyTemplatesCard() {
       await store.update('settings/general', { notifyTemplates: c }).catch(() => store.set('settings/general', { notifyTemplates: c }, true));
       setAll(c);
       toast('已保存通知内容，之后发出的通知会用新的文字');
-    } catch (x: any) { setErr(`保存失败：${x?.message || x}`); }
+    } catch (x) { setErr(friendlyError(x)); }
     setBusy(false);
   };
 
@@ -88,7 +91,7 @@ export function NotifyTemplatesCard() {
         </div>
         <div className="field">
           <label htmlFor="nt-body">内文</label>
-          <textarea id="nt-body" ref={bRef} data-nocaps className="input" rows={3} disabled={!edit} value={bodyShown} onFocus={() => { focus.current = 'body'; }} onChange={(e) => set('body', e.target.value)} />
+          <textarea id="nt-body" ref={bRef} data-nocaps className="input autogrow" rows={3} disabled={!edit} value={bodyShown} onFocus={() => { focus.current = 'body'; }} onChange={(e) => set('body', e.target.value)} />
         </div>
         {edit && <div className="chips" role="group" aria-label="插入资料">
           <span className="small muted">插入到游标位置：</span>

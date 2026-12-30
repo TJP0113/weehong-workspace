@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { wsWords } from '../lib/searchWords';
 
 /* The floating 下一步 bar covers the bottom of the page: keep its real height (it changes with the
@@ -23,6 +23,7 @@ import type { TplService } from '../components/PartTemplatePanel';
 import { checkEntriesFor, TPL_GROUPS, tplGroupsFor } from '../lib/partTemplates';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
+import { useIsPhone } from '../components/glass';
 import { BackButton } from '../components/BackButton';
 import { shareOut } from '../lib/share';
 import { tr } from '../lib/autoTranslate';
@@ -32,7 +33,9 @@ import { CopyBtn } from '../components/CopyBtn';
 import { VehicleDialog } from '../components/VehiclePicker';
 import { vehicleDef, vehicleFor } from '../lib/vehicles';
 import { AssignDialog, UrgentButton } from '../components/WsAssign';
-import { Empty, ExpandList, Loading, Modal, Pill, useUi } from '../components/ui';
+import { ActButton, Empty, ExpandList, Loading, Modal, Pill, useUi } from '../components/ui';
+import { friendlyError } from '../lib/friendlyError';
+import { leaveOverlays } from '../lib/overlays';
 import { stageLabel, stageOf } from '../lib/inspection';
 import { addEntry, addPhoto, changeStatus, confirmChecked, waitingCheck, returnToMechanic, deleteWorksheet, deleteWsPhoto, editEntry, handoverBlockers, syncHold, logChange, recountParts, review, REVIEW_BACK, setNeed, type ReviewBack } from '../lib/actions';
 import { useSort } from '../lib/useSort';
@@ -43,7 +46,7 @@ import { notifyReady, notifyShort } from '../lib/partsNotify';
 import { PhotoViewer, type ViewerPhoto } from '../components/PhotoViewer';
 import { EditPartDialog } from '../components/EditPartDialog';
 import { locationLabel, needsSite, siteHref, siteLabel, WS_TYPES, wsTypeLabel, type WorksheetType, type WsLocation, roleLabel, wsTypesLabel, wsTypesOf, type Inspection, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
-import { addMonths, daysSince, fmtDate, fmtMD, fmtTime, initial, now, statusOf, inShopDays, today } from '../lib/utils';
+import { fmtDate, fmtTime, now, statusOf, inShopDays } from '../lib/utils';
 
 type EntryPhoto = { url: string; path: string };
 
@@ -84,8 +87,9 @@ export default function WorksheetDetail() {
   const [vals, setVals] = useState<Record<string, string>>({});
   const [reviewNote, setReviewNote] = useState('');
   const [backOpen, setBackOpen] = useState(false);
+  const [retOpen, setRetOpen] = useState(false);
+  const phone = useIsPhone();
   const [backNote, setBackNote] = useState('');
-  const [busy, setBusy] = useState(false);
   const [invoicing, setInvoicing] = useState(false);
   const [editTypes, setEditTypes] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -93,6 +97,9 @@ export default function WorksheetDetail() {
   const photoTarget = useRef<'draft' | 'edit' | 'gallery'>('gallery');
   const [draftPhotos, setDraftPhotos] = useState<EntryPhoto[]>([]);
   const [needConfirm, setNeedConfirm] = useState(false);
+  // 新增维修事项时锁住：连按两下（或连按 Enter）不会加两条
+  const sendLock = useRef(false);
+  const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [editId, setEditId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
@@ -130,11 +137,9 @@ export default function WorksheetDetail() {
     if (!next || blocked) return;
     // 验车保养工作表：验车完成后，文员在这里开单（DO 号码 + 下次验车到期日），再交管理员检查
     if (inspClerk) { setInvoicing(true); return; }
-    setBusy(true);
     const undo = await changeStatus(ws, next[0], staff!, statuses);
     // 开始维修时零件还没齐 / 有事项要问顾客：直接进入对应的等待状态
     const held = next[0] === 'repairing' ? await syncHold({ ...ws, status: 'repairing' }, { partsWaiting, pendingConfirm }, staff!, statuses) : null;
-    setBusy(false);
     toast(held ? `已开始，${partsWaiting ? `${partsWaiting} 项零件还没到` : '有事项要等顾客确认'}，自动改为「${statusOf(statuses, held).label}」` : `已改为「${statusOf(statuses, next[0]).label}」，已通知${notifyWho}`, held ? undefined : undo);
   };
   // 加入零件（「加入零件」对话框和默认零件清单共用）：写入、重算、记录、缺货通知、自动切换等待零件
@@ -148,7 +153,7 @@ export default function WorksheetDetail() {
     await notifyShort(ws, short);
     await notifyReady(ws, ready, partsWaiting + short.length);
     await syncHold(ws, { partsWaiting: partsWaiting + short.length, pendingConfirm }, staff!, statuses);
-    toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行待料，已通知仓库` : ''}${ready.length ? `，${ready.length} 行已备好，已通知维修员领取` : ''}`);
+    toast(`已加入 ${ls.length} 行零件${short.length ? `，${short.length} 行待料，已通知货仓` : ''}${ready.length ? `，${ready.length} 行已备好，已通知维修员领取` : ''}`);
   };
   // 零件流程：待料 →（仓库）已备好，通知维修员领取 →（维修员）已领取。一次可以改一项或多项
   const setPartState = async (list: WsPart[], st: WsPart['state']) => {
@@ -164,7 +169,7 @@ export default function WorksheetDetail() {
     const left = after.filter((x) => x.state === 'waiting').length;
     await autoHold(ws, { partsWaiting: left, pendingConfirm });
     const what = list.length === 1 ? list[0].name : `${list.length} 项零件`;
-    if (st === 'waiting') { await notifyShort(ws, list); toast(`${what} 标为待料，已通知仓库`); }
+    if (st === 'waiting') { await notifyShort(ws, list); toast(`${what} 标为待料，已通知货仓`); }
     else if (st === 'ready') { const who = await notifyReady(ws, list, left); toast(`${what} 已备好，已通知${who}来领取`); }
     else toast(`${what} 已领取`);
   };
@@ -192,9 +197,7 @@ export default function WorksheetDetail() {
   const waitCheck = waitingCheck(ws);
   const canCheck = waitCheck && can('ws.check');
   const doCheck = async () => {
-    setBusy(true);
     const undo = await confirmChecked(ws, staff!);
-    setBusy(false);
     toast('已确认检查完毕，已通知文员开单', undo);
   };
   const blockers = ws.status === 'repairing' && next ? handoverBlockers(parts || [], entries || [])
@@ -208,18 +211,16 @@ export default function WorksheetDetail() {
   const canBack = (ws.status === 'repaired' || ws.status === 'clerk') && (role === 'clerk' || role === 'admin') && can('ws.status');
   const doBack = async () => {
     if (!backNote.trim()) { toast('退回请写上原因'); return; }
-    setBusy(true);
-    try {
-      await returnToMechanic(ws, staff!, backNote.trim());
-      setBackOpen(false); setBackNote('');
-      toast('已退回给维修员');
-    } finally { setBusy(false); }
+    await returnToMechanic(ws, staff!, backNote.trim());
+    setBackOpen(false); setBackNote('');
+    toast('已退回给维修员');
   };
   const doReview = async (pass: boolean, back: ReviewBack = 'mechanic') => {
     if (pass && !(await confirm({ title: `确认结案 ${ws.no}？`, body: '结案后工作表不能再修改，PDF 会存到 Google Drive。', ok: '确认结案' }))) return;
     if (!pass && !reviewNote.trim()) { toast('退回请写上原因'); return; }
     await review(ws, staff!, pass, reviewNote.trim(), back);
     setReviewNote('');
+    setRetOpen(false);
     toast(pass ? '已结案' : `已退回给${REVIEW_BACK[back].label}`);
   };
   // 出场 / 拖车地点：离开输入栏就自动保存，没改就不存
@@ -231,26 +232,33 @@ export default function WorksheetDetail() {
     await logChange(ws.id, staff!, `${siteLabel(ws.location)}：${t || '—'}`);
     toast(`已保存${siteLabel(ws.location)}`, () => store.update(`worksheets/${ws.id}`, { site: old }));
   };
-  const switchLocation = async () => {
-    // 按一下轮流切换：在厂维修 → 出场维修 → 拖车回厂
-    const order: WsLocation[] = ['shop', 'onsite', 'towing'];
-    const to = order[(order.indexOf(ws.location || 'shop') + 1) % order.length];
+  const setLocation = async (to: WsLocation) => {
+    if (to === (ws.location || 'shop')) return;
     await store.update(`worksheets/${ws.id}`, { location: to, updatedAt: new Date().toISOString() });
     await logChange(ws.id, staff!, `维修地点：${locationLabel(ws.location)} → ${locationLabel(to)}`);
     toast(`已改为${locationLabel(to)}`, async () => { await store.update(`worksheets/${ws.id}`, { location: ws.location || 'shop' }); });
     if (needsSite(to) && !ws.site) { setSiteVal(''); setEditSite(true); }
   };
   const saveInfo = async () => {
+    // 必填的资料（建立工作表时要填的）不能在这里被清空；本来就空的旧资料不挡
+    const lost = enabled.filter((f) => f.required && canEditField(f.id) && vals[f.id] !== undefined && !vals[f.id].trim() && (ws.fields?.[f.id] || '').trim());
+    if (lost.length) { toast(`还没填：${lost.map((f) => tr(f.label)).join('、')}`, undefined, 'error'); return; }
     const merged = { ...ws.fields, ...vals };
     const diff = fields.filter((f) => (ws.fields?.[f.id] || '') !== (merged[f.id] || '')).map((f) => `${f.label}：${ws.fields?.[f.id] || '—'} → ${merged[f.id] || '—'}`);
     const byRole = (r: string) => { const f = fields.find((x) => x.role === r); return f ? (merged[f.id] || '').trim() : ''; };
     await store.update(`worksheets/${ws.id}`, { fields: merged, plate: byRole('plate'), customer: byRole('customer'), customerLower: byRole('customer').toLowerCase(), customerCode: await customerCodeOf(byRole('customer')), model: byRole('model'), serial: byRole('serial'), mileage: byRole('mileage'), words: wsWords({ no: ws.no, plate: byRole('plate'), customer: byRole('customer'), model: byRole('model'), serial: byRole('serial') }), updatedAt: new Date().toISOString() });
     if (diff.length) await logChange(ws.id, staff!, `修改资料 · ${diff.join('；')}`);
     setEditInfo(false);
+    setVals({});
     toast('已保存资料');
   };
   const send = async () => {
-    if (!text.trim() && !draftPhotos.length) return;
+    if (sendLock.current || (!text.trim() && !draftPhotos.length)) return;
+    sendLock.current = true;
+    setSending(true);
+    try { await sendNow(); } finally { sendLock.current = false; setSending(false); }
+  };
+  const sendNow = async () => {
     await addEntry(ws.id, staff!, text.trim(), draftPhotos, needConfirm);
     setText('');
     setDraftPhotos([]);
@@ -291,24 +299,27 @@ export default function WorksheetDetail() {
     if (!navigator.onLine) { toast('现在没有网络，照片要等连上网后再上传'); return; }
     const target = photoTarget.current;
     setUploading((n) => n + files.length);
-    let cur = ws;
+    let cur = ws, done = 0, why = '';
     for (const f of files) {
       try {
         const ph = await addPhoto(cur, staff!, f);
-        cur = { ...cur, photos: [...(cur.photos || []), { ...ph, at: new Date().toISOString(), by: staff!.name }] };
+        cur = { ...cur, photos: [...(cur.photos || []), { ...ph, at: new Date().toISOString(), by: staff!.name, byId: staff!.id }] };
         if (target === 'draft') setDraftPhotos((x) => [...x, ph]);
         if (target === 'edit') setEditPhotos((x) => [...x, ph]);
-      } catch (e: any) { toast(`上传失败：${e.message}`); }
+        done += 1;
+      } catch (e) { why = friendlyError(e, '请检查网络后再试'); }
       setUploading((n) => n - 1);
     }
-    if (target === 'gallery') toast('照片已上传');
+    const bad = files.length - done;
+    if (bad) toast(done ? `已上传 ${done} 张，${bad} 张失败：${why}` : `照片没有上传成功：${why}`, undefined, 'error');
+    else if (target === 'gallery') toast(done > 1 ? `已上传 ${done} 张照片` : '照片已上传');
   };
   // 上传的人或管理员可以删照片（结案后不能）；系统和 Storage 里的那份一起删掉
-  const canDelPhoto = (p: { by?: string }) => !closed && (role === 'admin' || p.by === staff!.name);
+  const canDelPhoto = (p: { by?: string; byId?: string }) => !closed && (role === 'admin' || (p.byId ? p.byId === staff!.id : p.by === staff!.name)); // 旧照片没有账号，才看名字
   const delPhoto = async (p: { path: string; at?: string; by?: string }) => {
     const used = (entries || []).some((e) => (e.photos || []).some((x) => x.path === p.path));
     if (!(await confirm({ title: '删除这张照片？', body: `照片会从工作表${used ? '和维修事项' : ''}拿掉，删除后不能复原。`, ok: '删除', danger: true }))) return;
-    try { await deleteWsPhoto(ws, entries || [], staff!, p.path); toast('已删除照片'); } catch (e: any) { toast(`删除失败：${e.message}`); }
+    try { await deleteWsPhoto(ws, entries || [], staff!, p.path); toast('已删除照片'); } catch (e) { toast(friendlyError(e, '没有删除成功，请再试一次'), undefined, 'error'); }
   };
   const canEditEntry = (e: WsEntry) => !closed && (e.by === staff!.id || role === 'admin');
   const startEdit = (e: WsEntry) => { setEditId(e.id); setEditText(e.text); setEditPhotos(e.photos || []); };
@@ -343,25 +354,25 @@ export default function WorksheetDetail() {
       <span className="k">下一步</span>
       {ws.status === 'review' && can('ws.review') ? (
         <>
-          <textarea className="input" rows={2} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} placeholder="检查意见（退回时必填）" aria-label="检查意见" />
+          <textarea className="input" rows={2} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} placeholder="检查意见（退回时必填）" aria-label="检查意见" id="review-note" />
           {/* stacked: the sidebar is narrow, and the labels are long in English / Malay */}
-          <div className="col" style={{ gap: 8 }}>
-            <button className="btn" type="button" onClick={() => doReview(true)}><Icon name="check" />检查通过，结案</button>
-            <button className="btn ghost" type="button" onClick={() => doReview(false, 'mechanic')}>退回维修员</button>
-            <button className="btn ghost" type="button" onClick={() => doReview(false, 'warehouse')}>退回货仓</button>
-            <button className="btn ghost" type="button" onClick={() => doReview(false, 'clerk')}>退回文员</button>
+          <div className="col revbtns" style={{ gap: 8 }}>
+            <ActButton className="btn" busyText={null} onClick={() => doReview(true)}><Icon name="check" />检查通过，结案</ActButton>
+            <ActButton className="btn ghost" onClick={() => doReview(false, 'mechanic')}>退回维修员</ActButton>
+            <ActButton className="btn ghost" onClick={() => doReview(false, 'warehouse')}>退回货仓</ActButton>
+            <ActButton className="btn ghost" onClick={() => doReview(false, 'clerk')}>退回文员</ActButton>
           </div>
         </>
       ) : canCheck ? (
         <>
-          <button className="btn big" type="button" disabled={busy} onClick={doCheck}><Icon name="check" />确认检查完毕</button>
+          <ActButton className="btn big" onClick={doCheck}><Icon name="check" />确认检查完毕</ActButton>
           <span className="small muted">确认后会通知文员开单</span>
         </>
       ) : closed ? (
         <span>已结案{ws.review ? ` · ${ws.review.by} ${fmtDate(ws.review.at)}` : ''}</span>
       ) : canNext ? (
         <>
-          <button className="btn big" type="button" disabled={busy || blocked} onClick={doNext}>{inspClerk ? '开单，交管理员检查' : next![1]}</button>
+          <ActButton className="btn big" disabled={blocked} onClick={doNext}>{inspClerk ? '开单，交管理员检查' : next![1]}</ActButton>
           {blocked ? <div className="blockers"><span>{blockedTitle}</span>{blockers.map((b) => <b key={b}>{b}</b>)}</div>
             : nextOwner && <span className="small muted">{ws.status === 'repaired' && ws.checked ? `${ws.checked.name} 已确认检查完毕 · ` : ''}会通知{notifyWho}（手机和电脑弹窗）</span>}
         </>
@@ -391,7 +402,7 @@ export default function WorksheetDetail() {
         {ws.urgent && <span className="gchip urgent" title={ws.urgentBy ? `${ws.urgentBy} ${fmtDate(ws.urgentAt)} 标为紧急` : undefined}><Icon name="warn" size={14} stroke={2.4} />紧急</span>}
         <span className="gchip dark"><i style={{ background: `var(--${s.tone})` }} />{s.label}</span>
         {canPick
-          ? <button type="button" className={`gchip loc ${needsSite(ws.location) ? 'onsite' : ''}`} onClick={switchLocation} title="按一下改维修地点"><Icon name={needsSite(ws.location) ? 'route' : 'wrench'} size={14} />{locationLabel(ws.location)}</button>
+          ? <LocationPick value={ws.location || 'shop'} onPick={setLocation} />
           : <span className={`gchip loc ${needsSite(ws.location) ? 'onsite' : ''}`}><Icon name={needsSite(ws.location) ? 'route' : 'wrench'} size={14} />{locationLabel(ws.location)}</span>}
         {ws.source && (ws.source.kind === 'inspection' || can('rent.view')
           ? <Link className="gchip" to={ws.source.kind === 'inspection' ? `/inspections/${ws.source.id}` : `/rentals/${ws.machineCode || ''}`}><Icon name={ws.source.kind === 'inspection' ? 'insp' : 'rent'} size={14} />{ws.source.label}</Link>
@@ -454,8 +465,8 @@ export default function WorksheetDetail() {
               <h2 id="parts-h" style={{ flex: 'none', margin: 0 }}>零件清单</h2>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 {(parts?.length || 0) > 1 && partSort.pill}
-                {can('ws.parts') && !closed && waitingList.length > 0 && <button className="btn ghost sm" type="button" onClick={() => setPartState(waitingList, 'ready')}><Icon name="check" />全部已备好（{waitingList.length}）</button>}
-                {canCollect && readyList.length > 0 && <button className="btn sm" type="button" onClick={() => setPartState(readyList, 'issued')}><Icon name="check" />全部已领取（{readyList.length}）</button>}
+                {can('ws.parts') && !closed && waitingList.length > 0 && <ActButton className="btn ghost sm" onClick={() => setPartState(waitingList, 'ready')}><Icon name="check" />全部已备好（{waitingList.length}）</ActButton>}
+                {canCollect && readyList.length > 0 && <ActButton className="btn sm" onClick={() => setPartState(readyList, 'issued')}><Icon name="check" />全部已领取（{readyList.length}）</ActButton>}
                 {can('ws.parts') && !closed && <button className="btn ghost sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />加入零件</button>}
               </div>
             </div>
@@ -464,28 +475,34 @@ export default function WorksheetDetail() {
                 sheet={(p) => ({ label: `零件 ${p.name}`, badge: p.code, title: p.name, sub: `${p.position ? `${p.position} · ` : ''}${p.qty} ${p.unit || ''}`, chips: <span className={`dchip ${p.state === 'waiting' ? 'hold' : ''}`}>{PART_STATE[p.state || 'issued'][0]}</span> })}
                 empty={<div className="pempty"><span className="muted">还没有零件</span>{can('ws.parts') && !closed && tplGroupsFor(wsTypesOf(ws)).length > 0 && <button className="btn sm" type="button" onClick={() => setAdding(true)}><Icon name="plus" />从默认清单加入</button>}</div>}
                 summary={(p) => <>
-                  <span className="pname"><span className="pname-top"><span className="ell" style={{ fontWeight: 500 }}>{p.name}</span>{p.position && <span className="tag">{p.position}</span>}</span>{p.note && <span className="pname-note ell">{p.note}</span>}</span>
+                  <span className="pname"><span className="pname-top"><span className="ell" style={{ fontWeight: 500 }}>{p.name}</span>{p.position && <span className="tag">{p.position}</span>}</span>{p.note && <span className="pname-note ell notranslate">{p.note}</span>}</span>
                   <span><span className="num">{p.qty}</span>{p.unit ? <> <span>{p.unit}</span></> : null}</span>
                   <span><Pill tone={PART_STATE[p.state || 'issued'][1]}>{PART_STATE[p.state || 'issued'][0]}</Pill></span>
                 </>}
                 detail={(p) => <>
-                  <dl className="dgrid"><div><dt>编号</dt><dd>{p.code || '—'}</dd></div>{p.note && <div><dt>型号 / 序号 · 备注</dt><dd>{p.note}</dd></div>}
-                    <div><dt>进度</dt><dd>{p.state === 'waiting' ? '仓库准备中（缺货会去订货）；备好后会通知维修员来领取' : p.state === 'ready' ? `${p.readyBy ? `${p.readyBy} ` : ''}已备好，等维修员到仓库领取` : `已领取${p.issuedBy ? ` · ${p.issuedBy}` : ''}`}</dd></div></dl>
-                  {!closed && canCollect && !can('ws.parts') && p.state === 'ready' && <div className="chips"><button className="btn sm" type="button" onClick={() => setPartState([p], 'issued')}><Icon name="check" />我已领取</button></div>}
+                  <dl className="dgrid"><div><dt>编号</dt><dd>{p.code || '—'}</dd></div>{p.note && <div><dt>型号 / 序号 · 备注</dt><dd className="notranslate">{p.note}</dd></div>}
+                    <div><dt>进度</dt><dd>{p.state === 'waiting' ? '货仓准备中（缺货会去订货）；备好后会通知维修员来领取' : p.state === 'ready' ? `${p.readyBy ? `${p.readyBy} ` : ''}已备好，等维修员到货仓领取` : `已领取${p.issuedBy ? ` · ${p.issuedBy}` : ''}`}</dd></div></dl>
+                  {!closed && canCollect && !can('ws.parts') && p.state === 'ready' && <div className="chips"><ActButton className="btn sm" onClick={() => setPartState([p], 'issued')}><Icon name="check" />我已领取</ActButton></div>}
                   {can('ws.parts') && !closed && (
                     <div className="chips">
                       <button className="btn ghost sm" type="button" onClick={() => setEditPart(p)}><Icon name="edit" />修改零件</button>
-                      {p.state === 'waiting' && <button className="btn sm" type="button" onClick={() => setPartState([p], 'ready')}>已备好，通知领取</button>}
-                      {p.state === 'ready' && <button className="btn ghost sm" type="button" onClick={() => setPartState([p], 'issued')}>维修员已领取</button>}
-                      {p.state !== 'waiting' && <button className="btn ghost sm" type="button" onClick={() => setPartState([p], 'waiting')}>改回待料</button>}
-                      <button className="btn ghost sm" type="button" onClick={async () => {
+                      {p.state === 'waiting' && <ActButton className="btn sm" onClick={() => setPartState([p], 'ready')}>已备好，通知领取</ActButton>}
+                      {p.state === 'ready' && <ActButton className="btn ghost sm" onClick={() => setPartState([p], 'issued')}>维修员已领取</ActButton>}
+                      {p.state !== 'waiting' && <ActButton className="btn ghost sm" onClick={() => setPartState([p], 'waiting')}>改回待料</ActButton>}
+                      <ActButton className="btn ghost sm" onClick={async () => {
                         await store.remove(`worksheets/${ws.id}/parts/${p.id}`);
                         const left = parts.filter((x) => x.id !== p.id);
                         await recountParts(ws.id, left);
                         await logChange(ws.id, staff!, `移除零件 ${p.name}`);
-                        await autoHold(ws, { partsWaiting: left.filter((x) => x.state === 'waiting').length, pendingConfirm });
-                        toast(`已移除 ${p.name}`, async () => { const { id: _i, ...rest } = p; await store.add(`worksheets/${ws.id}/parts`, rest); await recountParts(ws.id, parts); });
-                      }}>移除</button>
+                        const to = await autoHold(ws, { partsWaiting: left.filter((x) => x.state === 'waiting').length, pendingConfirm });
+                        toast(`已移除 ${p.name}`, async () => {
+                          const { id: _i, ...rest } = p;
+                          await store.add(`worksheets/${ws.id}/parts`, rest);
+                          await recountParts(ws.id, parts);
+                          // 移除时如果已自动改回「维修中」，放回待料零件要一起改回「等待零件」
+                          if (to) await syncHold({ ...ws, status: to || ws.status }, { partsWaiting, pendingConfirm }, staff!, statuses);
+                        });
+                      }}>移除</ActButton>
                     </div>
                   )}
                 </>}
@@ -502,7 +519,7 @@ export default function WorksheetDetail() {
                 {uploading > 0 && photoTarget.current === 'draft' && <span className="small muted">上传中…</span>}
                 <button className="iconbtn" type="button" aria-label="拍照或上传照片，放在这条维修事项" onClick={() => pickPhoto('draft')}><Icon name="camera" /></button>
                 <button className={`btn sm confirmtoggle ${needConfirm ? 'on' : ''}`} type="button" aria-pressed={needConfirm} title="这条维修事项要先问过顾客" onClick={() => setNeedConfirm(!needConfirm)}>{needConfirm && <Icon name="check" size={13} stroke={3} />}需顾客确认</button>
-                <button className="btn" type="submit" disabled={uploading > 0 || (!text.trim() && !draftPhotos.length)}>新增</button>
+                <button className="btn" type="submit" disabled={sending || uploading > 0 || (!text.trim() && !draftPhotos.length)}>{sending ? '保存中…' : '新增'}</button>
               </form>
             )}
             {!entries ? <Loading n={2} /> : entries.length === 0 ? <p className="muted">还没有维修事项</p> : entries.filter((e) => !e.tpl?.startsWith('check:')).map((e) => (
@@ -512,7 +529,7 @@ export default function WorksheetDetail() {
                   <div className="jobtop">
                     {editId !== e.id && (
                       <div className="entryline jobtext">
-                        {e.text && <p>{e.text}</p>}
+                        {e.text && <p className="notranslate">{e.text}</p>}
                         {thumbs(e.photos || [])}
                       </div>
                     )}
@@ -520,9 +537,9 @@ export default function WorksheetDetail() {
                       // all of a job's buttons sit together top-right: ✓ / ✗ first, then edit and delete
                       <span className="jobacts" role="group" aria-label={`「${e.text.slice(0, 20)}」要不要维修`}>
                         {canJudge ? <>
-                          <button type="button" className={`needbtn icon yes ${e.need === 'yes' ? 'on' : ''}`} aria-pressed={e.need === 'yes'} aria-label="需要维修" title="需要维修" onClick={() => setNeed(ws, e, 'yes', staff!)}><Icon name="check" size={17} stroke={3} /></button>
-                          <button type="button" className={`needbtn icon no ${e.need === 'no' ? 'on' : ''}`} aria-pressed={e.need === 'no'} aria-label="不需要" title="不需要" onClick={() => setNeed(ws, e, 'no', staff!)}><Icon name="x" size={17} stroke={3} /></button>
-                        </> : e.need && <span className={`needbtn icon ${e.need} on`} role="img" aria-label={e.need === 'yes' ? '需要维修' : '不需要'} title={e.need === 'yes' ? '需要维修' : '不需要'}><Icon name={e.need === 'yes' ? 'check' : 'x'} size={17} stroke={3} /></span>}
+                          <button type="button" className={`needbtn yes ${e.need === 'yes' ? 'on' : ''}`} aria-pressed={e.need === 'yes'} aria-label="需要维修" title="需要维修" onClick={() => setNeed(ws, e, 'yes', staff!)}><Icon name="check" size={16} stroke={3} />要修</button>
+                          <button type="button" className={`needbtn no ${e.need === 'no' ? 'on' : ''}`} aria-pressed={e.need === 'no'} aria-label="不需要维修" title="不需要维修" onClick={() => setNeed(ws, e, 'no', staff!)}><Icon name="x" size={16} stroke={3} />不用修</button>
+                        </> : e.need && <span className={`needbtn ${e.need} on`}><Icon name={e.need === 'yes' ? 'check' : 'x'} size={16} stroke={3} />{e.need === 'yes' ? '要修' : '不用修'}</span>}
                         {canEditEntry(e) && <>
                           <button className="iconbtn sm" type="button" onClick={() => startEdit(e)} aria-label={`修改这条维修事项：${e.text.slice(0, 20)}`} title="修改"><Icon name="edit" /></button>
                           <button className="iconbtn sm del" type="button" onClick={() => removeEntry(e)} aria-label={`删除这条维修事项：${e.text.slice(0, 20)}`} title="删除"><Icon name="trash" /></button>
@@ -540,7 +557,7 @@ export default function WorksheetDetail() {
                       </div>
                       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                         <button className="btn ghost sm" type="button" onClick={() => setEditId(null)}>取消</button>
-                        <button className="btn sm" type="button" disabled={uploading > 0} onClick={saveEdit}>保存</button>
+                        <ActButton className="btn sm" disabled={uploading > 0} onClick={saveEdit}>保存</ActButton>
                       </div>
                     </div>
                   )}
@@ -550,8 +567,8 @@ export default function WorksheetDetail() {
                       <span className={`tag ${e.confirm === 'pending' ? 'amber' : e.confirm === 'yes' ? 'green' : 'red'}`}>{e.confirm === 'pending' ? '待顾客确认' : e.confirm === 'yes' ? '顾客已同意' : '顾客不同意'}</span>
                       {e.confirm !== 'pending' && <span className="small muted">{e.confirmBy} · {fmtTime(e.confirmAt)}</span>}
                       {e.confirm === 'pending' && canAnswer && <>
-                        <button className="btn sm" type="button" onClick={() => answer(e, true)}><Icon name="check" size={14} />顾客同意</button>
-                        <button className="btn ghost sm" type="button" onClick={() => answer(e, false)}>顾客不同意</button>
+                        <ActButton className="btn sm" onClick={() => answer(e, true)}><Icon name="check" size={14} />顾客同意</ActButton>
+                        <ActButton className="btn ghost sm" onClick={() => answer(e, false)}>顾客不同意</ActButton>
                       </>}
                     </div>
                   )}
@@ -585,7 +602,7 @@ export default function WorksheetDetail() {
                 {logShown > 5 && <button type="button" className="btn ghost sm" onClick={() => setLogShown(5)}><Icon name="up" />收起</button>}
               </div>
             )}
-            {ws.review && <div className="sub small"><b>检查结果：</b>{ws.review.result === 'pass' ? '通过' : `退回${REVIEW_BACK[ws.review.to || 'mechanic'].label}`}{ws.review.note ? ` · ${ws.review.note}` : ''} · {ws.review.by}</div>}
+            {ws.review && <div className="sub small"><b>检查结果：</b>{ws.review.result === 'pass' ? '通过' : `退回${REVIEW_BACK[ws.review.to || 'mechanic'].label}`}{ws.review.note && <> · <span className="notranslate">{ws.review.note}</span></>} · {ws.review.by}</div>}
           </section>
         </div>
 
@@ -605,7 +622,7 @@ export default function WorksheetDetail() {
                   <span id="site-hint" className="autosavehint">打完自动保存</span>
                 </div>
               ) : ws.site ? <>
-                <p style={{ margin: 0, overflowWrap: 'anywhere' }}>{/^https?:\/\//.test(ws.site.trim()) ? '地图链接' : ws.site}</p>
+                <p style={{ margin: 0, overflowWrap: 'anywhere' }}>{/^https?:\/\//.test(ws.site.trim()) ? '地图链接' : <span className="notranslate">{ws.site}</span>}</p>
                 <a className="btn" href={siteHref(ws.site)} target="_blank" rel="noreferrer"><Icon name="route" />导航去这里</a>
               </> : <p className="muted" style={{ margin: 0 }}>还没填地址</p>}
             </section>
@@ -618,7 +635,7 @@ export default function WorksheetDetail() {
             {editInfo ? (
               <div className="col" style={{ gap: 12 }}>
                 {enabled.map((f) => <FieldInput key={f.id} f={f} value={vals[f.id] ?? ws.fields[f.id] ?? ''} disabled={!canEditField(f.id)} onChange={(v) => setVals({ ...vals, [f.id]: v })} />)}
-                <div style={{ display: 'flex', gap: 8 }}><button className="btn ghost sm" type="button" onClick={() => { setEditInfo(false); setVals({}); }}>取消</button><button className="btn sm" type="button" onClick={saveInfo}>保存</button></div>
+                <div style={{ display: 'flex', gap: 8 }}><button className="btn ghost sm" type="button" onClick={() => { setEditInfo(false); setVals({}); }}>取消</button><ActButton className="btn sm" onClick={saveInfo}>保存</ActButton></div>
               </div>
             ) : (
               <dl className="kv">
@@ -627,7 +644,7 @@ export default function WorksheetDetail() {
             )}
             <dl className="kv"><div className="full"><dt>DO 号码</dt><dd><RemarkField w={ws} /></dd></div></dl>
             <div className="chips">
-              {!editInfo && enabled.some((f) => canEditField(f.id)) && <button className="btn ghost sm" type="button" onClick={() => setEditInfo(true)}><Icon name="edit" />修改资料</button>}
+              {!editInfo && enabled.some((f) => canEditField(f.id)) && <button className="btn ghost sm" type="button" onClick={() => { setVals({}); setEditInfo(true); }}><Icon name="edit" />修改资料</button>}
               {/* 手机版顶部不显示车辆图片，所以在这里放更换按钮 */}
               {canPick && <button className="btn ghost sm onlyphone" type="button" onClick={() => setPicking(true)}><Icon name="camera" />更换车辆图片</button>}
               <a className="btn ghost sm" href={`/worksheets/${ws.id}/print`} onClick={(e) => { e.preventDefault(); nav(`/worksheets/${ws.id}/print`); }}><Icon name="print" />打印 / PDF</a>
@@ -655,35 +672,53 @@ export default function WorksheetDetail() {
         </aside>
       </div>
       {/* 还不能交：只留一条细的提示，不挡内容；可以交了才出现大按钮 */}
+      {/* 手机：结案和退回固定在底部，单手按得到，不用捲到最下面 */}
+      {ws.status === 'review' && can('ws.review') && phone && (
+        <div className="actionbar noprint" role="region" aria-label="下一步" ref={barSpace}>
+          <button className="btn ghost" type="button" onClick={() => setRetOpen(true)}><Icon name="undo" />退回</button>
+          <ActButton className="btn" busyText={null} onClick={() => doReview(true)}><Icon name="check" />检查通过，结案</ActButton>
+        </div>
+      )}
+      {retOpen && (
+        <Modal title={`退回 ${ws.no}`} sub="写上原因，再选退回给谁；对方会收到通知。" onClose={() => { setRetOpen(false); setReviewNote(''); }}>
+          <div className="field">
+            <label htmlFor="ret-note">退回原因 *</label>
+            <textarea id="ret-note" className="input" rows={3} autoFocus value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} placeholder="例如：刹车还有声" />
+          </div>
+          <div className="dlgfoot retwho">
+            {(['mechanic', 'warehouse', 'clerk'] as ReviewBack[]).map((k) => <ActButton key={k} className="btn ghost" disabled={!reviewNote.trim()} onClick={() => doReview(false, k)}>退回{REVIEW_BACK[k].label}</ActButton>)}
+          </div>
+        </Modal>
+      )}
       {canCheck && !closed && (
         <div className="actionbar noprint" role="region" aria-label="下一步" ref={barSpace}>
           <span className="hint">维修完成，确认工作表检查完毕后会通知文员开单</span>
-          {canBack && <button className="btn ghost" type="button" disabled={busy} onClick={() => setBackOpen(true)}><Icon name="undo" />退回维修员</button>}
-          <button className="btn" type="button" disabled={busy} onClick={doCheck}><Icon name="check" />确认检查完毕</button>
+          {canBack && <button className="btn ghost" type="button" onClick={() => setBackOpen(true)}><Icon name="undo" />退回维修员</button>}
+          <ActButton className="btn" onClick={doCheck}><Icon name="check" />确认检查完毕</ActButton>
         </div>
       )}
       {canNext && !canCheck && !closed && blocked && (
         <div className="actionbar slim noprint" role="status" aria-label="下一步" ref={barSpace}>
           <span className="hint blockers"><span>{blockedTitle}</span>{blockers.map((b) => <b key={b}>{b}</b>)}</span>
-          {canBack && <button className="btn ghost" type="button" disabled={busy} onClick={() => setBackOpen(true)}><Icon name="undo" />退回维修员</button>}
+          {canBack && <button className="btn ghost" type="button" onClick={() => setBackOpen(true)}><Icon name="undo" />退回维修员</button>}
         </div>
       )}
       {canNext && !canCheck && !closed && !blocked && (
         <div className="actionbar noprint" role="region" aria-label="下一步" ref={barSpace}>
           {<span className="hint">{ws.status === 'repaired' && ws.checked ? `${ws.checked.name} 已确认检查完毕 · ` : ''}{nextOwner ? `按下去会通知${notifyWho}（手机和电脑弹窗）` : '下一步'}</span>}
-          {canBack && <button className="btn ghost" type="button" disabled={busy} onClick={() => setBackOpen(true)}><Icon name="undo" />退回维修员</button>}
-          <button className="btn" type="button" disabled={busy || blocked} onClick={doNext}>{inspClerk ? '开单，交管理员检查' : next![1]}<Icon name="right" /></button>
+          {canBack && <button className="btn ghost" type="button" onClick={() => setBackOpen(true)}><Icon name="undo" />退回维修员</button>}
+          <ActButton className="btn" disabled={blocked} onClick={doNext}>{inspClerk ? '开单，交管理员检查' : next![1]}<Icon name="right" /></ActButton>
         </div>
       )}
       {backOpen && (
-        <Modal title={`把 ${ws.no} 退回维修员？`} sub="会改回「维修中」，并通知维修员。" onClose={busy ? () => undefined : () => { setBackOpen(false); setBackNote(''); }}>
+        <Modal title={`把 ${ws.no} 退回维修员？`} sub="会改回「维修中」，并通知维修员。" onClose={() => { setBackOpen(false); setBackNote(''); }}>
           <div className="field">
             <label htmlFor="back-note">退回原因（必填）</label>
             <textarea id="back-note" className="input" rows={3} autoFocus value={backNote} onChange={(e) => setBackNote(e.target.value)} placeholder="例如：刹车还有声" />
           </div>
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-            <button className="btn ghost" type="button" disabled={busy} onClick={() => { setBackOpen(false); setBackNote(''); }}>取消</button>
-            <button className="btn" type="button" disabled={busy || !backNote.trim()} onClick={doBack}>退回维修员</button>
+          <div className="dlgfoot">
+            <button className="btn ghost" type="button" onClick={() => { setBackOpen(false); setBackNote(''); }}>取消</button>
+            <ActButton className="btn" disabled={!backNote.trim()} onClick={doBack}>退回维修员</ActButton>
           </div>
         </Modal>
       )}
@@ -703,15 +738,41 @@ export default function WorksheetDetail() {
   );
 }
 
+/** 维修地点：按一下打开三个选项，直接选要的那一个 */
+function LocationPick({ value, onPick }: { value: WsLocation; onPick: (to: WsLocation) => Promise<void> }) {
+  const { toast } = useUi();
+  const ref = useRef<HTMLDetailsElement>(null);
+  const icon = (l: WsLocation) => (needsSite(l) ? 'route' : 'wrench');
+  const shut = () => { if (ref.current?.open) { ref.current.open = false; ref.current.querySelector('summary')?.focus(); } };
+  useEffect(() => {
+    // 点别的地方或按 Esc 就收起来
+    const out = (e: PointerEvent) => { if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false; };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') shut(); };
+    document.addEventListener('pointerdown', out);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', key); };
+  }, []);
+  return (
+    <details className="locpick" ref={ref}>
+      <summary className={`gchip loc ${needsSite(value) ? 'onsite' : ''}`} aria-label={`维修地点：${locationLabel(value)}`} title="选维修地点"><Icon name={icon(value)} size={14} />{locationLabel(value)}<Icon name="down" size={12} /></summary>
+      <div className="menu" role="group" aria-label="维修地点">
+        {(['shop', 'onsite', 'towing'] as WsLocation[]).map((l) => (
+          <button key={l} type="button" className="btn ghost sm" aria-pressed={l === value} onClick={() => { shut(); onPick(l).catch((e) => toast(friendlyError(e), undefined, 'error')); }}>
+            <Icon name={icon(l)} />{locationLabel(l)}{l === value && <Icon name="check" size={14} stroke={3} />}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 /** 验车保养工作表开单：只开保养 / 维修的单（DO 号码存到工作表）。验车的单分开算，在验车流程「开单 / 完成」另外开。 */
 function InspInvoiceDialog({ ws, i, onClose, onDone }: { ws: Worksheet; i: Inspection; onClose: () => void; onDone: () => Promise<void> }) {
   const { staff } = useApp();
   const [no, setNo] = useState(ws.remark || '');
-  const [busy, setBusy] = useState(false);
-  const ok = !!no.trim() && !busy;
+  const ok = !!no.trim();
   const done = async () => {
     if (!ok) return;
-    setBusy(true);
     const t = no.trim();
     if (t !== (ws.remark || '')) {
       await store.update(`worksheets/${ws.id}`, { remark: t, remarkBy: staff!.name, remarkById: staff!.id, remarkAt: now() });
@@ -722,9 +783,9 @@ function InspInvoiceDialog({ ws, i, onClose, onDone }: { ws: Worksheet; i: Inspe
   return (
     <Modal title={`开单 · ${ws.no}`} sub={`${i.plate} · ${i.customer} · 验车已通过`} onClose={onClose}>
       <span className="small muted">在 AutoCount 开好保养 / 维修的单后填 DO 号码，工作表会交给管理员检查。</span>
-      <div className="field"><label htmlFor="ii-no">DO 号码</label><input id="ii-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：DO 2612 0001" onKeyDown={(e) => e.key === 'Enter' && done()} /></div>
+      <div className="field"><label htmlFor="ii-no">DO 号码</label><input id="ii-no" className="input" autoFocus value={no} onChange={(e) => setNo(e.target.value)} placeholder="例如：DO 2612 0001" onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget.closest('.dialog')?.querySelector('[data-save]') as HTMLButtonElement | null)?.click()} /></div>
       <span className="small muted">验车的单分开算：请到验车流程按「开单 / 完成」另外开（收费资料、下一次到期日都在那里填）。</span>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!ok} onClick={done}>开单，交管理员检查</button></div>
+      <div className="dlgfoot"><button className="btn ghost" type="button" onClick={onClose}>取消</button><ActButton className="btn" data-save disabled={!ok} onClick={done}>开单，交管理员检查</ActButton></div>
     </Modal>
   );
 }
@@ -746,18 +807,18 @@ function CheckGroup({ name, items, canJudge, onJudge }: { name: string; items: W
       <button type="button" className="checkgrp-h" aria-expanded={open} onClick={() => setOpen(!open)}>
         <b>{name}</b>
         <span className="small">已检查 {done} / {items.length}</span>
-        {broken > 0 && <span className="tag amber">{broken} 项要更换</span>}
+        {broken > 0 && <span className="tag amber">{`${broken} 项坏了要换`}</span>}
         <Icon name={open ? 'up' : 'down'} size={14} />
       </button>
       {open && (
         <ul className="checklist">
           {items.map((e) => (
             <li key={e.id} className={e.need === 'yes' ? 'bad' : e.need === 'no' ? 'ok' : ''}>
-              <span className="checklist-text"><span className="checklist-name">{label(e)}</span>{e.need && <span className="small muted">{e.need === 'yes' ? '要更换' : '正常'} · {e.needBy}</span>}</span>
+              <span className="checklist-text"><span className="checklist-name">{label(e)}</span>{e.need && <span className="small muted">{e.need === 'yes' ? '坏了要换' : '正常'} · {e.needBy}</span>}</span>
               {canJudge ? (
                 <span className="jobacts" role="group" aria-label={`${label(e)} 检查结果`}>
-                  <button type="button" className={`needbtn icon yes ${e.need === 'yes' ? 'on' : ''}`} aria-pressed={e.need === 'yes'} aria-label="坏了，要更换" title="坏了，要更换" onClick={() => onJudge(e, 'yes')}><Icon name="check" size={16} stroke={3} /></button>
-                  <button type="button" className={`needbtn icon no ${e.need === 'no' ? 'on' : ''}`} aria-pressed={e.need === 'no'} aria-label="正常" title="正常" onClick={() => onJudge(e, 'no')}><Icon name="x" size={16} stroke={3} /></button>
+                  <button type="button" className={`needbtn yes ${e.need === 'yes' ? 'on' : ''}`} aria-pressed={e.need === 'yes'} aria-label={`${label(e)}：坏了要换`} onClick={() => onJudge(e, 'yes')}><Icon name="check" size={16} stroke={3} />坏了要换</button>
+                  <button type="button" className={`needbtn no ${e.need === 'no' ? 'on' : ''}`} aria-pressed={e.need === 'no'} aria-label={`${label(e)}：正常`} onClick={() => onJudge(e, 'no')}><Icon name="x" size={16} stroke={3} />正常</button>
                 </span>
               ) : !e.need && <span className="small muted">未检查</span>}
             </li>
@@ -774,12 +835,10 @@ function TypesDialog({ ws, entries, onClose }: { ws: Worksheet; entries: WsEntry
   const { toast } = useUi();
   const before = wsTypesOf(ws);
   const [types, setTypes] = useState<WorksheetType[]>(before);
-  const [busy, setBusy] = useState(false);
   const toggle = (k: WorksheetType) => setTypes((x) => (x.includes(k) ? x.filter((y) => y !== k) : WS_TYPES.map((t) => t.key).filter((y) => y === k || x.includes(y))));
   const same = types.length === before.length && types.every((t) => before.includes(t));
   const save = async () => {
     if (!types.length || same) return;
-    setBusy(true);
     const t = new Date().toISOString();
     await store.update(`worksheets/${ws.id}`, { types, type: types[0], updatedAt: t });
     await logChange(ws.id, staff!, `工作表类型：${before.map(wsTypeLabel).join(' + ')} → ${types.map(wsTypeLabel).join(' + ')}`);
@@ -808,7 +867,7 @@ function TypesDialog({ ws, entries, onClose }: { ws: Worksheet; entries: WsEntry
       </div>
       {types.length === 0 ? <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一种类型</span>
         : types.includes('inspection') && !before.includes('inspection') && <span className="small muted">加上验车保养会同时加入「验车服务」维修事项。</span>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={busy || !types.length || same} onClick={save}>保存</button></div>
+      <div className="dlgfoot"><button className="btn ghost" type="button" onClick={onClose}>取消</button><ActButton className="btn" disabled={!types.length || same} onClick={save}>保存</ActButton></div>
     </Modal>
   );
 }
@@ -825,8 +884,9 @@ function DeleteWsDialog({ ws, onClose, onDone }: { ws: Worksheet; onClose: () =>
     try {
       await deleteWorksheet(ws, setBusy);
       toast(`已删除工作表 ${ws.no}`);
+      await leaveOverlays();
       onDone();
-    } catch (e: any) { setBusy(''); setErr(`删除失败：${e?.message || e}`); }
+    } catch (e) { setBusy(''); setErr(friendlyError(e, '没有删除成功，请再试一次')); }
   };
   return (
     <Modal title={`删除工作表 ${ws.no}？`} sub="维修事项、零件、修改记录和照片会一起删除，删除后不能复原。" onClose={busy ? () => undefined : onClose}>
@@ -836,7 +896,7 @@ function DeleteWsDialog({ ws, onClose, onDone }: { ws: Worksheet; onClose: () =>
       </div>
       {err && <span className="small" role="alert" style={{ color: 'var(--red-ink)' }}>{err}</span>}
       {busy && <span className="small" role="status">{busy}</span>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="dlgfoot">
         <button className="btn ghost" type="button" disabled={!!busy} onClick={onClose}>取消</button>
         <button className="btn danger" type="button" disabled={!match || !!busy} onClick={go}><Icon name="trash" />永久删除</button>
       </div>

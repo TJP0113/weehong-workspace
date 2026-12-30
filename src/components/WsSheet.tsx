@@ -6,11 +6,11 @@ import { changeStatus, confirmChecked, handoverBlockersOf, syncHold, waitingChec
 import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
 import { locationLabel, needsSite, siteHref, roleLabel, wsTypesLabel, type Worksheet } from '../lib/types';
-import { daysSince, fmtDate, statusOf, inShopDays } from '../lib/utils';
+import { fmtDate, statusOf, inShopDays } from '../lib/utils';
 import { Icon } from './Icon';
 import { Sheet, SheetRow, Steps } from './Sheet';
-import { useUi } from './ui';
-import { useState } from 'react';
+import { ActButton, useUi } from './ui';
+import { useEffect, useState } from 'react';
 import { AssignDialog, UrgentButton } from './WsAssign';
 import { RemarkField } from './RemarkField';
 import { CopyBtn } from './CopyBtn';
@@ -51,11 +51,20 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
   const { statuses, fields, can } = useApp();
   const { canMove, move, canCheck, check } = useWsActions();
   const [assigning, setAssigning] = useState(false);
+  // 还不能做的步骤先变灰并写原因，不用按了才知道。维修中：查还有哪些零件 / 事项没处理
+  const [blocks, setBlocks] = useState<string[]>([]);
+  useEffect(() => {
+    if (w.status !== 'repairing') { setBlocks([]); return; }
+    let on = true;
+    handoverBlockersOf(w.id).then((x) => { if (on) setBlocks(x); }).catch(() => undefined);
+    return () => { on = false; };
+  }, [w.id, w.status, w.updatedAt]);
   const s = statusOf(statuses, w.status);
   // 等待零件 / 等待顾客确认会自动恢复，这里不给手动继续
   const holding = HOLD_STATES.includes(w.status);
   const next = holding ? undefined : nextStepOf(w);
   const nextOwner = next ? statusOf(statuses, next[0]).owner : '';
+  const why = w.status === 'clerk' && w.source?.kind === 'inspection' ? '验车保养工作表请打开工作表开单' : blocks.length ? `还不能完成维修：${blocks.join('、')}` : '';
   const step = Math.max(0, FLOW.indexOf(HOLD_STATES.includes(w.status) ? 'repairing' : w.status === 'repaired' ? 'clerk' : w.status));
   return (
     <Sheet label={`工作表 ${w.no}`} onClose={onClose} badge={w.plate || w.machineCode || w.no} title={w.customer || '—'} sub={`${w.no}${w.model ? ` · ${w.model}` : ''}`}
@@ -67,10 +76,11 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
         {(w.waitingParts || 0) > 0 && w.status !== 'closed' && <span className="dchip hold">{w.waitingParts} 项待料</span>}
       </>}
       foot={<>
-        {canCheck(w) && <button className="btn" type="button" onClick={() => check(w)}><Icon name="check" />确认检查完毕</button>}
+        {canCheck(w) && <ActButton className="btn" onClick={() => check(w)}><Icon name="check" />确认检查完毕</ActButton>}
         {waitingCheck(w) && !canCheck(w) && <span className="qnote">等管理员或货仓管理员确认检查完毕，才可以开单</span>}
         {w.status === 'repaired' && w.checked && <span className="qnote">{w.checked.name} 已确认检查完毕</span>}
-        {next && !waitingCheck(w) && canMove(w) && <button className="btn" type="button" onClick={() => move(w, next[0])}><Icon name="check" />{next[1]}</button>}
+        {next && !waitingCheck(w) && canMove(w) && why && <span className="qnote">{why}</span>}
+        {next && !waitingCheck(w) && canMove(w) && <ActButton className="btn" disabled={!!why} onClick={() => move(w, next[0])}><Icon name="check" />{next[1]}</ActButton>}
         {next && !waitingCheck(w) && !canMove(w) && <span className="qnote">这一步由{roleLabel(nextOwner)}处理</span>}
         {holding && <span className="qnote">{w.status === 'waiting_parts' ? '零件到齐后会自动改回维修中' : '顾客确认后会自动改回维修中'}</span>}
         {!next && !holding && <span className="qnote">这张工作表目前没有可以直接推进的步骤</span>}
@@ -86,7 +96,7 @@ export function WsSheet({ w, onClose }: { w: Worksheet; onClose: () => void }) {
         <SheetRow k="维修员">{w.assigneeName || '未派工'}{can('ws.assign') && w.status !== 'closed' && <button type="button" className="linkbtn" onClick={() => setAssigning(true)}>更换</button>}</SheetRow>
         <SheetRow k="零件">{w.partsCount || 0} 项{(w.waitingParts || 0) > 0 ? ` · ${w.waitingParts} 项待料` : ''}</SheetRow>
         <SheetRow k="DO 号码"><RemarkField w={w} dark /></SheetRow>
-        <SheetRow k="说明">{w.description || '—'}</SheetRow>
+        <SheetRow k="说明"><span className="notranslate">{w.description || '—'}</span></SheetRow>
         {w.source?.label && <SheetRow k="来自">{w.source.label}</SheetRow>}
         <SheetRow k="建立日期">{fmtDate(w.createdAt)} · {w.createdByName || '—'}</SheetRow>
       </div>

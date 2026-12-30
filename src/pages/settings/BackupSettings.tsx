@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { useUi } from '../../components/ui';
 import { useApp } from '../../lib/app';
+import { friendlyError } from '../../lib/friendlyError';
 import { download, exportAll, markBackup, readFile, restore, summary, type BackupFile } from '../../lib/backup';
 import { setMaintenance } from '../../lib/maintenance';
 import { useDoc } from '../../lib/store';
@@ -29,20 +30,20 @@ export default function BackupSettings() {
       download(f);
       await markBackup(f, staff!).catch(() => undefined);
       toast(`已下载备份，共 ${f.docs.length} 笔资料`);
-    } catch (e: any) { toast(`备份失败：${e?.message || e}`); }
+    } catch (e) { toast(friendlyError(e, '没有备份成功，请再试一次'), undefined, 'error'); }
     setProg(null);
   };
 
   const pick = async (f?: File) => {
     if (!f) return;
-    try { setFile(await readFile(f)); setFileName(f.name); } catch (e: any) { setFile(null); toast(e?.message || String(e)); }
+    try { setFile(await readFile(f)); setFileName(f.name); } catch (e) { setFile(null); toast(friendlyError(e, '读不到这个备份文件'), undefined, 'error'); }
   };
 
   const doRestore = async () => {
     if (!file) return;
     const ok = await confirm({
       title: `还原到 ${fmtTime(file.at)} 的资料？`,
-      body: `整个系统会回到备份当时的进度：之后新增的资料会删除，之后的修改会改回去。开始前会先自动下载一份现在的资料（以防万一）；还原期间会开启维护模式，其他员工暂时不能使用。你自己的帐号不会被改动。`,
+      body: `整个系统会回到备份当时的进度：之后新增的资料会删除，之后的修改会改回去。开始前会先自动下载一份现在的资料（以防万一）；还原期间会开启维护模式，其他员工暂时不能使用。你自己的账号不会被改动。`,
       ok: '开始还原', danger: true,
     });
     if (!ok) return;
@@ -52,8 +53,8 @@ export default function BackupSettings() {
       const r = await restore(file, staff!, onProg);
       toast(`已还原到 ${fmtTime(file.at)}：写回 ${r.written} 笔，删除 ${r.deleted} 笔`);
       setFile(null); setFileName('');
-    } catch (e: any) {
-      toast(`还原没有完成：${e?.message || e}。现在的资料已经先下载了，可以再试一次。`);
+    } catch (e) {
+      toast(`还原没有完成：${friendlyError(e, '出错了')}。现在的资料已经先下载了，可以再试一次。`, undefined, 'error');
     } finally {
       if (!wasOn) await setMaintenance(false, staff!, '', '').catch(() => undefined);
       setProg(null);
@@ -66,9 +67,9 @@ export default function BackupSettings() {
       <section className="card setform" aria-labelledby="bk-h">
         <div className="col" style={{ gap: 4 }}>
           <h2 id="bk-h">下载备份</h2>
-          <span className="k">把整个系统的资料下载成一个档案（工作表、零件、验车、顾客、租赁、运输、人员和设置）。建议每个礼拜下载一次，存在电脑或 Google Drive。</span>
+          <span className="k">把整个系统的资料下载成一个文件（工作表、零件、验车、顾客、租赁、运输、人员和设置）。建议每个礼拜下载一次，存在电脑或 Google Drive。</span>
         </div>
-        <p className="small muted" style={{ margin: 0 }}>维修照片本身存在 Firebase / Google Drive，不在备份档里；备份档记着照片的位置，还原后照片照样看得到。</p>
+        <p className="small muted" style={{ margin: 0 }}>维修照片不在备份文件里；备份文件记着照片的位置，还原后照片照样看得到。</p>
         <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
           <button className="btn" type="button" disabled={busy} onClick={doBackup}><Icon name="download" />下载备份</button>
           <span className="small muted">{last ? `上次备份：${fmtTime(last.at)} · ${last.byName} · ${last.count} 笔` : '还没有备份过'}</span>
@@ -78,7 +79,7 @@ export default function BackupSettings() {
       <section className="card setform" aria-labelledby="rs-h">
         <div className="col" style={{ gap: 4 }}>
           <h2 id="rs-h">从备份还原</h2>
-          <span className="k">系统资料出问题时，上传之前下载的备份档，整个系统回到备份当时的进度。</span>
+          <span className="k">系统资料出问题时，上传之前下载的备份文件，整个系统回到备份当时的进度。</span>
         </div>
         <input ref={ref} type="file" accept=".json,application/json" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
         {file ? (
@@ -92,11 +93,11 @@ export default function BackupSettings() {
             </div>
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
               <button className="btn danger" type="button" disabled={busy} onClick={doRestore}><Icon name="sync" />还原到这个时间点</button>
-              <button className="btn ghost" type="button" disabled={busy} onClick={() => { setFile(null); setFileName(''); }}>换一个档案</button>
+              <button className="btn ghost" type="button" disabled={busy} onClick={() => { setFile(null); setFileName(''); }}>换一个文件</button>
             </div>
           </div>
         ) : (
-          <div><button className="btn ghost" type="button" disabled={busy} onClick={() => ref.current?.click()}><Icon name="folder" />选择备份档</button></div>
+          <div><button className="btn ghost" type="button" disabled={busy} onClick={() => ref.current?.click()}><Icon name="folder" />选择备份文件</button></div>
         )}
       </section>
 

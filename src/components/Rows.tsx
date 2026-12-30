@@ -1,7 +1,8 @@
 /* One-row-per-item list used on every page (the board keeps its columns). Tapping a row opens
    the slide-out Sheet. On phones each row folds into two lines: `main` + `side` on top, the
    `sub` columns underneath, `none` columns hidden. */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { useBackState } from '../lib/useBackState';
 import { PAGE_SIZE, Pager } from './glass';
 import { Icon } from './Icon';
 import type { SortState } from '../lib/useSort';
@@ -19,7 +20,7 @@ export interface Col<T> {
   sk?: string;
 }
 
-export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone, rowLabel, sort, onSort }: {
+export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone, rowLabel, sort, onSort, resetKey = '' }: {
   rows: T[];
   cols: Col<T>[];
   onOpen: (r: T) => void;
@@ -31,13 +32,18 @@ export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone
   /** current sort and the picker from useSort: headers with `sk` sort the list */
   sort?: SortState | null;
   onSort?: (k: string) => void;
+  /** 搜索字、筛选、分页标签：一改就回到第一页 */
+  resetKey?: string;
 }) {
   const grid = { gridTemplateColumns: `${cols.map((c) => c.w).join(' ')} 20px` };
   // 一页 10 行：超过的在列表底部翻页（页面自己已经分好页的，传进来不会超过 10 行，就不会出现）
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useBackState(`rows.${label}`, 0);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const pg = Math.min(page, pages - 1);
-  useEffect(() => { setPage(0); }, [rows.length, sort?.k, sort?.dir]);
+  // 页码记在浏览记录里（返回时回到同一页），所以第一次显示时不要归零
+  const listKey = `${resetKey}|${sort?.k || ''}|${sort?.dir || ''}`;
+  const shownKey = useRef(listKey);
+  useEffect(() => { if (shownKey.current !== listKey) { shownKey.current = listKey; setPage(0); } }, [listKey, setPage]);
   const shown = pages > 1 ? rows.slice(pg * PAGE_SIZE, pg * PAGE_SIZE + PAGE_SIZE) : rows;
   return (
     <>

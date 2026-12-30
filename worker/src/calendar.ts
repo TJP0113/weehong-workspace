@@ -38,7 +38,7 @@ export async function syncCalendar(env: Env) {
     }
   }
   if (o.calInspection) for (const i of await query(env, 'inspections', [['result', 'EQUAL', 'booked']])) if (inRange(i.date)) ev.push({ key: `insp:${i.id}`, date: i.date, summary: `${(i.attempt || 1) > 1 ? '复验' : '验车'} · ${i.plate}`, description: `${i.customer}${i.place ? ` · ${i.place}` : ''}`, colorId: '9', link: `/inspections/${i.id}` });
-  if (o.calTrips) for (const t of await query(env, 'trips', [['date', 'GREATER_THAN_OR_EQUAL', from]])) if (inRange(t.date)) ev.push({ key: `trip:${t.id}`, date: t.date, summary: `运输 · ${t.title}`, description: `${t.driverName || '未指派'} · ${(t.stops || []).map((s: any) => s.place).join(' → ')}`, colorId: '8', link: '/transport' });
+  if (o.calTrips) for (const t of await query(env, 'trips', [['date', 'GREATER_THAN_OR_EQUAL', from]])) if (t.status !== 'cancelled' && inRange(t.date)) ev.push({ key: `trip:${t.id}`, date: t.date, summary: `运输 · ${t.title}`, description: `${t.driverName || '未指派'} · ${(t.stops || []).map((s: any) => s.place).join(' → ')}`, colorId: '8', link: '/transport' });
   for (const r of await query(env, 'rentalOrders', [['step', 'LESS_THAN_OR_EQUAL', 3]])) if (inRange(r.start)) ev.push({ key: `deliver:${r.id}`, date: r.start, summary: `交机 · ${r.machineCode} → ${r.client}`, description: `${r.machineName} · ${r.no}`, colorId: '10', link: `/rentals/${r.machineCode}` });
 
   const cal = await calendarId(env, token);

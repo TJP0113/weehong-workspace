@@ -1,5 +1,5 @@
 import { API_URL, DEMO, app, auth, firebaseConfig, VAPID_KEY } from './firebase';
-import { tr } from './autoTranslate';
+import { loadDict, tr } from './autoTranslate';
 import { getPrefs, playSound } from './prefs';
 import { store } from './store';
 import type { Role, Tone } from './types';
@@ -20,7 +20,9 @@ let saved: NotifyTemplates = {};
 export const setNotifyTemplates = (t?: NotifyTemplates) => { saved = t || {}; };
 
 /** 用范本发通知：key 见 notifyTemplates.ts 的 NOTIFY_DEFS，vars 填 {变数}。 */
-export function notifyT(to: string | { role: Role }, key: string, vars: Record<string, string | number | null | undefined>, href: string, tone: Tone = 'blue', kind = 'mine') {
+export async function notifyT(to: string | { role: Role }, key: string, vars: Record<string, string | number | null | undefined>, href: string, tone: Tone = 'blue', kind = 'mine') {
+  // 收件人可能用英文或马来文：先有翻译表才写得出那两种语言（网络慢就不等太久）
+  await Promise.race([loadDict().catch(() => undefined), new Promise((r) => { setTimeout(r, 4000); })]);
   const t = renderNotify(key, vars, saved);
   return notify(to, t.title, t.body, href, tone, kind, notifyI18n(key, vars, saved, tr));
 }
@@ -30,7 +32,7 @@ export async function enablePush(email: string): Promise<string> {
   if (DEMO) { playSound(); return '示范模式：只播放提示音，不会真的弹出通知'; }
   const { getMessaging, getToken, isSupported } = await messaging();
   if (!(await isSupported())) return '这个浏览器不支持弹窗通知。iPhone 请先把系统“加到主画面”，再从主画面打开。';
-  if (!VAPID_KEY) return '还没有设定推送密钥（VITE_FIREBASE_VAPID_KEY）';
+  if (!VAPID_KEY) return '弹窗通知还没设好，请联络管理员';
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return '你没有允许通知，可在浏览器设置里重新开启';
   const reg = await registerSW();
@@ -67,16 +69,15 @@ export async function listenForeground(onMsg: (title: string, body: string) => v
 /** Calls the Cloudflare Worker with the signed-in user's ID token. */
 export async function callApi(path: string, body?: any) {
   if (DEMO) throw new Error('示范模式没有连接后端');
-  if (!API_URL) throw new Error('还没有设定后端网址（VITE_API_URL）');
+  if (!API_URL) throw new Error('系统连接还没设好，请联络管理员');
   const token = await auth!.currentUser!.getIdToken();
   const r = await fetch(API_URL + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || `请求失败 (${r.status})`);
+  if (!r.ok) {
+    if (!j.error) console.error(path, r.status);
+    throw new Error(j.error || (r.status === 401 ? '登录已过期，请重新登录' : '没有成功，请再试一次'));
+  }
   return j;
-}
-export async function apiRedirect(path: string) {
-  const token = await auth!.currentUser!.getIdToken();
-  window.location.href = `${API_URL}${path}?token=${encodeURIComponent(token)}&return=${encodeURIComponent(window.location.href)}`;
 }
 
 export async function registerSW() {

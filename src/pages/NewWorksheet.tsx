@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FieldInput } from '../components/FieldInput';
 import { Icon } from '../components/Icon';
 import { BackButton } from '../components/BackButton';
 import { PageHero } from '../components/glass';
-import { Modal, useUi } from '../components/ui';
+import { ActButton, Missing, useUi } from '../components/ui';
+import { friendlyError } from '../lib/friendlyError';
+import { leaveOverlays } from '../lib/overlays';
+import { useUnsaved } from '../lib/useUnsaved';
 import { createWorksheet, jobLines } from '../lib/actions';
 import { VehicleDialog } from '../components/VehiclePicker';
 import { HeroVehicle } from '../components/TruckArt';
@@ -12,11 +15,11 @@ import { AssigneeChips, useAssignable } from '../components/WsAssign';
 import { vehicleDef, vehicleFor, vehicleImg } from '../lib/vehicles';
 import { useApp } from '../lib/app';
 import { store, useCollection } from '../lib/store';
-import { LOCATIONS, locationLabel, needsSite, siteLabel, type WsLocation, siteHref, WS_TYPES, wsTypesLabel, type Inspection, type Machine, type Part, type RentalOrder, type Worksheet, type WorksheetType } from '../lib/types';
+import { LOCATIONS, locationLabel, needsSite, type WsLocation, siteHref, WS_TYPES, wsTypesLabel, type Inspection, type Machine, type RentalOrder, type Worksheet, type WorksheetType } from '../lib/types';
 import { fmtDate, today } from '../lib/utils';
 
 export default function NewWorksheet() {
-  const { staff, fields, positions, general, can } = useApp();
+  const { staff, fields, can } = useApp();
   const nav = useNavigate();
   const { toast } = useUi();
   const [params] = useSearchParams();
@@ -36,6 +39,9 @@ export default function NewWorksheet() {
   const jobs = jobLines(desc);
   const [assignees, setAssignees] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  // 员工自己填过或选过东西：离开前先问
+  const [touched, setTouched] = useState(false);
+  useUnsaved(touched && !busy);
   const [source, setSource] = useState<Worksheet['source']>();
   const [machineCode, setMachineCode] = useState<string>();
 
@@ -51,7 +57,9 @@ export default function NewWorksheet() {
   }, [key]);
   const history = useCollection<Worksheet>(key.length >= 3 ? 'worksheets' : null, { where: [['plate', 'in', variants]], orderBy: ['createdAt', 'desc'], limit: 5 });
   const machine = useCollection<Machine>(key.length >= 2 ? 'machines' : null, { where: [['code', 'in', variants]] });
-  const runLookup = () => setKey(lookup.trim());
+  // 按「查找」、按 Enter，或打完车牌离开栏位都会找；同一个车牌不会重复找
+  const runLookup = (text = lookup, box = true) => { const k = text.trim(); if (k.length < 2 || k.toUpperCase() === key.toUpperCase()) return; fromBox.current = box; setKey(k); };
+  const fromBox = useRef(true);
   const searchedDone = !!key && history !== null && machine !== null;
 
   // prefill from an inspection or a rental order
@@ -108,34 +116,57 @@ export default function NewWorksheet() {
   const plateText = plateField ? values[plateField.id] || '' : '';
   const shownVehicle = vehicleTouched ? vehicleType
     : found?.vehicleType || vehicleFor({ model: `${modelText} ${mFound?.kind || srcKind}`, plate: plateText, machineCode })?.k || '';
-  const useFound = () => {
-    if (found) { setValues((v) => ({ ...v, ...found.fields, ...(enabled.find((f) => f.role === 'date') ? { [enabled.find((f) => f.role === 'date')!.id]: today() } : {}), ...(enabled.find((f) => f.role === 'mileage') ? { [enabled.find((f) => f.role === 'mileage')!.id]: '' } : {}) })); }
-    else if (mFound) { fill({ model: mFound.name, serial: mFound.serial || '', customer: mFound.client || '' }); setMachineCode(mFound.code); }
-  };
+  // 只补空白的栏位，不盖掉已经填的；上一次自动带入的，换了车牌就跟着换
+  const auto = useRef<Record<string, string>>({});
+  const putFound = (next: Record<string, string>, old: Record<string, string>, box: boolean) => setValues((v) => {
+    const n = { ...v };
+    enabled.forEach((f) => {
+      if (f.role === 'date' || f.role === 'mileage') return;
+      const was = v[f.id] || '';
+      const free = !was || was === old[f.id] || (f.id === plateField?.id && box);
+      if (free) n[f.id] = next[f.id] || (f.id === plateField?.id ? was : '');
+    });
+    return n;
+  });
   useEffect(() => {
     if (!searchedDone) return;
-    if (found || mFound) useFound();
-    else if (plateField) setValues((v) => ({ ...v, [plateField.id]: plateGuess }));
+    const byRole = (o: Record<string, string>) => Object.fromEntries(enabled.filter((f) => f.role && o[f.role]).map((f) => [f.id, o[f.role!]]));
+    const next: Record<string, string> = found ? { ...found.fields }
+      : mFound ? byRole({ model: mFound.name, serial: mFound.serial || '', customer: mFound.client || '' })
+        : plateField ? { [plateField.id]: plateGuess } : {};
+    if (!found && mFound) setMachineCode(mFound.code);
+    putFound(next, auto.current, fromBox.current);
+    auto.current = next;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchedDone, key, found?.id, mFound?.id]);
 
   const missing = enabled.filter((f) => f.required && !values[f.id]);
   const needSite = needsSite(location) && !site.trim();
 
-  const submit = async () => {
-    setBusy(true);
-    try {
-      const a = (mechanics || []).filter((m) => assignees.includes(m.id));
-      const id = await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: [], source, machineCode, assignees: a, vehicleType: shownVehicle, location, site });
+  const link = async (id: string) => {
       // opening the service worksheet also records that the car has come in, if nobody pressed 车已送到厂
       if (source?.kind === 'inspection') { const ins = await store.get<Inspection>(`inspections/${source.id}`); await store.update(`inspections/${source.id}`, { worksheetId: id, ...(ins && !ins.receivedAt ? { receivedAt: today() } : {}) }); }
       if (source?.kind === 'rental') await store.update(`rentalOrders/${source.id}`, { worksheetId: id });
-      toast('已建立工作表，并通知了维修员');
-      nav(`/worksheets/${id}`, { replace: true }); // back from the new worksheet skips the filled-in form
-    } catch (e: any) {
-      toast(`建立失败：${e.message}`);
-      setBusy(false);
+  };
+  const submit = async () => {
+    setBusy(true);
+    let id = '', warn = '';
+    try {
+      const a = (mechanics || []).filter((m) => assignees.includes(m.id));
+      await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: [], source, machineCode, assignees: a, vehicleType: shownVehicle, location, site, onMade: (x) => { id = x; } });
+    } catch (e) {
+      if (!id) { toast(friendlyError(e, '没有建立成功，请再试一次'), undefined, 'error'); setBusy(false); return; }
+      console.error(e);
+      warn = '工作表已建立，但维修事项或通知可能没有存好，请检查这张工作表，不用再建一张';
     }
+    // 工作表已经在了：连回验车 / 租赁单失败就再试一次，还是不行也只提醒，不让人重复建立
+    try { await link(id).catch(() => new Promise((r) => { setTimeout(r, 1500); }).then(() => link(id))); } catch (e) {
+      console.error(e);
+      warn = warn || '工作表已建立，但还没连到验车或租赁单，不用再建一张';
+    }
+    toast(warn || '已建立工作表，并通知了维修员', undefined, warn ? 'error' : undefined);
+    await leaveOverlays();
+    nav(`/worksheets/${id}`, { replace: true }); // back from the new worksheet skips the filled-in form
   };
 
   if (!can('ws.create')) return <p className="muted">你的角色没有建立工作表的权限。</p>;
@@ -145,23 +176,23 @@ export default function NewWorksheet() {
       {/* the picture picked (or guessed) for this vehicle shows here straight away, like on the worksheet itself */}
       <PageHero label="新建工作表" title={<>新建<br />工作表</>}
         art={shownVehicle ? <HeroVehicle v={vehicleDef(shownVehicle)} onChange={() => setPicking(true)} /> : undefined} />
-      <div className="row">
+      <div className="row" onInput={() => setTouched(true)} onChange={() => setTouched(true)} onClick={(e) => { if ((e.target as HTMLElement).closest('[role="checkbox"], [role="radio"], [aria-pressed]')) setTouched(true); }}>
         <div className="col grow" style={{ gap: 20 }}>
           <section className="card">
             <h2><span className="muted" style={{ marginRight: 8 }}>1</span>是哪辆车 / 哪台机械？</h2>
             <form className="lookup" role="search" onSubmit={(e) => { e.preventDefault(); runLookup(); }}>
               <label className="searchbox">
                 <Icon name="search" size={18} />
-                <input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="车牌或机械代号" aria-label="车牌或机械代号" enterKeyHint="search" />
+                <input value={lookup} onChange={(e) => setLookup(e.target.value)} onBlur={() => runLookup()} placeholder="车牌或机械代号" aria-label="车牌或机械代号" enterKeyHint="search" />
               </label>
               <button className="btn" type="submit" disabled={lookup.trim().length < 2}><Icon name="search" />查找</button>
             </form>
             {searchedDone && (found || mFound
-              ? <span className="small" style={{ color: 'var(--green-ink)' }}>找到 {found ? `${found.plate} 上次的工作表 ${found.no}` : `机械 ${mFound!.code}`}，已自动带入资料，可修改</span>
-              : <span className="small muted">没有 {key.toUpperCase()} 的记录，是新车辆。车牌已填入，请填写下面的资料。</span>)}
+              ? <span className="small" style={{ color: 'var(--green-ink)' }}>找到 {found ? `${found.plate} 上次的工作表 ${found.no}` : `机械 ${mFound!.code}`}，已补上空白的资料，请核对</span>
+              : <span className="small muted">没有 {key.toUpperCase()} 的记录，是新车辆。请填写下面的资料。</span>)}
             <div className="row" style={{ gap: 16 }}>
               <div className="grid2" style={{ flex: '2 1 360px' }}>
-                {enabled.map((f) => <FieldInput key={f.id} f={f} value={values[f.id] || ''} onChange={(v) => setValues({ ...values, [f.id]: v })} />)}
+                {enabled.map((f) => <FieldInput key={f.id} f={f} value={values[f.id] || ''} onChange={(v) => setValues((x) => ({ ...x, [f.id]: v }))} onBlur={f.role === 'plate' ? () => runLookup(values[f.id] || '', false) : undefined} />)}
               </div>
               {history && history.length > 0 && (
                 <div className="col" style={{ flex: '1 1 220px', gap: 8 }}>
@@ -173,7 +204,12 @@ export default function NewWorksheet() {
           </section>
 
           <section className="card">
-            <h2><span className="muted" style={{ marginRight: 8 }}>2</span>工作表类型 <span className="small muted" style={{ fontWeight: 400 }}>可多选</span></h2>
+            <h2><span className="muted" style={{ marginRight: 8 }}>2</span>故障和工作表类型</h2>
+            <div className="field"><label htmlFor="desc">故障 / 顾客要求（一行一项）</label>
+              <textarea id="desc" className="input" rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={'例如：\n刹车有异声\n换机油\n检查冷气'} />
+              <span className="small muted">{jobs.length ? `会建立 ${jobs.length} 项维修事项，每项可以打 ✓ 或 ✗` : '每一行会变成一项维修事项'}</span>
+            </div>
+            <span className="lbl">工作表类型 <span className="small muted" style={{ fontWeight: 400 }}>可多选</span></span>
             <div className="grid-auto typegrid" role="group" aria-label="工作表类型，可多选">
               {WS_TYPES.map((t) => {
                 const on = types.includes(t.key);
@@ -188,24 +224,8 @@ export default function NewWorksheet() {
             {types.length === 0 && <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一种类型</span>}
           </section>
 
-        </div>
-
-        <aside className="col aside" style={{ gap: 16 }}>
           <section className="card">
-            <h2>将建立</h2>
-            <div className="col small" style={{ gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">车辆</span><b>{values[plateField?.id || ''] || lookup || '—'}</b></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">类型</span><b style={{ textAlign: 'right' }}>{types.map((k) => WS_TYPES.find((t) => t.key === k)?.label).join(' + ') || '—'}</b></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">维修地点</span><b>{locationLabel(location)}</b></div>
-              {jobs.length > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">维修事项</span><b>{jobs.length} 项</b></div>}
-              {source && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">来源</span><b style={{ textAlign: 'right' }}>{source.label}</b></div>}
-            </div>
-            <div className="field"><span className="lbl">车辆图片</span>
-              <button type="button" className="vpick" onClick={() => setPicking(true)} aria-label={`车辆图片：${vehicleDef(shownVehicle)?.label || '没有图片'}，选择图片`}>
-                {shownVehicle ? <img src={vehicleImg(shownVehicle, true)} alt="" /> : <span className="vpick-none"><Icon name="camera" size={20} /></span>}
-                <span className="col" style={{ gap: 2, alignItems: 'flex-start' }}><b>{vehicleDef(shownVehicle)?.label || '没有图片'}</b><span className="small muted">{vehicleTouched ? '已选择' : shownVehicle ? '自动选的，可以更换' : '点一下选择'}</span></span>
-              </button>
-            </div>
+            <h2><span className="muted" style={{ marginRight: 8 }}>3</span>派工和地点</h2>
             <div className="field"><span className="lbl">派给维修员（选填，可多选）</span>
               <AssigneeChips people={mechanics} sel={assignees} onChange={setAssignees} label="派给维修员，可多选" />
               <span className="small muted">{assignees.length ? `会通知：${(mechanics || []).filter((m) => assignees.includes(m.id)).map((m) => m.name).join('、')}` : '先不派工，通知所有维修员'}</span>
@@ -221,12 +241,33 @@ export default function NewWorksheet() {
                 {site.trim() && <a className="small" href={siteHref(site)} target="_blank" rel="noreferrer">在地图打开，确认位置</a>}
               </div>
             )}
-            <div className="field"><label htmlFor="desc">故障 / 顾客要求（一行一项）</label>
-              <textarea id="desc" className="input" rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={'例如：\n刹车有异声\n换机油\n检查冷气'} />
-              <span className="small muted">{jobs.length ? `会建立 ${jobs.length} 项维修事项，每项可以打 ✓ 或 ✗` : '每一行会变成一项维修事项'}</span>
+          </section>
+
+          <section className="card">
+            <h2><span className="muted" style={{ marginRight: 8 }}>4</span>车辆图片 <span className="small muted" style={{ fontWeight: 400 }}>选填</span></h2>
+            <div className="field">
+              <button type="button" className="vpick" onClick={() => setPicking(true)} aria-label={`车辆图片：${vehicleDef(shownVehicle)?.label || '没有图片'}，选择图片`}>
+                {shownVehicle ? <img src={vehicleImg(shownVehicle, true)} alt="" /> : <span className="vpick-none"><Icon name="camera" size={20} /></span>}
+                <span className="col" style={{ gap: 2, alignItems: 'flex-start' }}><b>{vehicleDef(shownVehicle)?.label || '没有图片'}</b><span className="small muted">{vehicleTouched ? '已选择' : shownVehicle ? '自动选的，可以更换' : '点一下选择'}</span></span>
+              </button>
             </div>
-            {(missing.length > 0 || needSite) && <span className="small" style={{ color: 'var(--amber-ink)' }}>还没填：{[...missing.map((f) => f.label), ...(needSite ? [location === 'towing' ? '拖车地址' : '出场地址'] : [])].join('、')}</span>}
-            <button className="btn big" style={{ whiteSpace: 'normal', height: 'auto', minHeight: 56, padding: '12px 20px', lineHeight: 1.25 }} type="button" disabled={busy || missing.length > 0 || needSite || types.length === 0} onClick={submit}>{busy ? '建立中…' : '建立工作表并通知维修员'}</button>
+          </section>
+
+        </div>
+
+        <aside className="col aside stick" style={{ gap: 16 }}>
+          <section className="card">
+            <h2>将建立</h2>
+            <div className="col small" style={{ gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">车辆</span><b>{values[plateField?.id || ''] || lookup || '—'}</b></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">类型</span><b style={{ textAlign: 'right' }}>{types.map((k) => WS_TYPES.find((t) => t.key === k)?.label).join(' + ') || '—'}</b></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">维修地点</span><b>{locationLabel(location)}</b></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">维修员</span><b style={{ textAlign: 'right' }}>{(mechanics || []).filter((m) => assignees.includes(m.id)).map((m) => m.name).join('、') || '先不派工'}</b></div>
+              {jobs.length > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">维修事项</span><b>{jobs.length} 项</b></div>}
+              {source && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">来源</span><b style={{ textAlign: 'right' }}>{source.label}</b></div>}
+            </div>
+            {(missing.length > 0 || needSite) && <Missing list={[...missing.map((f) => f.label), ...(needSite ? [location === 'towing' ? '拖车地址' : '出场地址'] : [])]} />}
+            <ActButton className="btn big" style={{ whiteSpace: 'normal', height: 'auto', minHeight: 56, padding: '12px 20px', lineHeight: 1.25 }} busyText="建立中…" disabled={missing.length > 0 || needSite || types.length === 0} onClick={submit}>建立工作表并通知维修员</ActButton>
             <span className="small muted">建立后状态为“待维修”，出现在工作表看板。零件在工作表里按「加入零件」添加。</span>
           </section>
         </aside>

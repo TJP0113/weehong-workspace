@@ -3,14 +3,13 @@ import { useState } from 'react';
 import { useApp } from '../lib/app';
 import { store } from '../lib/store';
 import { Icon } from './Icon';
-import { Modal, useUi } from './ui';
+import { ActButton, Modal, useUi } from './ui';
 
 export function UomManager({ onClose }: { onClose: () => void }) {
   const { uoms } = useApp();
   const { toast } = useUi();
   const [list, setList] = useState<string[]>(uoms);
   const [v, setV] = useState('');
-  const [busy, setBusy] = useState(false);
   const add = () => {
     const u = v.trim().toUpperCase();
     if (!u) return;
@@ -19,11 +18,12 @@ export function UomManager({ onClose }: { onClose: () => void }) {
   };
   const first = (u: string) => setList([u, ...list.filter((x) => x !== u)]);
   const save = async () => {
-    setBusy(true);
-    try { await store.set('settings/uoms', { list }); toast('已保存常用单位'); onClose(); } finally { setBusy(false); }
+    await store.set('settings/uoms', { list });
+    toast('已保存常用单位');
+    onClose();
   };
   return (
-    <Modal title="常用单位（UOM）" sub="加入零件时可以直接点选；也可以自己打别的单位" onClose={onClose}>
+    <Modal title="常用单位（UOM）" sub="加入零件时可以直接点选；也可以自己打别的单位" onClose={onClose} changed={JSON.stringify(list) !== JSON.stringify(uoms)}>
       <div className="uomlist" role="list">
         {list.map((u, i) => (
           <span key={u} className={`uomchip ${i === 0 ? 'first' : ''}`} role="listitem">
@@ -38,9 +38,9 @@ export function UomManager({ onClose }: { onClose: () => void }) {
         <button className="btn ghost" type="submit" disabled={!v.trim()}><Icon name="plus" />加入</button>
       </form>
       <span className="small muted">点单位名称可以设为默认单位（加入零件时预先填好）。</span>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="dlgfoot">
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
-        <button className="btn" type="button" disabled={busy || list.length === 0} onClick={save}>保存</button>
+        <ActButton className="btn" disabled={list.length === 0} onClick={save}>保存</ActButton>
       </div>
     </Modal>
   );

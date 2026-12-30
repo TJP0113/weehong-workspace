@@ -132,7 +132,7 @@ export interface Worksheet {
   partsCount?: number;
   waitingParts?: number;
   /** driveId：已复制到 Google Drive；purged：满三个月后系统里的照片已删掉，只留 Drive */
-  photos?: { url: string; path: string; at: string; by: string; driveId?: string; purged?: boolean }[];
+  photos?: { url: string; path: string; at: string; by: string; /** 上传的人的账号（旧照片只有名字） */ byId?: string; driveId?: string; purged?: boolean }[];
   /** 维修完成后，管理员或货仓管理员确认工作表检查完毕，文员才可以开单；回到维修完成时清除 */
   checked?: { by: string; name: string; at: string } | null;
   review?: { result: 'pass' | 'reject'; note?: string; by: string; at: string; to?: 'mechanic' | 'warehouse' | 'clerk' };
@@ -276,6 +276,8 @@ export interface MachineSwap {
   at: string;
 }
 
+/** 取消的租赁订单（进行中是 1–3，完成是 4） */
+export const ORDER_CANCELLED = 5;
 export interface RentalOrder {
   id: string;
   no: string;
@@ -296,6 +298,10 @@ export interface RentalOrder {
   worksheetId?: string;
   note?: string;
   log: { step: number; at: string; byName: string; note?: string }[];
+  /** 最后一次修改订单 */
+  edited?: { by: string; at: string };
+  /** 取消的订单：step 改为 ORDER_CANCELLED，不再出现在进行中；step 是取消前的步骤，撤销时用 */
+  cancelled?: { by: string; at: string; reason: string; step: number } | null;
   createdAt: string;
 }
 
@@ -407,7 +413,8 @@ export interface Trip {
   driver?: string;
   driverName?: string;
   vehicle?: string;
-  status: 'planned' | 'active' | 'done';
+  status: 'planned' | 'active' | 'done' | 'cancelled';
+  cancelled?: { by: string; at: string } | null;
   stops: TripStop[];
   createdAt: string;
 }
@@ -509,7 +516,7 @@ export const PERM_GROUPS: { group: string; items: { key: Perm; label: string }[]
     ],
   },
   {
-    group: '仓库',
+    group: '货仓',
     items: [
       { key: 'parts.edit', label: '新增、修改、删除零件资料' },
     ],

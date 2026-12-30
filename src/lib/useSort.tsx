@@ -16,7 +16,12 @@ export interface SortOpt<T> {
   v: (r: T) => unknown;
   /** direction used when this option is first picked (dates you look ahead to: asc; "newest": desc) */
   dir?: Dir;
+  /** 日期：方向写「由旧到新」；标签有「日期 / 到期 / 通知 / 修改」的自动当日期 */
+  date?: boolean;
 }
+const isDate = (o?: { l: string; date?: boolean }) => o?.date ?? /日期|到期|日$|通知|修改|保养/.test(o?.l || '');
+/** 排序方向的文字：日期说新旧，其他说大小 */
+export const dirLabel = (o: { l: string; date?: boolean } | undefined, d: Dir) => (isDate(o) ? (d === 'asc' ? '由旧到新' : '由新到旧') : d === 'asc' ? '由小到大' : '由大到小');
 
 // this session's pick: undefined = none yet (use the person's default), null = the system order
 const read = (id: string): SortState | null | undefined => {
@@ -49,7 +54,7 @@ export function useSort<T>(id: string, opts: SortOpt<T>[]) {
   const saveDefault = async () => {
     if (!staff) return;
     await store.update(`users/${staff.id}`, { sortDefaults: { ...(staff.sortDefaults || {}), [id]: st } });
-    toast(st ? `已设为你的默认排序：${opts.find((o) => o.k === st.k)?.l}（${st.dir === 'asc' ? '由小到大' : '由大到小'}）` : '已设为你的默认排序：系统排序');
+    toast(st ? `已设为你的默认排序：${opts.find((o) => o.k === st.k)?.l}（${dirLabel(opts.find((o) => o.k === st.k), st.dir)}）` : '已设为你的默认排序：系统排序');
   };
   /** pick a sort key; picking the current one again flips the direction; '' = the page's own order */
   const choose = (k: string) => {
@@ -74,6 +79,7 @@ export function useSort<T>(id: string, opts: SortOpt<T>[]) {
 function SortPill<T>({ opts, sort, mine, isDefault, canSave, onSave, onPick, onFlip }: { opts: SortOpt<T>[]; sort: SortState | null; mine: SortState | null; isDefault: boolean; canSave: boolean; onSave: () => void; onPick: (k: string) => void; onFlip: () => void }) {
   // 「我的默认」用星号标在选项后面，选单不会因为字太长被截断
   const tag = (k: string) => (mine?.k || '') === k ? ' ★' : '';
+  const cur = opts.find((o) => o.k === sort?.k);
   return (
     <span className="sortpill">
       <label className="fpill"><Icon name="sort" size={15} /><span className="sr">排序方式</span>
@@ -84,7 +90,7 @@ function SortPill<T>({ opts, sort, mine, isDefault, canSave, onSave, onPick, onF
         <Icon name="chev" size={14} />
       </label>
       {sort && (
-        <button className="fpill sortdir" type="button" onClick={onFlip} aria-label={sort.dir === 'asc' ? '现在由小到大，改为由大到小' : '现在由大到小，改为由小到大'} title={sort.dir === 'asc' ? '由小到大 / 由旧到新' : '由大到小 / 由新到旧'}>
+        <button className="fpill sortdir" type="button" onClick={onFlip} aria-label={`排序方向：${dirLabel(cur, sort.dir)}`} title={dirLabel(cur, sort.dir)}>
           <Icon name={sort.dir === 'asc' ? 'up' : 'down'} size={15} stroke={2.2} />
         </button>
       )}

@@ -15,9 +15,9 @@ const colName = (path: string) => COL[path.split('/')[path.split('/').length % 2
 function explain(code: string) {
   switch (code) {
     case 'permission-denied': return { title: '没有权限读取这部分资料', fix: '请管理员在「设置 · 人员与权限」检查你的角色，或确认数据库规则已经部署。' };
-    case 'failed-precondition': return { title: '数据库还缺少索引，这部分资料暂时读不到', fix: '请管理员部署 firestore.indexes.json（索引建好要几分钟），然后按重试。' };
+    case 'failed-precondition': return { title: '系统设定还没完成，这部分资料暂时读不到', fix: '请管理员按下面的连结完成设定，等几分钟再按重试。' };
     case 'unavailable': case 'deadline-exceeded': return { title: '连不上服务器', fix: '请检查网络，恢复后按重试。' };
-    case 'resource-exhausted': return { title: '数据库今天的读取量已经用完', fix: '请管理员检查 Firebase 的方案和用量。' };
+    case 'resource-exhausted': return { title: '数据库今天的读取量已经用完', fix: '请告诉管理员，明天会恢复。' };
     case 'unauthenticated': return { title: '登录已过期', fix: '请重新登录。' };
     default: return { title: '部分资料读取失败', fix: '请按重试；一直失败请告诉管理员。' };
   }
@@ -49,7 +49,7 @@ export function ReadErrorBar() {
             <div key={code} className="col" style={{ gap: 2 }}>
               <b>{x.title}（{cols.join('、')}）</b>
               <span className="small">{x.fix}</span>
-              {admin && links.map((u, i) => <a key={u} className="small" href={u} target="_blank" rel="noreferrer">在 Firebase 建立缺少的索引{links.length > 1 ? ` ${i + 1}` : ''}</a>)}
+              {admin && links.map((u, i) => <a key={u} className="small" href={u} target="_blank" rel="noreferrer">打开 Firebase 完成设定{links.length > 1 ? ` ${i + 1}` : ''}</a>)}
               {admin && <span className="small faint notranslate">{code} · {[...new Set(list.map((e) => e.path))].join(', ')}</span>}
             </div>
           );

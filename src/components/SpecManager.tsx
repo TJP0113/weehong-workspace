@@ -3,6 +3,7 @@
    只存改过的项目（settings/partSpecs），没改的照用 partTemplates.ts 的默认。 */
 import { useState } from 'react';
 import { useApp } from '../lib/app';
+import { friendlyError } from '../lib/friendlyError';
 import { cleanSpecs, TPL_GROUPS, type TplItem } from '../lib/partTemplates';
 import { store } from '../lib/store';
 import { Icon } from './Icon';
@@ -44,12 +45,12 @@ export function SpecManager({ onClose }: { onClose: () => void }) {
       await store.set('settings/partSpecs', { items });
       toast('已保存默认清单规格');
       onClose();
-    } catch (x: any) { toast(`保存失败：${x?.message || x}`); } finally { setBusy(false); }
+    } catch (x) { toast(friendlyError(x), undefined, 'error'); } finally { setBusy(false); }
   };
 
   const items = TPL_GROUPS.find((g) => g.key === group)!.items.filter((it) => it.kind !== 'service');
   return (
-    <Modal title="默认清单规格" sub="加入零件时，项目下面可以点选的规格，例如 ENGINE OIL 的 4L / 5L / 18L" onClose={onClose}>
+    <Modal title="默认清单规格" sub="加入零件时，项目下面可以点选的规格，例如 ENGINE OIL 的 4L / 5L / 18L" onClose={onClose} changed={JSON.stringify(over) !== JSON.stringify(partSpecs)}>
       <div className="seg" role="tablist" aria-label="组别">
         {TPL_GROUPS.map((g) => <button key={g.key} type="button" role="tab" aria-selected={group === g.key} className={group === g.key ? 'on' : ''} onClick={() => { setGroup(g.key); setOpen(null); }}>{g.name}{g.items.some(changed) ? ' •' : ''}</button>)}
       </div>
@@ -93,7 +94,7 @@ export function SpecManager({ onClose }: { onClose: () => void }) {
         })}
       </div>
       <span className="small muted">改了之后，新加入的零件才会用新的选项；已经加在工作表里的零件不会变。</span>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="dlgfoot">
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
         <button className="btn" type="button" disabled={busy} onClick={save}>{busy ? '保存中…' : '保存'}</button>
       </div>

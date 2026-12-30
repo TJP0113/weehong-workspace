@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
+import { useOverlay } from '../lib/overlays';
 
 export interface SheetProps {
   /** Read out by screen readers, e.g. "工作表 JS-2026-0142". */
@@ -34,6 +35,7 @@ export function Sheet({ label, badge, title, sub, chips, children, foot, onClose
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLElement>(null);
   const opener = useRef<Element | null>(typeof document !== 'undefined' ? document.activeElement : null);
 
   const close = () => {
@@ -44,18 +46,19 @@ export function Sheet({ label, badge, title, sub, chips, children, foot, onClose
     setTimeout(onClose, LEAVE_MS);
   };
 
+  // 返回键关侧栏、Tab 不跑到后面、后面不捲动；停在旁边的筛选面板（docked）不算，页面照样可以用
+  useOverlay(box, close, !dock);
   useEffect(() => {
     closeBtn.current?.focus({ preventScroll: true });
     // Esc closes a dialog opened from the sheet first, not the sheet under it
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.overlay')) close(); };
     window.addEventListener('keydown', k);
     // the page behind stays where it is (a docked panel leaves the page usable: the page makes room for it instead)
-    const { overflow } = document.body.style;
-    if (dock) document.body.classList.add('fdock'); else document.body.style.overflow = 'hidden';
-    const back = opener.current;
+    if (dock) document.body.classList.add('fdock');
+    const back = dock ? opener.current : null;
     return () => {
       window.removeEventListener('keydown', k);
-      if (dock) document.body.classList.remove('fdock'); else document.body.style.overflow = overflow;
+      if (dock) document.body.classList.remove('fdock');
       if (back instanceof HTMLElement) back.focus({ preventScroll: true });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,7 +76,7 @@ export function Sheet({ label, badge, title, sub, chips, children, foot, onClose
 
   return createPortal(
     <div className={`qov ${dock ? 'docked' : ''} ${leaving ? 'out' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <aside className={`qsheet ${wide ? 'wide' : ''} ${drag ? 'dragging' : ''}`} role="dialog" aria-modal={!dock} aria-label={label} style={drag ? { transform: `translateY(${drag}px)` } : undefined}>
+      <aside ref={box} tabIndex={-1} className={`qsheet ${wide ? 'wide' : ''} ${drag ? 'dragging' : ''}`} role="dialog" aria-modal={!dock} aria-label={label} style={drag ? { transform: `translateY(${drag}px)` } : undefined}>
         <div className="qtop" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <span className="qgrab" aria-hidden="true" />
           <div className="qhead">

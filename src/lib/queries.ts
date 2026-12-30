@@ -1,7 +1,7 @@
 /* Queries used by more than one screen. Keeping them identical lets screens share one listener
    (see watchShared in store.ts), and each one asks the server only for what is shown. */
 import { useEffect, useState } from 'react';
-import { prefix, type Q } from './store';
+import { prefix, useCount, type Q } from './store';
 import { searchToken } from './searchWords';
 import { addDays, today } from './utils';
 
@@ -13,6 +13,14 @@ export const qInspDone = (days = 3): Q => ({ where: [['stage', '==', 'done'], ['
 /** Roster vehicles due within the reminder window. */
 export const qFleetDue = (days: number): Q => ({ where: [['expiry', '<=', addDays(today(), days)]], orderBy: ['expiry', 'asc'] });
 export const qClosedSince = (from: string): Q => ({ where: [['status', '==', 'closed'], ['updatedAt', '>=', from]], orderBy: ['updatedAt', 'desc'] });
+
+/* 「本月结案」：首页和工作表页同一种算法 —— 按结案日期（statusSince），以马来西亚时间的月初分界 */
+/** 现在是几月（马来西亚时间），例如 2026-12 */
+export const myMonth = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 7);
+const monthStart = (ym: string) => new Date(`${ym}-01T00:00:00+08:00`).toISOString();
+const nextMonth = (ym: string) => { const [y, m] = ym.split('-').map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; };
+export const qMonthClosed = (ym: string): Q => ({ where: [['status', '==', 'closed'], ['statusSince', '>=', monthStart(ym)], ['statusSince', '<', monthStart(nextMonth(ym))]] });
+export const useMonthClosed = () => useCount('worksheets', qMonthClosed(myMonth()));
 
 /** Part search by name or code, at most `n` results per field. */
 export const qPartsByName = (text: string, n = 8): Q => ({ where: prefix('nameLower', text), orderBy: ['nameLower', 'asc'], limit: n });

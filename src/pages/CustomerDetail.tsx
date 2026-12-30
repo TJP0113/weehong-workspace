@@ -8,7 +8,8 @@ import { DarkZone, DSeg, GlassStat } from '../components/glass';
 import { Icon } from '../components/Icon';
 import { CopyBtn } from '../components/CopyBtn';
 import { Dot, Rows } from '../components/Rows';
-import { Empty, Loading, Modal, useUi } from '../components/ui';
+import { ActButton, Empty, Loading, Modal, useUi } from '../components/ui';
+import { leaveOverlays } from '../lib/overlays';
 import { useWsSort, WsRows } from '../components/WsRows';
 import { useApp } from '../lib/app';
 import { customerPhone, findCustomer } from '../lib/customers';
@@ -119,8 +120,8 @@ export default function CustomerDetail() {
   return (
     <>
       {editing && <WalkinEditDialog name={name} names={names} walkin={walkin || null} cust={cust} onClose={() => setEditing(false)}
-        onRenamed={(to) => { setEditing(false); nav(customerHref(to), { replace: true }); }}
-        onDeleted={() => { setEditing(false); nav('/customers', { replace: true }); }} />}
+        onRenamed={async (to) => { setEditing(false); await leaveOverlays(); nav(customerHref(to), { replace: true }); }}
+        onDeleted={async () => { setEditing(false); await leaveOverlays(); nav('/customers', { replace: true }); }} />}
       <div className="wshead">
         <BackButton fallback="/customers" />
         <span className="gchip">顾客</span>
@@ -200,7 +201,7 @@ export default function CustomerDetail() {
               { h: '订单', w: '120px', m: 'main', cls: 'b', c: (o) => <span className="num">{o.no}</span> },
               { h: '机械', w: 'minmax(150px, 1.5fr)', m: 'main', sk: 'machine', c: (o) => `${o.machineCode} · ${o.machineName}` },
               { h: '租期', w: 'minmax(170px, 1.4fr)', cls: 'k', sk: 'start', c: (o) => <span className="num">{fmtDate(o.start)} → {fmtDate(o.end)}</span> },
-              { h: '进度', w: 'minmax(110px, 1fr)', m: 'side', c: (o) => <Dot tone={(o.step > 3 ? 'green' : 'blue') as Tone}>{o.step > 3 ? '已完成' : ORDER_STEPS[o.step - 1] || '—'}</Dot> },
+              { h: '进度', w: 'minmax(110px, 1fr)', m: 'side', c: (o) => <Dot tone={(o.cancelled ? 'grey' : o.step > 3 ? 'green' : 'blue') as Tone}>{o.cancelled ? '已取消' : o.step > 3 ? '已完成' : ORDER_STEPS[o.step - 1] || '—'}</Dot> },
             ]} />
         ))}
       </DarkZone>
@@ -226,9 +227,9 @@ function PhoneButton({ c }: { c: Customer }) {
         <Modal title="WhatsApp 电话" sub="只存在本系统，不会改动 AutoCount。留空就用 AutoCount 的电话。" onClose={() => setOpen(false)}>
           <div className="field"><label htmlFor="cp-ph">WhatsApp 电话</label><input id="cp-ph" className="input" inputMode="tel" autoFocus value={v} onChange={(e) => setV(e.target.value)} placeholder={c.phone || '例如：012-345 6789'} /></div>
           {c.phoneOwnBy && <span className="small muted">上次由 {c.phoneOwnBy} 在 {fmtDate(c.phoneOwnAt)} 修改</span>}
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+          <div className="dlgfoot">
             <button className="btn ghost" type="button" onClick={() => setOpen(false)}>取消</button>
-            <button className="btn" type="button" disabled={v.trim().length > 0 && v.replace(/\D/g, '').length < 9} onClick={() => save(v)}>保存</button>
+            <ActButton className="btn" disabled={v.trim().length > 0 && v.replace(/\D/g, '').length < 9} onClick={() => save(v)}>保存</ActButton>
           </div>
         </Modal>
       )}

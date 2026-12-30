@@ -2,11 +2,15 @@ import { tr } from './autoTranslate';
 import type { StatusDef, Tone } from './types';
 
 export const now = () => new Date().toISOString();
+/** 只留数字和一个小数点（金额、数量输入框用） */
+export const oneDot = (v: string) => v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
 export const today = () => localDate(new Date());
 export const localDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return localDate(d); };
 export const addMonths = (iso: string, n: number) => { const d = new Date(iso + 'T00:00:00'); d.setMonth(d.getMonth() + n); return localDate(d); };
 export const daysBetween = (a: string, b: string) => Math.round((new Date(b.slice(0, 10) + 'T00:00:00').getTime() - new Date(a.slice(0, 10) + 'T00:00:00').getTime()) / 864e5);
+/** 离今天还有几天（过了是负数） */
+export const daysFrom = (iso: string) => daysBetween(today(), iso);
 export const daysSince = (iso?: string) => (iso ? Math.max(0, daysBetween(iso.slice(0, 10), today())) : 0);
 
 const WD = ['日', '一', '二', '三', '四', '五', '六'];

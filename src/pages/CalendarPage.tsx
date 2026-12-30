@@ -16,7 +16,7 @@ const COLORS: Record<Kind, [string, string]> = {
   出租交机: ['var(--green-bg)', 'var(--green-ink)'],
   运输: ['#E6EAF0', '#2E3E57'],
 };
-interface Ev { date: string; kind: Kind; title: string; detail: string; href: string }
+interface Ev { date: string; kind: Kind; title: string; /** 平板的格子窄，只写车牌 / 编号 */ short: string; detail: string; href: string }
 
 export function useEvents() {
   const machines = useCollection<Machine>('machines');
@@ -27,12 +27,12 @@ export function useEvents() {
     if (!machines || !insp || !orders || !trips) return null;
     const ev: Ev[] = [];
     machines.forEach((m) => {
-      if (m.provider === 'own' && m.nextMaintenance) ev.push({ date: m.nextMaintenance, kind: '保养', title: `${m.code} 每月保养`, detail: `${m.name} · ${m.status === 'rented' ? `派人到现场：${m.location}` : `公司内保养 · ${m.location || ''}`}`, href: `/rentals/${m.code}` });
-      if (m.status === 'rented' && m.rentEnd) ev.push({ date: m.rentEnd, kind: '租期结束', title: `${m.code} 租期结束`, detail: `${m.name} · ${m.client} · 可续租`, href: `/rentals/${m.code}` });
+      if (m.provider === 'own' && m.nextMaintenance) ev.push({ date: m.nextMaintenance, kind: '保养', short: m.code, title: `${m.code} 每月保养`, detail: `${m.name} · ${m.status === 'rented' ? `派人到现场：${m.location}` : `公司内保养 · ${m.location || ''}`}`, href: `/rentals/${m.code}` });
+      if (m.status === 'rented' && m.rentEnd) ev.push({ date: m.rentEnd, kind: '租期结束', short: m.code, title: `${m.code} 租期结束`, detail: `${m.name} · ${m.client} · 可续租`, href: `/rentals/${m.code}` });
     });
-    insp.forEach((i) => i.date && ev.push({ date: i.date, kind: '验车', title: `${i.plate} ${(i.attempt || 1) > 1 ? '复验' : '验车'}`, detail: `${i.customer} · ${i.model || ''}${i.place ? ` · ${i.place}` : ''}`, href: `/inspections/${i.id}` }));
-    orders.forEach((o) => ev.push({ date: o.start, kind: '出租交机', title: `${o.machineCode} 交机给${o.client}`, detail: `${o.machineName} · ${o.no}`, href: `/rentals/${o.machineCode}` }));
-    trips.forEach((t) => ev.push({ date: t.date, kind: '运输', title: `${t.no} ${t.title}`, detail: `${t.driverName || '未指派'} · ${t.stops.length} 个地点${t.time ? ` · ${t.time}` : ''}`, href: '/transport' }));
+    insp.forEach((i) => i.date && ev.push({ date: i.date, kind: '验车', short: i.plate, title: `${i.plate} ${(i.attempt || 1) > 1 ? '复验' : '验车'}`, detail: `${i.customer} · ${i.model || ''}${i.place ? ` · ${i.place}` : ''}`, href: `/inspections/${i.id}` }));
+    orders.forEach((o) => ev.push({ date: o.start, kind: '出租交机', short: o.machineCode, title: `${o.machineCode} 交机给${o.client}`, detail: `${o.machineName} · ${o.no}`, href: `/rentals/${o.machineCode}` }));
+    trips.filter((t) => t.status !== 'cancelled').forEach((t) => ev.push({ date: t.date, kind: '运输', short: t.no, title: `${t.no} ${t.title}`, detail: `${t.driverName || '未指派'} · ${t.stops.length} 个地点${t.time ? ` · ${t.time}` : ''}`, href: `/transport?trip=${t.id}` }));
     return ev;
   }, [machines, insp, orders, trips]);
 }
@@ -71,7 +71,7 @@ export default function CalendarPage() {
       <div className="chips tonechips" role="group" aria-label="显示的事件类型">
         {(Object.keys(COLORS) as Kind[]).map((k) => {
           const on = !off.includes(k);
-          return <button key={k} type="button" aria-pressed={on} onClick={() => setOff(on ? [...off, k] : off.filter((x) => x !== k))} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 14px', borderRadius: 999, border: `1.5px solid ${on ? COLORS[k][1] : 'var(--line)'}`, background: on ? COLORS[k][0] : 'transparent', color: on ? 'var(--ink)' : 'var(--muted)', cursor: 'pointer' }}><span style={{ width: 10, height: 10, borderRadius: 3, background: COLORS[k][1] }} />{k}<span className="muted">{events.filter((e) => e.kind === k && e.date.slice(0, 7) === localDate(month).slice(0, 7)).length}</span></button>;
+          return <button key={k} type="button" aria-pressed={on} onClick={() => setOff(on ? [...off, k] : off.filter((x) => x !== k))} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 14px', borderRadius: 999, border: `1.5px solid ${on ? COLORS[k][1] : 'var(--line)'}`, background: on ? COLORS[k][0] : 'transparent', color: on ? 'var(--ink)' : 'var(--muted)', cursor: 'pointer' }}><span style={{ width: 10, height: 10, borderRadius: 3, background: COLORS[k][1] }} />{k}<span className="muted">{events.filter((e) => e.kind === k && e.date.slice(0, 7) === localDate(month).slice(0, 7)).length}</span></button>;
         })}
       </div>
       <div className="row">
@@ -84,7 +84,7 @@ export default function CalendarPage() {
               return (
                 <button key={d} type="button" aria-pressed={d === sel} aria-label={`${d}，${evs.length} 项安排`} onClick={() => pick(d)} className={`calcell ${out ? 'out' : ''} ${d === sel ? 'sel' : ''} ${d === t0 ? 'today' : ''}`}>
                   <span className="d">{Number(d.slice(8))}</span>
-                  {evs.slice(0, 3).map((e, i) => <span key={i} className="ev" style={{ background: COLORS[e.kind][0], color: COLORS[e.kind][1] }}>{e.title}</span>)}
+                  {evs.slice(0, 3).map((e, i) => <span key={i} className="ev" style={{ background: COLORS[e.kind][0], color: COLORS[e.kind][1] }}><span className="evfull">{e.title}</span><span className="evshort">{e.short}</span></span>)}
                   {evs.length > 3 && <span className="small muted calmore" style={{ paddingLeft: 4 }}>还有 {evs.length - 3} 项</span>}
                   <span className="dots">{evs.map((e, i) => <i key={i} style={{ background: COLORS[e.kind][1] }} />)}</span>
                   {evs.length > 0 && <span className="cnum num" aria-hidden="true">{evs.length}</span>}

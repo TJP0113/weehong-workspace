@@ -6,13 +6,14 @@ import { useOpenWorksheets } from '../components/Layout';
 import { qFleetDue, qInspActive, qInspDone } from '../lib/queries';
 import { Icon } from '../components/Icon';
 import { DateInput } from '../components/DateInput';
-import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
+import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, NoMatch, PageHero, usePaged } from '../components/glass';
 import { useListFilter } from '../lib/useListFilter';
 import { ExportList, type ExportCol } from '../components/ExportList';
 import { Dot, Rows } from '../components/Rows';
 import { Sheet, SheetRow, Steps } from '../components/Sheet';
 import { useSort, type SortState } from '../lib/useSort';
-import { Loading, Modal, useUi } from '../components/ui';
+import { ActButton, Loading, Missing, Modal, useUi } from '../components/ui';
+import { friendlyError } from '../lib/friendlyError';
 import { useBackState } from '../lib/useBackState';
 import { getPrefs } from '../lib/prefs';
 import { useApp } from '../lib/app';
@@ -28,12 +29,11 @@ import { CustomerInput } from '../components/CustomerInput';
 import { FleetView } from './InspFleet';
 import { dueCars } from '../lib/fleet';
 import type { Customer, Inspection, InspBilling, InspFile, InspService, InspStage, Tone, Worksheet } from '../lib/types';
-import { addMonths, daysBetween, fmtDate, fmtMD, includesAny, now, relDay, statusOf, today } from '../lib/utils';
+import { daysBetween, fmtDate, fmtMD, includesAny, now, oneDot, statusOf, today } from '../lib/utils';
 
 /** Kept for older screens (search). */
 export const RESULT: Record<string, [string, Tone]> = { unbooked: ['未预约', 'grey'], booked: ['待验车', 'blue'], pass: ['通过', 'green'], fail: ['不通过', 'red'] };
 const READY = ['repaired', 'clerk', 'review', 'closed'];
-const SOON = 30;
 const DONE_DAYS = DONE_KEEP_DAYS; // finished inspections drop off the list after this many days // days before 验车到期日 that a vehicle shows up as 即将到期
 
 /** 刚排队的单请后端马上送去 TrustInsure；失败没关系，排程每 5 分钟会再送 */
@@ -212,9 +212,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
       // 顾客改了想要的日期：还没预约之前可以改
       btns.push(<button key="wd2" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => setDlg('want')}><Icon name="edit" size={16} />修改顾客订单</button>);
     }
-    // 顾客这次不验了：取消这笔验车（按一下就取消，提示里可以撤销）
-    if (edit) btns.push(<button key="cx" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.cancel(i)}>取消验车</button>);
-    if (!edit) note('bk', i.wantDate ? `顾客要 ${fmtMD(i.wantDate)} · 等 CLERK 到 PUSPAKOM 预约` : '等顾客确认日期');
+    if (!edit) note('bk', i.wantDate ? `顾客要 ${fmtMD(i.wantDate)} · 等文员到 PUSPAKOM 预约` : '等顾客确认日期');
     // 8: after a failed test the car stays here and the further repair starts while the retest is being booked
     if (retest) {
       if (!cur) { if (can('ws.create')) btns.push(<Link key="rws" className={`btn ${edit ? 'ghost' : ''} ${big ? 'big' : ''}`} to={`/worksheets/new?inspection=${i.id}`}>开维修工作表</Link>); else note('rws', '等货仓管理员开维修工作表'); }
@@ -224,35 +222,35 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   if (s === 'service') {
     if (!arrived) {
       // 货仓管理员收车、开工作表：不用「登记验车」权限也可以按
-      if (edit || can('ws.create')) btns.push(<button key="ar" className={cls} type="button" onClick={() => act.arrived(i)}>车已送到厂</button>);
+      if (edit || can('ws.create')) btns.push(<ActButton key="ar" className={cls} onClick={() => act.arrived(i)}>车已送到厂</ActButton>);
       else note('ar', `等顾客把车送到厂 · ${fmtMD(i.date)} 验车`);
     } else if (!cur) {
       if (can('ws.create')) btns.push(<Link key="ws" className={cls} to={`/worksheets/new?inspection=${i.id}`}>开{retest ? '维修' : '保养'}工作表</Link>);
       else note('ws', `等货仓管理员开${retest ? '维修' : '保养'}工作表`);
-      if (edit && big) btns.push(<button key="skip" className="btn ghost" type="button" onClick={() => act.toInspect(i)}>不用{retest ? '维修' : '保养'}，直接验车</button>);
+      if (edit && big) btns.push(<ActButton key="skip" className="btn ghost" onClick={() => act.toInspect(i)}>不用{retest ? '维修' : '保养'}，直接验车</ActButton>);
     } else if (!ready) note('st', `${retest ? '维修' : '保养'}：${statusOf(statuses, cur.status).label} · ${cur.no}`);
-    else if (edit) btns.push(<button key="rd" className={cls} type="button" onClick={() => act.toInspect(i)}>{retest ? '维修' : '保养'}完成，准备验车</button>);
+    else if (edit) btns.push(<ActButton key="rd" className={cls} onClick={() => act.toInspect(i)}>{retest ? '维修' : '保养'}完成，准备验车</ActButton>);
     resultBtn(arrived && !!cur && !ready);
   }
   if (s === 'inspect') {
     if (!testDay) note('wait', `${fmtMD(i.date)} 验车 · 还有 ${left} 天`);
     else if (!edit) note('wait', i.sentAt ? '验车中，等结果' : '今天验车');
-    else if (!i.sentAt) { btns.push(<button key="se" className={cls} type="button" onClick={() => act.sent(i)}>已送去验车</button>); resultBtn(false); }
+    else if (!i.sentAt) { btns.push(<ActButton key="se" className={cls} onClick={() => act.sent(i)}>已送去验车</ActButton>); resultBtn(false); }
     else resultBtn(true);
     // 选了不用保养 / 维修，之后发现要做：改回来并开工作表（还没有工作表时才显示）
-    if (!cur && edit && big) btns.push(<button key="ns" className="btn ghost" type="button" onClick={async () => { await act.needService(i); if (can('ws.create')) nav(`/worksheets/new?inspection=${i.id}`); }}>改为需要{retest ? '维修' : '保养'}</button>);
+    if (!cur && edit && big) btns.push(<ActButton key="ns" className="btn ghost" onClick={async () => { await act.needService(i); if (can('ws.create')) nav(`/worksheets/new?inspection=${i.id}`); }}>改为需要{retest ? '维修' : '保养'}</ActButton>);
   }
   if (edit) {
     // 已经送去 TrustInsure：办好会自动更新，手动的按钮退成次要的
     const auto = s === 'renew' && !!i.ti && ['queued', 'sent'].includes(i.ti.state);
     if (auto && big) note('ti-n', '已交给 TrustInsure 办理，办好会自动更新。自己处理好了才按下面的按钮。');
     if (s === 'renew') (['insurance', 'roadtax'] as const).filter((k) => i.renew?.[k] === 'todo').forEach((k) => btns.push(
-      <button key={`rn-${k}`} className={`${cls} ${auto && (k === 'insurance' || i.renew?.insurance === 'todo') ? 'ghost' : ''}`} type="button" onClick={() => act.renewDone(i, k)}><Icon name="check" />{k === 'insurance' ? '保险已更新' : '路税已更新'}</button>,
+      <ActButton key={`rn-${k}`} className={`${cls} ${auto && (k === 'insurance' || i.renew?.insurance === 'todo') ? 'ghost' : ''}`} onClick={() => act.renewDone(i, k)}><Icon name="check" />{k === 'insurance' ? '保险已更新' : '路税已更新'}</ActButton>,
     ));
     if (tiCanSend(i)) btns.push(<button key="ti" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.tiSend(i)}>{i.ti?.state === 'lost' ? '再送去 TrustInsure' : '送去 TrustInsure'}</button>);
     if (s === 'renew' && i.ti?.state === 'lost' && !renewOnly(i)) btns.push(<button key="sk" className={`btn ghost ${big ? 'big' : ''}`} type="button" onClick={() => act.skipRenew(i)}>顾客不更新，直接开单</button>);
     // 只更新保险 / 路税：没有「预约」那一步，取消放在这里
-    if (s === 'renew' && renewOnly(i)) btns.push(<button key="cx" className="btn ghost" type="button" onClick={() => act.cancel(i)}>取消更新</button>);
+    if (s === 'renew' && renewOnly(i)) btns.push(<button key="cx" className="btn ghost" type="button" onClick={async () => { if (await confirm({ title: `取消 ${i.plate} 这次更新？`, body: '这笔保险 / 路税更新会结束，记录还在。', ok: '取消更新', cancel: '不取消', danger: true })) await act.cancel(i); }}>取消更新</button>);
     // 验车的单和保养 / 维修的单分开开：有工作表的也在这里开验车的单（工作表那边照原本流程开保养单）
     if (s === 'invoice') btns.push(<button key="iv" className={cls} type="button" onClick={() => setDlg('invoice')}>开单 / 完成</button>);
   }
@@ -261,6 +259,10 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   // a booked date can still change (PUSPAKOM moved it, the customer asked for another day) until the result is in
   if (edit && i.date && (s === 'service' || (s === 'inspect' && !i.sentAt))) btns.push(<button key="rb" className="btn ghost" type="button" onClick={() => setDlg('rebook')}><Icon name="cal" />改验车日期</button>);
   if (edit && s !== 'notify' && s !== 'done' && big && !(s === 'renew' && renewOnly(i))) btns.push(<button key="wa2" className="btn ghost" type="button" onClick={() => setDlg('wa')}><Icon name="bell" />WhatsApp 顾客</button>);
+  // 顾客这次不验了：取消这笔验车。放在最后、先问一次（取消后提示里还可以撤销）
+  if (s === 'book' && edit) btns.push(<ActButton key="cx" className="btn ghost quiet" busyText={null} onClick={async () => {
+    if (await confirm({ title: `取消 ${i.plate} 这次验车？`, body: '这笔登记会结束，记录还在；顾客名单在到期日改之前不再提醒。', ok: '取消验车', cancel: '不取消', danger: true })) await act.cancel(i);
+  }}>取消验车</ActButton>);
   return (
     <>
       {btns}
@@ -277,7 +279,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
 type Tab = 'today' | 'notify' | 'book' | 'booked' | 'service' | 'inspect' | 'after' | 'renew' | 'retest' | 'done';
 
 export default function Inspections() {
-  const { can, statuses } = useApp();
+  const { can } = useApp();
   // in-progress inspections + those finished in the last 3 days; older ones stay on the server
   const active = useCollection<Inspection>('inspections', qInspActive);
   const doneRecent = useCollection<Inspection>('inspections', qInspDone(DONE_DAYS));
@@ -285,8 +287,7 @@ export default function Inspections() {
   // worksheets of inspections in progress are open worksheets: reuse that listener (shared with the nav)
   const wss = useOpenWorksheets();
   const [tab, setTab] = useBackState<Tab | null>('insp.tab', null); // null = everything still in progress + finished in the last 3 days
-  const [q, setQ] = useState('');
-  // 筛选：阶段
+  const [q, setQ] = useBackState('insp.q', '');
   const [add, setAdd] = useState(false);
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'fleet' ? 'fleet' : 'flow';
@@ -332,7 +333,7 @@ export default function Inspections() {
       test: (x, v) => (v === 'only-roadtax' ? onlyRoadtax(x) : stageKey(x) === v) },
   ], (sel) => { if (sel.stage?.includes('only-roadtax')) setTab(null); reset(); });
   const visible = lf.apply(list);
-  const { shown, pager, more, reset } = usePaged(visible, 10, '辆');
+  const { shown, pager, more, reset } = usePaged(visible, 'insp.page');
   // 导出：栏位跟着分页走（待预约要顾客想要的日期；预约后要验车日期、地点、编号）
   const tabName: Record<string, string> = { today: '今天验车', notify: '待通知', book: '待预约', booked: '已预约', service: '维修保养', inspect: '验车', renew: '保险 / 路税', retest: '需复验' };
   const exportTitle = `验车名单 · ${tab ? tabName[tab] || '' : '全部'}`;
@@ -362,6 +363,8 @@ export default function Inspections() {
   const wsOf = (i: Inspection) => (wss || []).find((w) => w.id === i.worksheetId) || (wss || []).find((w) => w.source?.kind === 'inspection' && w.source.id === i.id)
     || (i.worksheetId ? ({ id: i.worksheetId, no: '', status: 'closed', createdAt: '9999' } as Worksheet) : undefined);
   const pick = (k: Tab) => { setTab(tab === k ? null : k); reset(); }; // press the chosen tab again to see everything
+  // 概况的数字：在「顾客名单」按的话先切回验车流程，再筛选
+  const toFlow = (k: Tab) => { if (view === 'flow') { pick(k); return; } setView('flow'); setTab(k); reset(); };
   const switcher = <DSeg value={view} onChange={setView} label="验车页面" tabs={[{ k: 'flow', l: '验车流程', n: all.length }, { k: 'fleet', l: '顾客名单', n: soon, red: true }]} />;
   return (
     <>
@@ -370,10 +373,10 @@ export default function Inspections() {
         title={<span translate="no">{t('验车')}</span>}
         actions={can('inspection.edit') && <button className="btn ghost hide-sm" type="button" onClick={() => setParams({ view: 'fleet', upload: '1' }, { replace: true })}><Icon name="folder" />从 Excel 导入验车名单</button>}
         side={<GlassStat title="验车概况" items={[
-          { n: n('today'), unit: '辆', label: '今天验车', tone: n('today') ? 'amber' : undefined, onClick: () => { setView('flow'); pick('today'); }, on: view === 'flow' && tab === 'today' },
-          { n: n('book'), unit: '辆', label: '待预约', onClick: () => pick('book'), on: tab === 'book' },
-          { n: n('inspect'), unit: '辆', label: '验车', onClick: () => pick('inspect'), on: tab === 'inspect' },
-          { n: n('retest'), unit: '辆', label: '需复验', tone: n('retest') ? 'red' : undefined, onClick: () => pick('retest'), on: tab === 'retest' },
+          { n: n('today'), unit: '辆', label: '今天验车', tone: n('today') ? 'amber' : undefined, onClick: () => toFlow('today'), on: view === 'flow' && tab === 'today' },
+          { n: n('book'), unit: '辆', label: '待预约', onClick: () => toFlow('book'), on: view === 'flow' && tab === 'book' },
+          { n: n('inspect'), unit: '辆', label: '验车', onClick: () => toFlow('inspect'), on: view === 'flow' && tab === 'inspect' },
+          { n: n('retest'), unit: '辆', label: '需复验', tone: n('retest') ? 'red' : undefined, onClick: () => toFlow('retest'), on: view === 'flow' && tab === 'retest' },
         ]} />}
       />
       {view === 'fleet' ? <FleetView insp={rows || []} switcher={switcher} /> : <DarkZone label="验车车辆" bar={<>
@@ -392,11 +395,13 @@ export default function Inspections() {
         {pager}
         {lf.chips}
       </>}>
-        {!rows || !wss ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有符合的车辆</p> : (
+        {!rows || !wss ? <Loading /> : shown.length === 0 ? <NoMatch q={q.trim()} filtered={lf.filtered} text={q.trim() || lf.filtered || tab ? '没有符合的车辆' : '没有进行中的验车'} onClear={() => { setQ(''); lf.clear(); reset(); }}>
+            {tab && !q.trim() && !lf.filtered && <button className="dbtn wide" type="button" onClick={() => { setTab(null); reset(); }}>看全部车辆</button>}
+          </NoMatch> : (
           <><InspRows rows={shown} wsOf={wsOf} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} />{more}</>
         )}
       </DarkZone>}
-      {add && <AddInspection onClose={() => setAdd(false)} />}
+      {add && <AddInspection rows={rows || []} onClose={() => setAdd(false)} />}
     </>
   );
 }
@@ -407,13 +412,22 @@ function ServicePick({ value, onPick, labelledBy, locked }: { value: InspService
   return <div className="svpick" role="group" aria-labelledby={labelledBy}>{SERVICES.map((o) => { const on = value.includes(o.k); return <button key={o.k} type="button" aria-pressed={on} disabled={locked === o.k} className={`choice ${on ? 'on' : ''}`} onClick={() => onPick(o.k)}><span className="svbox" aria-hidden="true">{on && <Icon name="check" size={13} stroke={3} />}</span>{o.label}</button>; })}</div>;
 }
 
-function AddInspection({ onClose }: { onClose: () => void }) {
+function AddInspection({ rows, onClose }: { rows: Inspection[]; onClose: () => void }) {
   const { toast } = useUi();
   const { staff } = useApp();
   const [f, setF] = useState({ plate: '', customer: '', model: '', phone: '', expiry: '', date: '', place: '' });
   // a new inspection starts at step 1 (通知顾客) unless the customer has already been told
   const [told, setTold] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // 打完车牌：名单里有这辆车就带入顾客、车型、电话、到期日（只补空白的，不盖掉已经填的）
+  const [found, setFound] = useState<FleetCar | null>(null);
+  const pid = plateKey(f.plate);
+  const live = pid ? rows.find((x) => plateKey(x.plate) === pid && stageOf(x) !== 'done') : undefined;
+  const lookup = async () => {
+    if (pid.length < 3 || found?.id === pid) return;
+    const car = await store.get<FleetCar>(`inspFleet/${pid}`).catch(() => null);
+    setFound(car);
+    if (car) setF((x) => (plateKey(x.plate) !== pid ? x : { ...x, customer: x.customer || car.customer || '', model: x.model || car.model || '', phone: x.phone || car.phone || '', expiry: x.expiry || car.expiry || '' }));
+  };
   // 要做什么服务：可多选，至少一样；没选验车就只更新保险 / 路税
   const [sv, setSv] = useState<InspService[]>(['inspection']);
   const insp = sv.includes('inspection');
@@ -421,7 +435,8 @@ function AddInspection({ onClose }: { onClose: () => void }) {
   const pick = (k: InspService) => setSv((x) => toggleService(x, k));
   const [cust, setCust] = useState<Customer | null>(null);
   const lastAuto = useRef({ v: '' });
-  const set = (k: string, v: string) => setF({ ...f, [k]: v });
+  const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
+  const miss = [!sv.length && '服务', !f.plate.trim() && '车牌', !f.customer.trim() && '顾客公司'].filter(Boolean) as string[];
   const save = async () => {
     await rememberPhone(f.customer, f.phone, staff?.name || '', cust && cust.name === f.customer ? cust : undefined);
     if (!insp) {
@@ -446,19 +461,21 @@ function AddInspection({ onClose }: { onClose: () => void }) {
   };
   return (
     <Modal title="新登记" sub={insp ? '从第 1 步「通知顾客」开始；验车日期和地点到「预约验车」那一步再填' : sv.length ? '不用验车：登记后直接更新，更新好就开单' : '先选要做的服务'} onClose={onClose}>
-      <div className="field"><span className="lbl" id="i-sv">要做什么服务（可多选）</span>
+      <div className="field"><span className="lbl" id="i-sv">要做什么服务（可多选）*</span>
         <ServicePick value={sv} onPick={pick} labelledBy="i-sv" />
         {insp && renews.length > 0 && <span className="small muted">先验车；记录通过后，再更新保险 / 路税，最后一起开单。</span>}
       </div>
       <div className="grid2">
-        <div className="field"><label htmlFor="i-p">车牌</label><input id="i-p" className="input" value={f.plate} onChange={(e) => set('plate', e.target.value)} /></div>
-        <div className="field"><label htmlFor="i-c">顾客公司</label><CustomerInput id="i-c" value={f.customer} onChange={(v) => set('customer', v)} onPick={(c) => { setCust(c); setF((x) => ({ ...x, customer: c.name, phone: phoneAfterPick(c, x.phone, lastAuto.current) })); }} /></div>
+        <div className="field"><label htmlFor="i-p">车牌 *</label><input id="i-p" className="input" value={f.plate} onChange={(e) => set('plate', e.target.value)} onBlur={lookup} />
+          {live ? <span className="small" role="status" style={{ color: 'var(--amber-ink)' }}><span>{`这辆车已有进行中的登记（${stageLabel(live)}）`}</span> <Link to={`/inspections/${live.id}`}>打开那一笔</Link></span>
+            : found && found.id === pid && <span className="small muted" role="status">已从顾客名单带入资料，请核对</span>}</div>
+        <div className="field"><label htmlFor="i-c">顾客公司 *</label><CustomerInput id="i-c" value={f.customer} onChange={(v) => set('customer', v)} onPick={(c) => { setCust(c); setF((x) => ({ ...x, customer: c.name, phone: phoneAfterPick(c, x.phone, lastAuto.current) })); }} /></div>
         <div className="field"><label htmlFor="i-m">车型</label><input id="i-m" className="input" value={f.model} onChange={(e) => set('model', e.target.value)} /></div>
         <div className="field"><label htmlFor="i-ph">顾客 WhatsApp 电话</label><input id="i-ph" className="input" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="例如：012-345 6789" /></div>
         {insp && <div className="field"><label htmlFor="i-x">验车到期日</label><DateInput id="i-x" value={f.expiry} onChange={(v) => set('expiry', v)} /></div>}
         {insp && <label className="checkrow" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={told} onChange={(e) => setTold(e.target.checked)} />已经通知过顾客（跳过第 1 步）</label>}
       </div>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!f.plate.trim() || !f.customer.trim() || !sv.length || busy} onClick={async () => { setBusy(true); try { await save(); } catch (x: any) { toast(`登记失败：${x?.message || x}`, undefined, 'error'); setBusy(false); } }}>登记</button></div>
+      <div className="dlgfoot">{miss.length > 0 && <Missing list={miss} />}<button className="btn ghost" type="button" onClick={onClose}>取消</button><ActButton className="btn" disabled={miss.length > 0} onClick={save}>登记</ActButton></div>
     </Modal>
   );
 }
@@ -485,17 +502,22 @@ export function WhatsAppDialog({ i, onClose, kind: k0, onSent }: { i: Inspection
   }, [i.customer, i.phone]);
   const choose = (k: WaKind, l: WaLang = lang) => { setKind(k); setLang(l); setText(waText(i, k, l, tpls)); };
   const ok = phone.replace(/\D/g, '').length >= 9;
+  const sending = useRef(false);
   return (
     <Modal title={`WhatsApp · ${i.plate}`} sub={`${i.customer}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
-      <div className="chips" role="group" aria-label="讯息内容">{WA_KINDS.filter((x) => (x.k === 'renewed' ? !!i.renew?.insurance || !!i.renew?.roadtax : !renewOnly(i))).map((x) => <button key={x.k} type="button" aria-pressed={kind === x.k} className={`choice ${kind === x.k ? 'on' : ''}`} onClick={() => choose(x.k)}>{x.l}</button>)}</div>
+      <div className="chips" role="group" aria-label="讯息内容" data-nodirty>{WA_KINDS.filter((x) => (x.k === 'renewed' ? !!i.renew?.insurance || !!i.renew?.roadtax : !renewOnly(i))).map((x) => <button key={x.k} type="button" aria-pressed={kind === x.k} className={`choice ${kind === x.k ? 'on' : ''}`} onClick={() => choose(x.k)}>{x.l}</button>)}</div>
       <div className="field"><label htmlFor="wa-ph">顾客 WhatsApp 电话</label><input id="wa-ph" className="input" inputMode="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setFromAc(false); }} placeholder="例如：012-345 6789" />{fromAc && <span className="small muted">电话取自顾客资料</span>}</div>
-      <div className="field"><span className="lbl">讯息语言</span><div className="chips" role="group" aria-label="讯息语言">{WA_LANGS.map((x) => <button key={x.k} type="button" aria-pressed={lang === x.k} className={`choice ${lang === x.k ? 'on' : ''}`} onClick={() => choose(kind, x.k)} translate="no">{x.l}</button>)}</div></div>
-      <div className="field"><label htmlFor="wa-t">讯息（可以修改）</label><textarea id="wa-t" data-nocaps className="input" rows={5} value={text} onChange={(e) => setText(e.target.value)} /></div>
+      <div className="field"><span className="lbl">讯息语言</span><div className="chips" role="group" aria-label="讯息语言" data-nodirty>{WA_LANGS.map((x) => <button key={x.k} type="button" aria-pressed={lang === x.k} className={`choice ${lang === x.k ? 'on' : ''}`} onClick={() => choose(kind, x.k)} translate="no">{x.l}</button>)}</div></div>
+      <div className="field"><label htmlFor="wa-t">讯息（可以修改）</label><textarea id="wa-t" data-nocaps className="input autogrow" rows={5} value={text} onChange={(e) => setText(e.target.value)} /></div>
       <span className="small muted">按下后会打开 WhatsApp，讯息已经填好，你检查后按发送。系统会记下这次通知。</span>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="dlgfoot">
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
         <a className={`btn ${ok ? '' : 'disabled'}`} aria-disabled={!ok} href={ok ? waLink(phone, text) : undefined} target="_blank" rel="noreferrer"
-          onClick={async (e) => { if (!ok) { e.preventDefault(); return; } if (onSent) await onSent(kind, phone); else await notified(i, kind, phone); rememberPhone(i.customer, phone, staff?.name || ''); onClose(); }}>用 WhatsApp 发送</a>
+          onClick={async (e) => {
+            if (!ok || sending.current) { e.preventDefault(); return; }
+            sending.current = true;
+            try { if (onSent) await onSent(kind, phone); else await notified(i, kind, phone); rememberPhone(i.customer, phone, staff?.name || ''); onClose(); } finally { sending.current = false; }
+          }}>用 WhatsApp 发送</a>
       </div>
     </Modal>
   );
@@ -504,14 +526,12 @@ export function WhatsAppDialog({ i, onClose, kind: k0, onSent }: { i: Inspection
 /** 2: the customer confirmed: which day they want (the clerk books it on the PUSPAKOM website next) */
 export function WantDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const { want } = useInspectionActions();
-  const { toast } = useUi();
   const [date, setDate] = useState(i.wantDate || '');
   const [note, setNote] = useState(i.wantNote || '');
   const retest = failedBefore(i);
   // 复验的车一定要验，只能加减保险 / 路税
   const [sv, setSv] = useState<InspService[]>(i.services?.length ? i.services : ['inspection']);
   const insp = sv.includes('inspection');
-  const [busy, setBusy] = useState(false);
   return (
     <Modal title={`顾客订单 · ${i.plate}`} sub={`${i.customer}${i.expiry ? ` · 验车到期 ${fmtDate(i.expiry)}` : ''}`} onClose={onClose}>
       <div className="field"><span className="lbl" id="w-sv">要做什么服务（可多选）</span><ServicePick value={sv} onPick={(k) => setSv((x) => toggleService(x, k))} labelledBy="w-sv" locked={retest ? 'inspection' : undefined} /></div>
@@ -521,7 +541,7 @@ export function WantDialog({ i, onClose }: { i: Inspection; onClose: () => void 
       </div>
       {insp && i.expiry && date && date > i.expiry && <span className="small" style={{ color: 'var(--amber-ink)' }}>这个日期已经超过验车到期日 {fmtDate(i.expiry)}</span>}
       <span className="small muted">{insp ? '下一步：到 GiCheck 网站预约这个日期，预约好了再记录。' : sv.length ? '不用验车：保存后直接更新，更新好就开单。' : '先选要做的服务'}</span>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!sv.length || (insp && !date) || busy} onClick={async () => { setBusy(true); try { await want(i, date, note.trim(), sv); onClose(); } catch (x: any) { toast(`保存失败：${x?.message || x}`, undefined, 'error'); setBusy(false); } }}>保存</button></div>
+      <div className="dlgfoot"><button className="btn ghost" type="button" onClick={onClose}>取消</button><ActButton className="btn" disabled={!sv.length || (insp && !date)} onClick={async () => { await want(i, date, note.trim(), sv); onClose(); }}>保存</ActButton></div>
     </Modal>
   );
 }
@@ -542,7 +562,7 @@ export function BookDialog({ i, onClose, edit, noBooking }: { i: Inspection; onC
       {i.expiry && date && date > i.expiry && <span className="small" style={{ color: 'var(--amber-ink)' }}>这个日期已经超过验车到期日 {fmtDate(i.expiry)}</span>}
       {noBooking && <span className="small muted">不用在 PUSPAKOM 网站预约，直接记录验车日期，往下一步走。</span>}
       {!edit && !noBooking && <span className="small muted">{retest ? '车已经在厂里，修好后送去复验。' : '车会在验车前一两天送到厂做维修 / 保养；车到了按「车已送到厂」。'}</span>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!date} onClick={async () => { if (edit) await rebook(i, date, place.trim()); else await book(i, date, place.trim(), !!noBooking); onClose(); }}>{edit ? '保存' : noBooking ? '确认验车日期' : '确认预约'}</button></div>
+      <div className="dlgfoot"><button className="btn ghost" type="button" onClick={onClose}>取消</button><ActButton className="btn" disabled={!date} onClick={async () => { if (edit) await rebook(i, date, place.trim()); else await book(i, date, place.trim(), !!noBooking); onClose(); }}>{edit ? '保存' : noBooking ? '确认验车日期' : '确认预约'}</ActButton></div>
     </Modal>
   );
 }
@@ -562,6 +582,7 @@ export function ResultDialog({ i, open, onClose }: { i: Inspection; open?: Works
   const fileRef = useRef<HTMLInputElement>(null);
   const upload = async (files: File[]) => {
     setUploading((x) => x + files.length);
+    let done = 0, why = '';
     for (const f of files) {
       try {
         const path = `inspections/${i.id}/${Date.now()}-${f.name.replace(/[^\w.-]/g, '_')}`;
@@ -570,9 +591,11 @@ export function ResultDialog({ i, open, onClose }: { i: Inspection; open?: Works
         const name = small !== f ? f.name.replace(/\.[^.]+$/, '') + '.jpg' : f.name;
         const url = await store.upload(small !== f ? path.replace(/\.[^.]+$/, '') + '.jpg' : path, small);
         setReports((r) => [...r, { url, path: small !== f ? path.replace(/\.[^.]+$/, '') + '.jpg' : path, name, type: small !== f ? 'image/jpeg' : f.type }]);
-      } catch (e: any) { toast(`上传失败：${e.message}`); }
+        done += 1;
+      } catch (e) { why = friendlyError(e, '请检查网络后再试'); }
       setUploading((x) => x - 1);
     }
+    if (done < files.length) toast(done ? `已上传 ${done} 个文件，${files.length - done} 个失败：${why}` : `文件没有上传成功：${why}`, undefined, 'error');
   };
   const save = async () => {
     if (pass) await act.pass(i, { insurance, roadtax, note: note.trim(), nextExpiry: nextExp });
@@ -583,14 +606,14 @@ export function ResultDialog({ i, open, onClose }: { i: Inspection; open?: Works
   return (
     <Modal title={`记录${failedBefore(i) ? '复验' : '验车'}结果 · ${i.plate}`} sub={`${i.customer} · ${fmtMD(i.date)} · 第 ${i.attempt || 1} 次`} onClose={onClose}>
       <div className="grid2">
-        <button type="button" className={`choice ${pass === true ? 'on' : ''}`} style={{ minHeight: 64, ...(pass === true ? { borderColor: 'var(--green)', background: 'var(--green-bg)' } : {}) }} onClick={() => setPass(true)}>通过</button>
-        <button type="button" className={`choice ${pass === false ? 'on' : ''}`} style={{ minHeight: 64, ...(pass === false ? { borderColor: 'var(--red)', background: 'var(--red-bg)' } : {}) }} onClick={() => setPass(false)}>不通过</button>
+        <button type="button" aria-pressed={pass === true} className={`choice ${pass === true ? 'on' : ''}`} style={{ minHeight: 64, ...(pass === true ? { borderColor: 'var(--green)', background: 'var(--green-bg)' } : {}) }} onClick={() => setPass(true)}>通过</button>
+        <button type="button" aria-pressed={pass === false} className={`choice ${pass === false ? 'on' : ''}`} style={{ minHeight: 64, ...(pass === false ? { borderColor: 'var(--red)', background: 'var(--red-bg)' } : {}) }} onClick={() => setPass(false)}>不通过</button>
       </div>
       {pass === true && <>
         {open && <span className="small" style={{ color: 'var(--amber-ink)' }}>工作表 {open.no} 还没完成；记录通过后，工作表照常继续做。</span>}
         <div className="field"><span className="lbl">要帮顾客更新保险 / 路税吗？</span>
           <div className="chips">{toggle(insurance, setInsurance, '更新保险')}{toggle(roadtax, setRoadtax, '更新路税')}</div>
-          <span className="small muted">{insurance || roadtax ? '下一步先更新保险 / 路税，完成后交给 CLERK 开单' : '都不用的话，下一步直接交给 CLERK 开单'}</span>
+          <span className="small muted">{insurance || roadtax ? '下一步先更新保险 / 路税，完成后交给文员开单' : '都不用的话，下一步直接交给文员开单'}</span>
         </div>
         <div className="field"><label htmlFor="res-next">下一次验车到期日</label><DateInput id="res-next" value={nextExp} onChange={(v) => setNextExp(v)} />
           <span className="small muted">默认是这次到期日再加半年，会马上记进顾客名单；开单时还可以再改。</span></div>
@@ -598,17 +621,17 @@ export function ResultDialog({ i, open, onClose }: { i: Inspection; open?: Works
       </>}
       {pass === false && <>
         <div className="field"><label htmlFor="res-f">不通过的原因（选填）</label><input id="res-f" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="例如：刹车效能不足" /></div>
-        <div className="field"><span className="lbl">Fail Report（照片或 PDF，可多个）</span>
+        <div className="field"><span className="lbl">不通过报告（照片或 PDF，可多个）</span>
           <div className="entryline">
             {reports.map((r) => <span key={r.path} className="filechip"><a href={r.url} target="_blank" rel="noreferrer"><Icon name="ws" size={14} />{r.name}</a><button type="button" aria-label={`移除 ${r.name}`} onClick={() => setReports(reports.filter((x) => x.path !== r.path))}><Icon name="x" size={12} /></button></span>)}
-            <button className="btn ghost sm" type="button" onClick={() => fileRef.current?.click()}><Icon name="camera" size={14} />上传 Fail Report</button>
+            <button className="btn ghost sm" type="button" onClick={() => fileRef.current?.click()}><Icon name="camera" size={14} />上传不通过报告</button>
             {uploading > 0 && <span className="small muted">上传中…</span>}
           </div>
           <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => { upload(Array.from(e.target.files || [])); e.target.value = ''; }} />
         </div>
         <span className="small muted">{i.worksheetId ? '下一步：文员到 GiCheck 重新预约复验；原本的工作表退回维修中，复验的维修费用合并在同一张单开单。' : '下一步：文员到 GiCheck 重新预约复验；同时通知货仓管理员开维修工作表，维修员进一步维修。'}</span>
       </>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={pass === null || uploading > 0 || (pass === true && !nextExp)} onClick={save}>保存结果</button></div>
+      <div className="dlgfoot"><button className="btn ghost" type="button" onClick={onClose}>取消</button><ActButton className="btn" disabled={pass === null || uploading > 0 || (pass === true && !nextExp)} onClick={save}>保存结果</ActButton></div>
     </Modal>
   );
 }
@@ -633,17 +656,16 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
   const known = !!i.nextExpiry;
   const [amt, setAmt] = useState<Record<string, string>>({});
   const [otherNote, setOtherNote] = useState('');
-  const [busy, setBusy] = useState(false);
   const nums = Object.fromEntries(BILL_FIELDS.map(([k]) => [k, money(amt[k] || '')])) as Record<string, number | undefined>;
   const total = Math.round(Object.values(nums).reduce((a: number, b) => a + (b || 0), 0) * 100) / 100;
-  const ok = !!no.trim() && (ro || !!next) && !busy;
+  const ok = !!no.trim() && (ro || !!next);
   const done = async () => {
     if (!ok) return;
-    setBusy(true);
     const billing: InspBilling = { total, by: staff!.name, at: new Date().toISOString() };
     BILL_FIELDS.forEach(([k]) => { if (nums[k] !== undefined) (billing as any)[k] = nums[k]; });
     if (otherNote.trim()) billing.otherNote = otherNote.trim();
-    try { await invoice(i, no.trim(), next, billing); onClose(); } finally { setBusy(false); }
+    await invoice(i, no.trim(), next, billing);
+    onClose();
   };
   return (
     <Modal title={`开单 · ${i.plate}`} sub={ro ? `${i.customer} · ${renewText(i)}` : `${i.customer} · 验车通过${i.history?.length ? ` · ${fmtMD(i.history[i.history.length - 1].date)}` : ''}`} onClose={onClose}>
@@ -660,13 +682,13 @@ function InvoiceDialog({ i, onClose }: { i: Inspection; onClose: () => void }) {
           {fields.map(([k, l]) => (
             <div key={k} className="field"><label htmlFor={`iv-${k}`}>{l}</label>
               <div className="moneyin"><span aria-hidden="true">RM</span><input id={`iv-${k}`} className="input" inputMode="decimal" value={amt[k] || ''} placeholder="0.00"
-                onChange={(e) => setAmt({ ...amt, [k]: e.target.value.replace(/[^\d.]/g, '') })} /></div></div>
+                onChange={(e) => setAmt({ ...amt, [k]: oneDot(e.target.value) })} /></div></div>
           ))}
         </div>
         <div className="field"><label htmlFor="iv-on">其他是什么（选填）</label><input id="iv-on" className="input" value={otherNote} onChange={(e) => setOtherNote(e.target.value)} placeholder="例如：PUSPAKOM 复验费" /></div>
         <div className="billtotal"><span>合计</span><b className="num">{fmtRM(total)}</b></div>
       </fieldset>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}><button className="btn ghost" type="button" onClick={onClose}>取消</button><button className="btn" type="button" disabled={!ok} onClick={done}>完成开单</button></div>
+      <div className="dlgfoot"><button className="btn ghost" type="button" onClick={onClose}>取消</button><ActButton className="btn" disabled={!ok} onClick={done}>完成开单</ActButton></div>
     </Modal>
   );
 }
@@ -735,7 +757,7 @@ function InspRows({ rows, wsOf, sort, onSort }: { rows: Inspection[]; wsOf: (i: 
               <SheetRow k="维修 / 保养">{w ? <Link to={`/worksheets/${w.id}`}>{w.no} · {statusOf(statuses, w.status).label}</Link> : '还没开工作表'}</SheetRow>
               <SheetRow k="WhatsApp">{cur.notified?.length ? `已通知 ${cur.notified.length} 次 · 最近 ${fmtMD(cur.notified[cur.notified.length - 1].at)}` : '还没通知顾客'}</SheetRow>
               </>}
-              {cur.note && <SheetRow k="备注">{cur.note}</SheetRow>}
+              {cur.note && <SheetRow k="备注"><span className="notranslate">{cur.note}</span></SheetRow>}
             </div>
           </Sheet>
         );

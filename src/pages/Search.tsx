@@ -62,8 +62,8 @@ export default function Search() {
     { name: '验车服务', items: insps.filter((i) => includesAny([i.plate, i.customer, i.phone], term)).map((i) => ({ title: renewOnly(i) ? `${i.plate} · 更新保险 / 路税` : `${i.plate} · 第 ${i.attempt || 1} 次验车`, sub: renewOnly(i) ? i.customer : `${i.customer} · ${i.date ? `验车 ${i.date}` : i.expiry ? `到期 ${i.expiry}` : '未预约'}`, status: stageLabel(i), tone: (stageOf(i) === 'done' ? 'green' : 'blue') as Tone, href: `/inspections/${i.id}` })) },
     { name: '验车顾客名单', items: fleet.filter((c) => includesAny([c.plate, c.customer, c.phone], term)).map((c) => ({ title: `${c.plate} · ${c.customer || '—'}`, sub: `验车到期 ${fmtDate(c.expiry)}${c.phone ? ` · ${c.phone}` : ''}`, status: '验车名单', tone: 'grey' as Tone, href: `/inspections?view=fleet&car=${encodeURIComponent(c.id)}` })) },
     { name: '机械', items: !can('rent.view') ? [] : machines.filter((m) => includesAny([m.code, m.name, m.serial, m.client], term)).map((m) => ({ title: `${m.code} · ${m.name}`, sub: `${m.kind}${m.client ? ` · ${m.client}` : ''}`, status: M_STATUS[m.status][0], tone: M_STATUS[m.status][1], href: `/rentals/${m.code}` })) },
-    { name: '交通运输', items: trips.filter((t) => includesAny([t.no, t.title, t.driverName, ...t.stops.map((s) => `${s.place} ${s.task}`)], term)).map((t) => ({ title: `${t.no} · ${t.title}`, sub: `${t.driverName || '未指派'} · ${t.date}`, status: { planned: '待出发', active: '进行中', done: '已完成' }[t.status], tone: (t.status === 'done' ? 'green' : t.status === 'active' ? 'blue' : 'grey') as Tone, href: '/transport' })) },
-    { name: '零件', items: parts.filter((p) => includesAny([p.code, p.name], term)).map((p) => ({ title: `${p.name}`, sub: [p.category, p.unit].filter(Boolean).join(' · ') || '零件', status: '零件', tone: 'grey' as Tone, href: '/parts' })) },
+    { name: '交通运输', items: trips.filter((t) => includesAny([t.no, t.title, t.driverName, ...t.stops.map((s) => `${s.place} ${s.task}`)], term)).map((t) => ({ title: `${t.no} · ${t.title}`, sub: `${t.driverName || '未指派'} · ${fmtDate(t.date)}`, status: { planned: '待出发', active: '进行中', done: '已完成', cancelled: '已取消' }[t.status], tone: (t.status === 'done' ? 'green' : t.status === 'active' ? 'blue' : 'grey') as Tone, href: `/transport?trip=${encodeURIComponent(t.id)}` })) },
+    { name: '零件', items: parts.filter((p) => includesAny([p.code, p.name], term)).map((p) => ({ title: `${p.name}`, sub: [p.category, p.unit].filter(Boolean).join(' · ') || '零件', status: '零件', tone: 'grey' as Tone, href: `/parts?part=${encodeURIComponent(p.id)}` })) },
   ].filter((g) => g.items.length) : [];
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   return (
@@ -72,7 +72,7 @@ export default function Search() {
       <form className="col" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); setParams({ q }); }}>
         <label className="searchbox" style={{ maxWidth: 'none', height: 60, border: '1.5px solid var(--accent)' }}>
           <Icon name="search" size={20} />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} aria-label="全局搜索" style={{ fontSize: '1.2rem', fontWeight: 600 }} placeholder="车牌、机械代号、工作表号、顾客、零件" />
+          <input autoFocus={!term} type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="全局搜索" style={{ fontSize: '1.2rem', fontWeight: 600 }} placeholder="车牌、机械代号、工作表号、顾客、零件" />
           {term && ready && <span className="small muted">{total} 个结果</span>}
         </label>
         <span className="small muted">打名字、车牌、编号里的任何一段都可以，例如车牌、机械代号、工作表号、顾客公司、AutoCount 顾客编号、零件名称、验车名单</span>
