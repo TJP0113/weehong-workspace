@@ -276,6 +276,8 @@ export interface MachineSwap {
   at: string;
 }
 
+/** 取消的租赁订单（进行中是 1–3，完成是 4） */
+export const ORDER_CANCELLED = 5;
 export interface RentalOrder {
   id: string;
   no: string;
@@ -296,6 +298,10 @@ export interface RentalOrder {
   worksheetId?: string;
   note?: string;
   log: { step: number; at: string; byName: string; note?: string }[];
+  /** 最后一次修改订单 */
+  edited?: { by: string; at: string };
+  /** 取消的订单：step 改为 ORDER_CANCELLED，不再出现在进行中；step 是取消前的步骤，撤销时用 */
+  cancelled?: { by: string; at: string; reason: string; step: number } | null;
   createdAt: string;
 }
 

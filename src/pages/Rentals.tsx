@@ -37,6 +37,7 @@ export default function Rentals() {
   const orders = useCollection<RentalOrder>('rentalOrders', { where: [['step', '<=', 3]] });
   const [view, setView] = useBackState<'machines' | 'orders'>('rent.view', 'machines');
   const [q, setQ] = useBackState('rent.q', '');
+  const [oq, setOq] = useBackState('rent.oq', '');
   // 种类也能用英文 / 马来文找（例如 excavator）：开始搜索才下载翻译表
   const [, setDict] = useState(false);
   const typing = !!q.trim();
@@ -72,6 +73,7 @@ export default function Rentals() {
     { k: 'src', l: '来源', opts: [{ v: 'own', l: '本公司' }, { v: 'supplier', l: '供应商' }], test: (m, v) => m.provider === v },
   ], () => reset());
   const of = useListFilter<RentalOrder>('rent-orders', oSort, []);
+  const orderList = (orders || []).filter((o) => includesAny([o.no, o.client, o.machineCode, o.machineName, o.mechanicName, o.location], oq));
   const tab = (mf.sel.status || []).length === 1 ? mf.sel.status[0] : '';
   const setTab = (v: string) => mf.setGroup('status', v ? [v] : []);
   const { shown, pager, more, reset } = usePaged(mf.apply(list), 'rent.page');
@@ -120,7 +122,10 @@ export default function Rentals() {
           <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="代号、种类、系列号码、租赁公司" />
           {mf.button(machines ? list : null)}
         </>}
-        {view === 'orders' && of.button(orders || null)}
+        {view === 'orders' && <>
+          <DSearch value={oq} onChange={setOq} placeholder="单号、顾客、机械" />
+          {of.button(orders ? orderList : null)}
+        </>}
         {can('rent.order') && <LimeAdd text onClick={() => setNewOrder(true)} label="新租赁订单" />}
         {view === 'machines' && pager}
         {view === 'machines' ? mf.chips : of.chips}
@@ -130,12 +135,12 @@ export default function Rentals() {
             <MachineRows rows={shown} sort={mSort.sort} onSort={(k) => { mSort.choose(k); reset(); }} />{more}
           </>
         ) : (
-          orders.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有进行中的订单</p> : (
-            <OrderRows rows={of.apply(orders)} sort={oSort.sort} onSort={oSort.choose} />
+          orders.length === 0 ? <p className="kd" style={{ margin: 0 }}>没有进行中的订单</p> : orderList.length === 0 ? <NoMatch q={oq.trim()} text="没有符合的订单" onClear={() => setOq('')} /> : (
+            <OrderRows rows={of.apply(orderList)} sort={oSort.sort} onSort={oSort.choose} />
           )
         )}
       </DarkZone>
-      {newOrder && machines && <NewOrderDialog machines={machines} onClose={() => setNewOrder(false)} />}
+      {newOrder && <OrderDialog onClose={() => setNewOrder(false)} />}
       {legacy && machines && <LegacyRentalImport machines={machines} onClose={() => setLegacy(false)} />}
       {importing && machines && <AcImportDialog kind="machines" machines={machines} onClose={() => setImporting(false)} />}
       {newMachine && machines && <NewMachineDialog machines={machines} onClose={() => setNewMachine(false)} />}
@@ -152,22 +157,49 @@ export function OrderBar({ step }: { step: number }) {
   );
 }
 
-function NewOrderDialog({ machines, onClose }: { machines: Machine[]; onClose: () => void }) {
+/** 新租赁订单；有 order 就是修改那张订单 */
+export function OrderDialog({ order, onClose }: { order?: RentalOrder; onClose: () => void }) {
   const { staff } = useApp();
   const { toast } = useUi();
   const nav = useNavigate();
   const mechanics = useCollection<Staff>('users', { where: [['role', '==', 'mechanic'], ['active', '==', true]] });
-  const idle = machines.filter((m) => m.status === 'idle');
-  const [f, setF] = useState({ machine: '', client: '', start: today(), end: '', rate: 'month' as RentRate, location: '' });
-  const [mechs, setMechs] = useState<string[]>([]);
+  const idleAll = useCollection<Machine>('machines', { where: [['status', '==', 'idle']] });
+  const openOrders = useCollection<RentalOrder>('rentalOrders', { where: [['step', '<=', 3]] });
+  // 在闲置、但已经答应给别的订单的不能再选（和「换机」一样）
+  const reserved = new Set((openOrders || []).filter((o) => o.id !== order?.id).map((o) => o.machineCode));
+  const loaded = !!idleAll && !!openOrders;
+  const idle = loaded ? idleAll.filter((m) => !reserved.has(m.code)).sort((a, b) => (a.code > b.code ? 1 : -1)) : [];
+  // 修改时：还没检查、还没开工作表才可以换别台机械
+  const lockMachine = !!order && (order.step > 1 || !!order.worksheetId);
+  const [f, setF] = useState(order ? { machine: order.machineCode, client: order.client, start: order.start, end: order.end, rate: order.rate, location: order.location } : { machine: '', client: '', start: today(), end: '', rate: 'month' as RentRate, location: '' });
+  const [mechs, setMechs] = useState<string[]>(order ? order.mechanics?.length ? order.mechanics : order.mechanic ? [order.mechanic] : [] : []);
   const wrongEnd = !!f.start && !!f.end && f.end < f.start;
   // 还缺什么，写在按钮旁边
   const miss = [!f.machine && '机械', !f.client.trim() && '租赁公司', !f.start && '开始日期', !f.end && '结束日期', !f.location.trim() && '地点'].filter(Boolean) as string[];
   const ok = !miss.length && !wrongEnd;
   const save = async () => {
-    const m = machines.find((x) => x.code === f.machine)!;
     const picked = (mechanics || []).filter((x) => mechs.includes(x.id));
     const names = picked.map((x) => x.name).join('、');
+    if (order) {
+      const nm = f.machine === order.machineCode ? { code: order.machineCode, name: order.machineName } : idle.find((x) => x.code === f.machine)!;
+      const old = order.mechanics?.length ? order.mechanics : order.mechanic ? [order.mechanic] : [];
+      const newMechs = old.length !== mechs.length || mechs.some((x) => !old.includes(x));
+      const changed = nm.code !== order.machineCode || (['client', 'start', 'end', 'rate', 'location'] as const).some((k) => f[k] !== order[k]);
+      if (!changed && !newMechs) { toast('没有改动'); onClose(); return; }
+      await store.update(`rentalOrders/${order.id}`, {
+        client: f.client, ...(f.client !== order.client ? { customerCode: await customerCodeOf(f.client) } : {}), machineCode: nm.code, machineName: nm.name, start: f.start, end: f.end, rate: f.rate, location: f.location,
+        ...(newMechs ? { mechanic: picked[0]?.id || null, mechanics: picked.map((x) => x.id), mechanicName: names || null } : {}), edited: { by: staff!.name, at: now() },
+      });
+      const v = { 订单号: order.no, 机械代号: nm.code, 机械名称: nm.name, 顾客: f.client, 日期: fmtDate(f.start) };
+      // 检查之前：新委派的维修员收到「出租前检查」，原本的收到「有修改」；开单阶段才需要告诉文员
+      if (order.step === 1) await Promise.all(picked.filter((x) => changed || !old.includes(x.id)).map((x) => notifyT(x.id, old.includes(x.id) ? 'rent.edit' : 'rent.check', v, `/rentals/${nm.code}`)));
+      else if (changed) await notifyT({ role: 'clerk' }, 'rent.edit', v, `/rentals/${nm.code}`);
+      toast(`已保存 ${order.no}`);
+      onClose();
+      if (nm.code !== order.machineCode) nav(`/rentals/${nm.code}`, { replace: true });
+      return;
+    }
+    const m = idle.find((x) => x.code === f.machine)!;
     const no = await nextNo('RO');
     await store.add('rentalOrders', { no, client: f.client, customerCode: await customerCodeOf(f.client), machineCode: m.code, machineName: m.name, start: f.start, end: f.end, rate: f.rate, location: f.location, step: 1, mechanic: picked[0]?.id || null, mechanics: picked.map((x) => x.id), mechanicName: names || null, note: '', createdAt: now(), log: [{ step: 0, at: now(), byName: staff!.name, note: names ? `委派${names}检查 ${m.code}` : '' }] });
     const rv = { 订单号: no, 机械代号: m.code, 机械名称: m.name, 顾客: f.client, 日期: fmtDate(f.start) };
@@ -180,23 +212,23 @@ function NewOrderDialog({ machines, onClose }: { machines: Machine[]; onClose: (
   };
   const set = (k: string, v: string) => setF({ ...f, [k]: v });
   return (
-    <Modal title="新租赁订单" sub="接收客户订单，委派维修员检查机械" onClose={onClose}>
+    <Modal title={order ? `修改订单 ${order.no}` : '新租赁订单'} sub={order ? (order.step >= 3 ? '已经开单：改了租期或顾客，记得在 AutoCount 一起改' : order.worksheetId ? '工作表已经开了：改了顾客，记得在工作表一起改' : undefined) : '接收客户订单，委派维修员检查机械'} onClose={onClose}>
       <div className="grid2">
-        <div className="field"><label htmlFor="o-m">机械（在闲置）*</label><select id="o-m" className="input" value={f.machine} onChange={(e) => set('machine', e.target.value)}><option value="">请选择机械</option>{idle.map((m) => <option key={m.code} value={m.code}>{m.code} · {m.name}</option>)}</select></div>
+        <div className="field"><label htmlFor="o-m">机械（在闲置）*</label><select id="o-m" className="input" disabled={!loaded || lockMachine} value={f.machine} onChange={(e) => set('machine', e.target.value)}><option value="">{loaded ? '请选择机械' : '载入中…'}</option>{order && <option value={order.machineCode}>{order.machineCode} · {order.machineName}</option>}{idle.filter((m) => m.code !== order?.machineCode).map((m) => <option key={m.code} value={m.code}>{m.code} · {m.name}</option>)}</select>{lockMachine && <span className="small muted">已经检查或开了工作表，不能换机械；要换请取消订单再重开</span>}</div>
         <div className="field"><label htmlFor="o-c">租赁公司 *</label><CustomerInput id="o-c" value={f.client} onChange={(v) => set('client', v)} /></div>
         <div className="field"><label htmlFor="o-s">开始日期 *</label><DateInput id="o-s" value={f.start} onChange={(v) => set('start', v)} /></div>
         <div className="field"><label htmlFor="o-e">结束日期 *</label><DateInput id="o-e" min={f.start || undefined} value={f.end} onChange={(v) => set('end', v)} />{wrongEnd && <span className="small" role="alert" style={{ color: 'var(--red-ink)' }}>结束日期不能早过开始日期</span>}</div>
         <div className="field"><span className="lbl">租赁性质</span><div className="chips">{(Object.keys(RATE_LABEL) as RentRate[]).map((r) => <button key={r} type="button" className={`choice ${f.rate === r ? 'on' : ''}`} aria-pressed={f.rate === r} onClick={() => set('rate', r)}>{`按${RATE_LABEL[r]}`}</button>)}</div></div>
         <div className="field"><label htmlFor="o-l">地点 *</label><input id="o-l" className="input" value={f.location} onChange={(e) => set('location', e.target.value)} placeholder="客户工地地址" /></div>
-        <div className="field" style={{ gridColumn: '1 / -1' }}><span className="lbl">委派维修员检查 <span className="small muted" style={{ fontWeight: 400 }}>可多选；不选就通知所有维修员</span></span>
+        {(!order || order.step === 1) && <div className="field" style={{ gridColumn: '1 / -1' }}><span className="lbl">委派维修员检查 <span className="small muted" style={{ fontWeight: 400 }}>{order ? '可多选' : '可多选；不选就通知所有维修员'}</span></span>
           <div className="chips" role="group" aria-label="委派维修员检查，可多选">
             {(mechanics || []).map((x) => { const on = mechs.includes(x.id); return <button key={x.id} type="button" aria-pressed={on} className={`choice ${on ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setMechs(on ? mechs.filter((y) => y !== x.id) : [...mechs, x.id])}>{on && <Icon name="check" size={13} stroke={3} />}{x.name}</button>; })}
           </div>
-          <span className="small muted">{mechs.length ? `会通知：${(mechanics || []).filter((x) => mechs.includes(x.id)).map((x) => x.name).join('、')}` : '会通知所有维修员'}</span>
-        </div>
+          {!order && <span className="small muted">{mechs.length ? `会通知：${(mechanics || []).filter((x) => mechs.includes(x.id)).map((x) => x.name).join('、')}` : '会通知所有维修员'}</span>}
+        </div>}
       </div>
-      {idle.length === 0 && <p style={{ color: 'var(--amber-ink)', margin: 0 }}>目前没有在闲置的机械</p>}
-      <div className="dlgfoot">{miss.length > 0 && <Missing list={miss} />}<button className="btn ghost" type="button" onClick={onClose}>取消</button><ActButton className="btn" disabled={!ok} onClick={save}>建立订单并通知</ActButton></div>
+      {loaded && !order && idle.length === 0 && <p style={{ color: 'var(--amber-ink)', margin: 0 }}>目前没有可以出租的机械（在闲置的都没有，或已经订给别的订单）</p>}
+      <div className="dlgfoot">{miss.length > 0 && <Missing list={miss} />}<button className="btn ghost" type="button" onClick={onClose}>取消</button><ActButton className="btn" disabled={!ok} onClick={save}>{order ? '保存' : '建立订单并通知'}</ActButton></div>
     </Modal>
   );
 }
