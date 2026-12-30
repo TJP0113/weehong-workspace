@@ -1,21 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { t } from '../lib/i18n';
 import { UrgentTag } from '../components/WsAssign';
-import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { DarkZone, DSeg, GlassStat, LimeAdd, PageHero, useIsPhone } from '../components/glass';
 import { useOpenWorksheets } from '../components/Layout';
 import { Loading, useUi } from '../components/ui';
 import { useWsActions, WsSheet } from '../components/WsSheet';
-import { changeStatus, urgentFirst, waitingCheck } from '../lib/actions';
+import { urgentFirst, waitingCheck } from '../lib/actions';
 import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
-import { isAssignedTo, roleLabel, wsTypesLabel, type StatusDef, type Worksheet } from '../lib/types';
-import { daysSince, statusOf, TONES, inShopDays } from '../lib/utils';
+import { isAssignedTo, roleLabel, type Worksheet } from '../lib/types';
+import { statusOf, TONES } from '../lib/utils';
 
 export default function Board() {
-  const { statuses, staff, role, can, fields } = useApp();
+  const { statuses, staff, can } = useApp();
   const { toast } = useUi();
   const open = useOpenWorksheets();
   const [filter, setFilter] = useState<'all' | 'mine'>('all');

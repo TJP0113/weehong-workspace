@@ -9,7 +9,7 @@ import { ReadOnlyNote } from './Settings';
 const TONES: [Tone, string][] = [['grey', '灰 · 未开始'], ['blue', '蓝 · 进行中'], ['amber', '橙 · 需要注意'], ['green', '绿 · 完成'], ['red', '红 · 问题']];
 
 export default function Statuses() {
-  const { statuses, general, can } = useApp();
+  const { statuses, can } = useApp();
   const { toast } = useUi();
   const edit = can('settings.edit');
   const [list, setList] = useState<StatusDef[]>(statuses);

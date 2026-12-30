@@ -15,11 +15,11 @@ import { AssigneeChips, useAssignable } from '../components/WsAssign';
 import { vehicleDef, vehicleFor, vehicleImg } from '../lib/vehicles';
 import { useApp } from '../lib/app';
 import { store, useCollection } from '../lib/store';
-import { LOCATIONS, locationLabel, needsSite, siteLabel, type WsLocation, siteHref, WS_TYPES, wsTypesLabel, type Inspection, type Machine, type Part, type RentalOrder, type Worksheet, type WorksheetType } from '../lib/types';
+import { LOCATIONS, locationLabel, needsSite, type WsLocation, siteHref, WS_TYPES, wsTypesLabel, type Inspection, type Machine, type RentalOrder, type Worksheet, type WorksheetType } from '../lib/types';
 import { fmtDate, today } from '../lib/utils';
 
 export default function NewWorksheet() {
-  const { staff, fields, positions, general, can } = useApp();
+  const { staff, fields, can } = useApp();
   const nav = useNavigate();
   const { toast } = useUi();
   const [params] = useSearchParams();

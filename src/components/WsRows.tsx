@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useApp } from '../lib/app';
 import { wsTypeLabel, wsTypesLabel, wsTypesOf, type Worksheet } from '../lib/types';
-import { daysSince, fmtDate, statusOf, inShopDays } from '../lib/utils';
+import { fmtDate, statusOf, inShopDays } from '../lib/utils';
 import { Dot, Rows, type Col } from './Rows';
 import { useSort, type SortState } from '../lib/useSort';
 import { WsSheet } from './WsSheet';

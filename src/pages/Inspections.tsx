@@ -29,12 +29,11 @@ import { CustomerInput } from '../components/CustomerInput';
 import { FleetView } from './InspFleet';
 import { dueCars } from '../lib/fleet';
 import type { Customer, Inspection, InspBilling, InspFile, InspService, InspStage, Tone, Worksheet } from '../lib/types';
-import { addMonths, daysBetween, fmtDate, fmtMD, includesAny, now, oneDot, statusOf, today } from '../lib/utils';
+import { daysBetween, fmtDate, fmtMD, includesAny, now, oneDot, statusOf, today } from '../lib/utils';
 
 /** Kept for older screens (search). */
 export const RESULT: Record<string, [string, Tone]> = { unbooked: ['未预约', 'grey'], booked: ['待验车', 'blue'], pass: ['通过', 'green'], fail: ['不通过', 'red'] };
 const READY = ['repaired', 'clerk', 'review', 'closed'];
-const SOON = 30;
 const DONE_DAYS = DONE_KEEP_DAYS; // finished inspections drop off the list after this many days // days before 验车到期日 that a vehicle shows up as 即将到期
 
 /** 刚排队的单请后端马上送去 TrustInsure；失败没关系，排程每 5 分钟会再送 */
@@ -280,7 +279,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
 type Tab = 'today' | 'notify' | 'book' | 'booked' | 'service' | 'inspect' | 'after' | 'renew' | 'retest' | 'done';
 
 export default function Inspections() {
-  const { can, statuses } = useApp();
+  const { can } = useApp();
   // in-progress inspections + those finished in the last 3 days; older ones stay on the server
   const active = useCollection<Inspection>('inspections', qInspActive);
   const doneRecent = useCollection<Inspection>('inspections', qInspDone(DONE_DAYS));

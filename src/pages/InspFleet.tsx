@@ -30,7 +30,7 @@ type F = 'due' | 'all' | 'flow';
 
 /** Vehicles that are inside the 14-day window and not yet in the inspection flow. */
 export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JSX.Element }) {
-  const { role, can, staff } = useApp();
+  const { can, staff } = useApp();
   const { toast, confirm } = useUi();
   const nav = useNavigate();
   const [f, setF] = useBackState<F>('fleet.f', 'due');

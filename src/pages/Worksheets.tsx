@@ -1,7 +1,5 @@
 import { t } from '../lib/i18n';
 import { urgentFirst } from '../lib/actions';
-import { Link } from 'react-router-dom';
-import { Icon } from '../components/Icon';
 import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, NoMatch, PageHero, usePaged } from '../components/glass';
 import { useListFilter } from '../lib/useListFilter';
 import { useWsSort, WsRows } from '../components/WsRows';
@@ -11,11 +9,11 @@ import { useApp } from '../lib/app';
 import { useCollection } from '../lib/store';
 import { useMonthClosed } from '../lib/queries';
 import { assigneesOf, WS_TYPES, wsTypesOf, type Staff, type Worksheet } from '../lib/types';
-import { addDays, daysSince, includesAny, today } from '../lib/utils';
+import { addDays, includesAny, today } from '../lib/utils';
 import { DONE_KEEP_DAYS } from '../lib/defaults';
 
 export default function Worksheets() {
-  const { can, general, staff, statuses } = useApp();
+  const { can, staff, statuses } = useApp();
   const [tab, setTab] = useBackState<'open' | 'closed'>('ws.tab', 'open');
   const [q, setQ] = useBackState('ws.q', '');
   const openRows = useCollection<Worksheet>('worksheets', { where: [['status', '!=', 'closed']] });

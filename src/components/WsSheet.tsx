@@ -6,7 +6,7 @@ import { changeStatus, confirmChecked, handoverBlockersOf, syncHold, waitingChec
 import { useApp } from '../lib/app';
 import { HOLD_STATES, nextStepOf } from '../lib/defaults';
 import { locationLabel, needsSite, siteHref, roleLabel, wsTypesLabel, type Worksheet } from '../lib/types';
-import { daysSince, fmtDate, statusOf, inShopDays } from '../lib/utils';
+import { fmtDate, statusOf, inShopDays } from '../lib/utils';
 import { Icon } from './Icon';
 import { Sheet, SheetRow, Steps } from './Sheet';
 import { ActButton, useUi } from './ui';

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { urgentFirst, waitingCheck } from '../lib/actions';
+import { useEffect, useState } from 'react';
+import { urgentFirst } from '../lib/actions';
 import { Link, useLocation } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { WsSheet } from '../components/WsSheet';
@@ -8,7 +8,7 @@ import { useSort } from '../lib/useSort';
 import { Dot, Rows } from '../components/Rows';
 import { Sheet } from '../components/Sheet';
 import { useMyNotifications, useOpenWorksheets } from '../components/Layout';
-import { Empty, Loading, Pill, useUi } from '../components/ui';
+import { Loading, Pill, useUi } from '../components/ui';
 import { NoMatch, PAGE_SIZE, Pager, useIsPhone } from '../components/glass';
 import { useListFilter } from '../lib/useListFilter';
 import { useTodos, type Todo } from '../lib/todos';
@@ -20,11 +20,11 @@ import { enablePush } from '../lib/notify';
 import { noteText } from '../lib/notifyTemplates';
 import { getPrefs } from '../lib/prefs';
 import { store, useCollection, useCount } from '../lib/store';
-import { assigneesOf, isAssignedTo, wsTypeLabel, wsTypesOf, type AppNotification, type Inspection, type Machine, type Part, type RentalOrder, type Tone, type Trip, type Worksheet } from '../lib/types';
-import { daysBetween, daysSince, fmtMD, fmtTime, fmtWeekday, statusOf, today, inShopDays } from '../lib/utils';
+import { isAssignedTo, wsTypeLabel, wsTypesOf, type AppNotification, type Worksheet } from '../lib/types';
+import { fmtMD, fmtTime, fmtWeekday, statusOf, today } from '../lib/utils';
 
 export default function Home() {
-  const { staff, role, statuses, general, fields, can } = useApp();
+  const { staff, role, statuses } = useApp();
   const { toast } = useUi();
   const open = useOpenWorksheets();
   const { rows: notes, unread } = useMyNotifications();

@@ -4,7 +4,7 @@ import { cloneElement, Fragment, isValidElement, useEffect, useState, type React
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { wsTypesLabel, type Worksheet } from '../lib/types';
-import { daysSince, fmtDate, statusOf, inShopDays } from '../lib/utils';
+import { fmtDate, statusOf, inShopDays } from '../lib/utils';
 import { useBackState } from '../lib/useBackState';
 import { Icon } from './Icon';
 import { getPrefs } from '../lib/prefs';

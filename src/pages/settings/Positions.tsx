@@ -7,7 +7,7 @@ import { useApp } from '../../lib/app';
 import { store, useCollection, useCount } from '../../lib/store';
 import { qPartsByName, useDebounced } from '../../lib/queries';
 import type { Part, PositionGroup } from '../../lib/types';
-import { includesAny, uid } from '../../lib/utils';
+import { uid } from '../../lib/utils';
 import { ReadOnlyNote } from './Settings';
 
 export default function Positions() {

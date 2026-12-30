@@ -46,7 +46,7 @@ import { notifyReady, notifyShort } from '../lib/partsNotify';
 import { PhotoViewer, type ViewerPhoto } from '../components/PhotoViewer';
 import { EditPartDialog } from '../components/EditPartDialog';
 import { locationLabel, needsSite, siteHref, siteLabel, WS_TYPES, wsTypeLabel, type WorksheetType, type WsLocation, roleLabel, wsTypesLabel, wsTypesOf, type Inspection, type Worksheet, type WsEntry, type WsLog, type WsPart } from '../lib/types';
-import { addMonths, daysSince, fmtDate, fmtMD, fmtTime, initial, now, statusOf, inShopDays, today } from '../lib/utils';
+import { fmtDate, fmtTime, now, statusOf, inShopDays } from '../lib/utils';
 
 type EntryPhoto = { url: string; path: string };
 
