@@ -62,7 +62,7 @@ export function Layout({ children }: { children: ReactNode }) {
     home: todo?.todos.length || 0,
     board: 0,
     insp: (insp || []).filter((i) => i.result === 'booked').length,
-    route: (trips || []).filter((x) => x.status !== 'done').length,
+    route: (trips || []).filter((x) => x.status === 'planned' || x.status === 'active').length,
   }), [todo, insp, trips]);
 
   // sound + toast when a new notification arrives while the system is open

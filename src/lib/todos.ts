@@ -36,7 +36,7 @@ export function useTodos(): { todos: Todo[]; summary: string } | null {
     });
     const todos: Todo[] = [];
     const inspToday = insp.filter((i) => i.date === t0 && ['service', 'inspect'].includes(stageOf(i)));
-    const myTrips = trips.filter((x) => x.status !== 'done' && (x.driver === staff!.id || role === 'admin' || role === 'clerk'));
+    const myTrips = trips.filter((x) => (x.status === 'planned' || x.status === 'active') && (x.driver === staff!.id || role === 'admin' || role === 'clerk'));
     if (role === 'mechanic') {
       const mine = open.filter((w) => ['pending', 'repairing', 'waiting_parts'].includes(w.status) && (!assigneesOf(w).length || isAssignedTo(w, staff!.id)));
       mine.sort((a, b) => (a.status === 'repairing' ? -1 : 1) - (b.status === 'repairing' ? -1 : 1));

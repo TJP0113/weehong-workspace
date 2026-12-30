@@ -32,7 +32,7 @@ export function useEvents() {
     });
     insp.forEach((i) => i.date && ev.push({ date: i.date, kind: '验车', short: i.plate, title: `${i.plate} ${(i.attempt || 1) > 1 ? '复验' : '验车'}`, detail: `${i.customer} · ${i.model || ''}${i.place ? ` · ${i.place}` : ''}`, href: `/inspections/${i.id}` }));
     orders.forEach((o) => ev.push({ date: o.start, kind: '出租交机', short: o.machineCode, title: `${o.machineCode} 交机给${o.client}`, detail: `${o.machineName} · ${o.no}`, href: `/rentals/${o.machineCode}` }));
-    trips.forEach((t) => ev.push({ date: t.date, kind: '运输', short: t.no, title: `${t.no} ${t.title}`, detail: `${t.driverName || '未指派'} · ${t.stops.length} 个地点${t.time ? ` · ${t.time}` : ''}`, href: `/transport?trip=${t.id}` }));
+    trips.filter((t) => t.status !== 'cancelled').forEach((t) => ev.push({ date: t.date, kind: '运输', short: t.no, title: `${t.no} ${t.title}`, detail: `${t.driverName || '未指派'} · ${t.stops.length} 个地点${t.time ? ` · ${t.time}` : ''}`, href: `/transport?trip=${t.id}` }));
     return ev;
   }, [machines, insp, orders, trips]);
 }

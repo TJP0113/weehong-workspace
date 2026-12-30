@@ -413,7 +413,8 @@ export interface Trip {
   driver?: string;
   driverName?: string;
   vehicle?: string;
-  status: 'planned' | 'active' | 'done';
+  status: 'planned' | 'active' | 'done' | 'cancelled';
+  cancelled?: { by: string; at: string } | null;
   stops: TripStop[];
   createdAt: string;
 }
