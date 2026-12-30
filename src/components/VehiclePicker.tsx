@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { VEHICLES, vehicleImg, type VehicleDef } from '../lib/vehicles';
 import { Icon } from './Icon';
-import { Modal } from './ui';
+import { ActButton, Modal } from './ui';
 
 /** Grid of small pictures to pick from. `value` '' = none picked. */
 export function VehicleGrid({ value, onPick }: { value: string; onPick: (k: string) => void }) {
@@ -29,15 +29,14 @@ export function VehicleGrid({ value, onPick }: { value: string; onPick: (k: stri
 
 export function VehicleDialog({ value, onClose, onSave }: { value: string; onClose: () => void; onSave: (k: string) => Promise<void> | void }) {
   const [k, setK] = useState(value);
-  const [busy, setBusy] = useState(false);
   return (
     <Modal title="车辆图片" sub="选一张最接近的，工作表顶部会显示这张图" onClose={onClose}>
       <VehicleGrid value={k} onPick={setK} />
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="dlgfoot">
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
-        <button className="btn" type="button" disabled={busy || k === value} onClick={async () => { setBusy(true); await onSave(k); onClose(); }}>
+        <ActButton className="btn" disabled={k === value} onClick={async () => { await onSave(k); onClose(); }}>
           <Icon name="check" />保存
-        </button>
+        </ActButton>
       </div>
     </Modal>
   );

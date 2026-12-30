@@ -5,7 +5,7 @@ import { useApp } from '../lib/app';
 import { useCollection } from '../lib/store';
 import { assigneesOf, type Staff, type Worksheet } from '../lib/types';
 import { Icon } from './Icon';
-import { Modal, useUi } from './ui';
+import { ActButton, Modal, useUi } from './ui';
 
 /** Red 紧急 label. `dark` for the dark list area and the board. */
 export const UrgentTag = ({ dark }: { dark?: boolean }) => <span className={`urgtag ${dark ? 'dark' : ''}`}><Icon name="warn" size={12} stroke={2.6} />紧急</span>;
@@ -26,9 +26,9 @@ export function UrgentButton({ w, className = 'btn ghost sm' }: { w: Worksheet; 
   const { allowed, toggle } = useUrgent();
   if (!allowed || w.status === 'closed') return null;
   return (
-    <button className={`${className} ${w.urgent ? '' : 'urgbtn'}`} type="button" aria-pressed={!!w.urgent} onClick={() => toggle(w)}>
+    <ActButton className={`${className} ${w.urgent ? '' : 'urgbtn'}`} aria-pressed={!!w.urgent} onClick={() => toggle(w)}>
       <Icon name="warn" />{w.urgent ? '取消紧急' : '标为紧急'}
-    </button>
+    </ActButton>
   );
 }
 
@@ -60,11 +60,9 @@ export function AssignDialog({ w, onClose }: { w: Worksheet; onClose: () => void
   const { staff } = useApp();
   const mechanics = useAssignable();
   const [sel, setSel] = useState<string[]>(assigneesOf(w));
-  const [busy, setBusy] = useState(false);
   const before = assigneesOf(w);
   const same = sel.length === before.length && sel.every((x) => before.includes(x));
   const save = async () => {
-    setBusy(true);
     const mechs = (mechanics || []).filter((m) => sel.includes(m.id));
     // keep the order people were picked in, so the first one stays the main mechanic
     mechs.sort((a, b) => sel.indexOf(a.id) - sel.indexOf(b.id));
@@ -80,9 +78,9 @@ export function AssignDialog({ w, onClose }: { w: Worksheet; onClose: () => void
         {mechanics && mechanics.length === 0 && <span className="small muted">还没有维修员账号，请在「设置 · 人员与权限」新增</span>}
         <span className="small muted">{sel.length ? '新加入的人会收到通知' : '不选任何人 = 取消派工，所有维修员都看得到这张单'}</span>
       </div>
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="dlgfoot">
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
-        <button className="btn" type="button" disabled={busy || same} onClick={save}>{busy ? '保存中…' : '保存'}</button>
+        <ActButton className="btn" disabled={same} onClick={save}>保存</ActButton>
       </div>
     </Modal>
   );

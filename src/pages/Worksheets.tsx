@@ -1,15 +1,15 @@
-import { useState } from 'react';
 import { t } from '../lib/i18n';
 import { urgentFirst } from '../lib/actions';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, PageHero, usePaged } from '../components/glass';
+import { DarkZone, DSearch, DSeg, GlassStat, LimeAdd, NoMatch, PageHero, usePaged } from '../components/glass';
 import { useListFilter } from '../lib/useListFilter';
 import { useWsSort, WsRows } from '../components/WsRows';
 import { Loading } from '../components/ui';
 import { useBackState } from '../lib/useBackState';
 import { useApp } from '../lib/app';
-import { useCollection, useCount } from '../lib/store';
+import { useCollection } from '../lib/store';
+import { useMonthClosed } from '../lib/queries';
 import { assigneesOf, WS_TYPES, wsTypesOf, type Staff, type Worksheet } from '../lib/types';
 import { addDays, daysSince, includesAny, today } from '../lib/utils';
 import { DONE_KEEP_DAYS } from '../lib/defaults';
@@ -17,11 +17,11 @@ import { DONE_KEEP_DAYS } from '../lib/defaults';
 export default function Worksheets() {
   const { can, general, staff, statuses } = useApp();
   const [tab, setTab] = useBackState<'open' | 'closed'>('ws.tab', 'open');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useBackState('ws.q', '');
   const openRows = useCollection<Worksheet>('worksheets', { where: [['status', '!=', 'closed']] });
   // 已结案：只列近 3 天结案的（更早的用顶部搜索或顾客页找）
   const closedRows = useCollection<Worksheet>(tab === 'closed' ? 'worksheets' : null, { where: [['status', '==', 'closed'], ['updatedAt', '>=', addDays(today(), -DONE_KEEP_DAYS)]], orderBy: ['updatedAt', 'desc'] });
-  const monthClosed = useCount('worksheets', { where: [['status', '==', 'closed'], ['updatedAt', '>=', `${new Date().toISOString().slice(0, 7)}-01`]] });
+  const monthClosed = useMonthClosed();
   const rows = tab === 'open' ? openRows : closedRows;
   const list = (rows || []).filter((w) => includesAny([w.no, w.plate, w.customer, w.model, w.serial], q)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
   // system order: urgent ones first
@@ -58,7 +58,8 @@ export default function Worksheets() {
         {pager}
         {lf.chips}
       </>}>
-        {!rows ? <Loading /> : shown.length === 0 ? <p className="kd" style={{ margin: 0 }}>{tab === 'closed' ? `近 ${DONE_KEEP_DAYS} 天没有结案的工作表` : '没有符合的工作表'}</p> : (
+        {!rows ? <Loading /> : shown.length === 0 ? <NoMatch q={q.trim()} filtered={lf.filtered} onClear={() => { setQ(''); lf.clear(); reset(); }}
+          text={(rows.length > 0 && (q.trim() || lf.filtered)) ? (list.length > 0 && tab === 'closed' ? `近 ${DONE_KEEP_DAYS} 天有 ${list.length} 张结案的工作表，但不符合现在的筛选` : '没有符合搜索和筛选的工作表') : tab === 'closed' ? `近 ${DONE_KEEP_DAYS} 天没有结案的工作表` : '没有进行中的工作表'} /> : (
           <><WsRows rows={shown} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} />{moreBtn}</>
         )}
         {tab === 'closed' && <p className="kd small" style={{ margin: '12px 0 0' }}>结案超过 {DONE_KEEP_DAYS} 天的工作表不在这里列出，资料都还在：用最上面的搜索（车牌、单号、顾客），或打开顾客页查看。</p>}
