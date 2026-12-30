@@ -35,6 +35,8 @@ export function useTodos(): { todos: Todo[]; summary: string } | null {
       sub: `${w.customer || ''} · ${st(w.status).label} · 进厂第 ${inShopDays(w, fields)} 天${w.waitingParts ? ' · 有零件待料' : ''}`, cta, href: `/worksheets/${w.id}`, wsId: w.id,
     });
     const todos: Todo[] = [];
+    // 工作表开好了、但没连回订单或验车单（例如刚好断网）：也算开过，免得再开一张
+    const hasWs = (kind: string, id: string, skip = false) => !skip && open.some((w) => w.source?.kind === kind && w.source.id === id);
     const inspToday = insp.filter((i) => i.date === t0 && ['service', 'inspect'].includes(stageOf(i)));
     const myTrips = trips.filter((x) => (x.status === 'planned' || x.status === 'active') && (x.driver === staff!.id || role === 'admin' || role === 'clerk'));
     if (role === 'mechanic') {
@@ -49,8 +51,8 @@ export function useTodos(): { todos: Todo[]; summary: string } | null {
       const waiting = open.filter((w) => w.status === 'waiting_parts' || (w.waitingParts || 0) > 0);
       // the service worksheet is opened on the day the car comes in (a retest car is already here)
       // after a failed test the repair starts while the retest is being booked (stage 'book')
-      const unbooked = insp.filter((i) => !i.worksheetId && ((stageOf(i) === 'service' && (!!i.receivedAt || failedBefore(i))) || (stageOf(i) === 'book' && failedBefore(i))));
-      const pre = orders.filter((o) => o.step === 1 && !o.worksheetId);
+      const unbooked = insp.filter((i) => !i.worksheetId && !hasWs('inspection', i.id, failedBefore(i)) && ((stageOf(i) === 'service' && (!!i.receivedAt || failedBefore(i))) || (stageOf(i) === 'book' && failedBefore(i))));
+      const pre = orders.filter((o) => o.step === 1 && !o.worksheetId && !hasWs('rental', o.id));
       pre.forEach((o) => todos.push({ tone: 'amber', tag: '新', title: `${o.machineCode} 出租前检查`, sub: `${o.no} · ${o.client} · 需要开工作表`, cta: '新建工作表', href: `/worksheets/new?rental=${o.id}` }));
       unbooked.forEach((i) => todos.push({ tone: 'amber', tag: '验车', title: `${i.plate} · ${i.customer}`, sub: failedBefore(i) ? `验车不通过，要进一步维修${i.date ? ` · ${fmtMD(i.date)} 复验` : ' · 复验日期待预约'}` : `车已送到厂 · ${fmtMD(i.date)} 验车`, cta: `开${failedBefore(i) ? '维修' : '保养'}工作表`, href: `/worksheets/new?inspection=${i.id}` }));
       waiting.forEach((w) => todos.push(ws(w, '查看待料零件', 'amber', '待料')));

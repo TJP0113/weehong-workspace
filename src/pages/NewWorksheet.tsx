@@ -143,21 +143,30 @@ export default function NewWorksheet() {
   const missing = enabled.filter((f) => f.required && !values[f.id]);
   const needSite = needsSite(location) && !site.trim();
 
-  const submit = async () => {
-    setBusy(true);
-    try {
-      const a = (mechanics || []).filter((m) => assignees.includes(m.id));
-      const id = await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: [], source, machineCode, assignees: a, vehicleType: shownVehicle, location, site });
+  const link = async (id: string) => {
       // opening the service worksheet also records that the car has come in, if nobody pressed 车已送到厂
       if (source?.kind === 'inspection') { const ins = await store.get<Inspection>(`inspections/${source.id}`); await store.update(`inspections/${source.id}`, { worksheetId: id, ...(ins && !ins.receivedAt ? { receivedAt: today() } : {}) }); }
       if (source?.kind === 'rental') await store.update(`rentalOrders/${source.id}`, { worksheetId: id });
-      toast('已建立工作表，并通知了维修员');
-      await leaveOverlays();
-      nav(`/worksheets/${id}`, { replace: true }); // back from the new worksheet skips the filled-in form
+  };
+  const submit = async () => {
+    setBusy(true);
+    let id = '', warn = '';
+    try {
+      const a = (mechanics || []).filter((m) => assignees.includes(m.id));
+      await createWorksheet({ staff: staff!, fields, values, types, description: desc, parts: [], source, machineCode, assignees: a, vehicleType: shownVehicle, location, site, onMade: (x) => { id = x; } });
     } catch (e) {
-      toast(friendlyError(e, '没有建立成功，请再试一次'), undefined, 'error');
-      setBusy(false);
+      if (!id) { toast(friendlyError(e, '没有建立成功，请再试一次'), undefined, 'error'); setBusy(false); return; }
+      console.error(e);
+      warn = '工作表已建立，但维修事项或通知可能没有存好，请检查这张工作表，不用再建一张';
     }
+    // 工作表已经在了：连回验车 / 租赁单失败就再试一次，还是不行也只提醒，不让人重复建立
+    try { await link(id).catch(() => new Promise((r) => { setTimeout(r, 1500); }).then(() => link(id))); } catch (e) {
+      console.error(e);
+      warn = warn || '工作表已建立，但还没连到验车或租赁单，不用再建一张';
+    }
+    toast(warn || '已建立工作表，并通知了维修员', undefined, warn ? 'error' : undefined);
+    await leaveOverlays();
+    nav(`/worksheets/${id}`, { replace: true }); // back from the new worksheet skips the filled-in form
   };
 
   if (!can('ws.create')) return <p className="muted">你的角色没有建立工作表的权限。</p>;
@@ -195,7 +204,12 @@ export default function NewWorksheet() {
           </section>
 
           <section className="card">
-            <h2><span className="muted" style={{ marginRight: 8 }}>2</span>工作表类型 <span className="small muted" style={{ fontWeight: 400 }}>可多选</span></h2>
+            <h2><span className="muted" style={{ marginRight: 8 }}>2</span>故障和工作表类型</h2>
+            <div className="field"><label htmlFor="desc">故障 / 顾客要求（一行一项）</label>
+              <textarea id="desc" className="input" rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={'例如：\n刹车有异声\n换机油\n检查冷气'} />
+              <span className="small muted">{jobs.length ? `会建立 ${jobs.length} 项维修事项，每项可以打 ✓ 或 ✗` : '每一行会变成一项维修事项'}</span>
+            </div>
+            <span className="lbl">工作表类型 <span className="small muted" style={{ fontWeight: 400 }}>可多选</span></span>
             <div className="grid-auto typegrid" role="group" aria-label="工作表类型，可多选">
               {WS_TYPES.map((t) => {
                 const on = types.includes(t.key);
@@ -210,24 +224,8 @@ export default function NewWorksheet() {
             {types.length === 0 && <span className="small" style={{ color: 'var(--amber-ink)' }}>至少选一种类型</span>}
           </section>
 
-        </div>
-
-        <aside className="col aside" style={{ gap: 16 }}>
           <section className="card">
-            <h2>将建立</h2>
-            <div className="col small" style={{ gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">车辆</span><b>{values[plateField?.id || ''] || lookup || '—'}</b></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">类型</span><b style={{ textAlign: 'right' }}>{types.map((k) => WS_TYPES.find((t) => t.key === k)?.label).join(' + ') || '—'}</b></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">维修地点</span><b>{locationLabel(location)}</b></div>
-              {jobs.length > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">维修事项</span><b>{jobs.length} 项</b></div>}
-              {source && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">来源</span><b style={{ textAlign: 'right' }}>{source.label}</b></div>}
-            </div>
-            <div className="field"><span className="lbl">车辆图片</span>
-              <button type="button" className="vpick" onClick={() => setPicking(true)} aria-label={`车辆图片：${vehicleDef(shownVehicle)?.label || '没有图片'}，选择图片`}>
-                {shownVehicle ? <img src={vehicleImg(shownVehicle, true)} alt="" /> : <span className="vpick-none"><Icon name="camera" size={20} /></span>}
-                <span className="col" style={{ gap: 2, alignItems: 'flex-start' }}><b>{vehicleDef(shownVehicle)?.label || '没有图片'}</b><span className="small muted">{vehicleTouched ? '已选择' : shownVehicle ? '自动选的，可以更换' : '点一下选择'}</span></span>
-              </button>
-            </div>
+            <h2><span className="muted" style={{ marginRight: 8 }}>3</span>派工和地点</h2>
             <div className="field"><span className="lbl">派给维修员（选填，可多选）</span>
               <AssigneeChips people={mechanics} sel={assignees} onChange={setAssignees} label="派给维修员，可多选" />
               <span className="small muted">{assignees.length ? `会通知：${(mechanics || []).filter((m) => assignees.includes(m.id)).map((m) => m.name).join('、')}` : '先不派工，通知所有维修员'}</span>
@@ -243,9 +241,30 @@ export default function NewWorksheet() {
                 {site.trim() && <a className="small" href={siteHref(site)} target="_blank" rel="noreferrer">在地图打开，确认位置</a>}
               </div>
             )}
-            <div className="field"><label htmlFor="desc">故障 / 顾客要求（一行一项）</label>
-              <textarea id="desc" className="input" rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={'例如：\n刹车有异声\n换机油\n检查冷气'} />
-              <span className="small muted">{jobs.length ? `会建立 ${jobs.length} 项维修事项，每项可以打 ✓ 或 ✗` : '每一行会变成一项维修事项'}</span>
+          </section>
+
+          <section className="card">
+            <h2><span className="muted" style={{ marginRight: 8 }}>4</span>车辆图片 <span className="small muted" style={{ fontWeight: 400 }}>选填</span></h2>
+            <div className="field">
+              <button type="button" className="vpick" onClick={() => setPicking(true)} aria-label={`车辆图片：${vehicleDef(shownVehicle)?.label || '没有图片'}，选择图片`}>
+                {shownVehicle ? <img src={vehicleImg(shownVehicle, true)} alt="" /> : <span className="vpick-none"><Icon name="camera" size={20} /></span>}
+                <span className="col" style={{ gap: 2, alignItems: 'flex-start' }}><b>{vehicleDef(shownVehicle)?.label || '没有图片'}</b><span className="small muted">{vehicleTouched ? '已选择' : shownVehicle ? '自动选的，可以更换' : '点一下选择'}</span></span>
+              </button>
+            </div>
+          </section>
+
+        </div>
+
+        <aside className="col aside stick" style={{ gap: 16 }}>
+          <section className="card">
+            <h2>将建立</h2>
+            <div className="col small" style={{ gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">车辆</span><b>{values[plateField?.id || ''] || lookup || '—'}</b></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">类型</span><b style={{ textAlign: 'right' }}>{types.map((k) => WS_TYPES.find((t) => t.key === k)?.label).join(' + ') || '—'}</b></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">维修地点</span><b>{locationLabel(location)}</b></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">维修员</span><b style={{ textAlign: 'right' }}>{(mechanics || []).filter((m) => assignees.includes(m.id)).map((m) => m.name).join('、') || '先不派工'}</b></div>
+              {jobs.length > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">维修事项</span><b>{jobs.length} 项</b></div>}
+              {source && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className="k">来源</span><b style={{ textAlign: 'right' }}>{source.label}</b></div>}
             </div>
             {(missing.length > 0 || needSite) && <Missing list={[...missing.map((f) => f.label), ...(needSite ? [location === 'towing' ? '拖车地址' : '出场地址'] : [])]} />}
             <ActButton className="btn big" style={{ whiteSpace: 'normal', height: 'auto', minHeight: 56, padding: '12px 20px', lineHeight: 1.25 }} busyText="建立中…" disabled={missing.length > 0 || needSite || types.length === 0} onClick={submit}>建立工作表并通知维修员</ActButton>

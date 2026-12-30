@@ -30,6 +30,8 @@ const byRole = (fields: FieldDef[], values: Record<string, string>, role: string
 export async function createWorksheet(opts: {
   staff: Staff; fields: FieldDef[]; values: Record<string, string>; types: WorksheetType[]; description?: string;
   parts: Omit<WsPart, 'id'>[]; source?: Worksheet['source']; machineCode?: string; assignees?: Staff[]; vehicleType?: string; location?: WsLocation; site?: string;
+  /** 工作表本身一存好就呼叫；之后的记录或通知失败时，画面才知道不能再建一张 */
+  onMade?: (id: string) => void;
 }) {
   const { staff, fields, values } = opts;
   const no = await nextNo('JS');
@@ -45,6 +47,7 @@ export async function createWorksheet(opts: {
     partsCount: opts.parts.length, waitingParts: opts.parts.filter((p) => p.state === 'waiting').length, photos: [],
   };
   const id = await store.add('worksheets', { ...wsData, words: wsWords(wsData) } as any);
+  opts.onMade?.(id);
   await Promise.all(opts.parts.map((p) => store.add(`worksheets/${id}/parts`, p)));
   await store.add(`worksheets/${id}/logs`, { to: 'pending', by: staff.id, byName: staff.name, at: t });
   // the fault / request box: one line = one job (维修事项); times a millisecond apart keep the typed order

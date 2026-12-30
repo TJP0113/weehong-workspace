@@ -19,8 +19,8 @@ startAutoTranslate();
 installIosViewportFix();
 if (import.meta.env.PROD) registerSW().catch(() => {});
 
-// iPhone Safari ignores user-scalable=no, so two-finger zoom is stopped here; the photo viewer keeps it.
-const keepZoom = (e: Event) => (e.target as Element | null)?.closest?.('.pview');
+// iPhone Safari ignores user-scalable=no, so two-finger zoom is stopped here; the photo viewer and the print preview keep it.
+const keepZoom = (e: Event) => (e.target as Element | null)?.closest?.('.pview, .jsp-view');
 document.addEventListener('gesturestart', (e) => { if (!keepZoom(e)) e.preventDefault(); }, { passive: false });
 document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && !keepZoom(e)) e.preventDefault(); }, { passive: false });
 

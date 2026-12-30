@@ -63,7 +63,7 @@ export default function PrintWorksheet() {
   const root = useRef<HTMLDivElement>(null);
   // 手机也看 A4 版面：整张按屏幕宽度缩小（两指可以放大看细节），和打出来的一模一样
   const A4_PX = 210 * PX_PER_MM;
-  const calc = () => Math.min(1, (window.innerWidth - 16) / A4_PX);
+  const calc = () => Math.min(1, (document.documentElement.clientWidth - 16) / A4_PX);
   const [scale, setScale] = useState(calc);
   useEffect(() => { const on = () => setScale(calc()); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -71,9 +71,14 @@ export default function PrintWorksheet() {
     const prev = document.documentElement.dataset.theme;
     document.documentElement.dataset.theme = 'light';
     const fit = () => { if (root.current) fitPages(root.current); };
+    // 只有打印预览可以两指放大（A4 缩到手机宽度后字很小）；离开就还原，其他页面照旧不能放大
+    const vp = document.querySelector<HTMLMetaElement>('meta[name=viewport]');
+    const vpWas = vp?.content || '';
+    if (vp) vp.content = 'width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover';
     window.addEventListener('beforeprint', fit);
     return () => {
       window.removeEventListener('beforeprint', fit);
+      if (vp) vp.content = vpWas;
       if (prev) document.documentElement.dataset.theme = prev; else delete document.documentElement.dataset.theme;
     };
   }, []);
