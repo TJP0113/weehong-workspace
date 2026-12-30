@@ -9,7 +9,7 @@ import { useIsPhone } from '../components/glass';
 import { useUi } from '../components/ui';
 import { useApp } from './app';
 import { store } from './store';
-import type { useSort } from './useSort';
+import { dirLabel, type useSort } from './useSort';
 
 /** always: 没有资料也一直列出来（例如「只更新路税」） */
 export interface FOpt { v: string; l: string; always?: boolean }
@@ -40,7 +40,7 @@ export function useListFilter<T>(id: string, sorter: Sorter<T>, groups: FGroup<T
   const [sel, setSel] = useState<Sel>(() => clean(read(id) ?? mineF));
   // 员工资料可能比第一次画面晚到：这次还没自己选过，就用存好的默认
   const mineKey = key(mineF);
-  useEffect(() => { if (read(id) === undefined && mineKey !== '[]') { setSel(mineF); onChange?.(mineF); } }, [mineKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (read(id) === undefined && mineKey !== '[]' && key(sel) !== mineKey) { setSel(mineF); onChange?.(mineF); } }, [mineKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState(false);
 
   const put = (s: Sel) => { const c = clean(s); setSel(c); write(id, c); onChange?.(c); };
@@ -101,7 +101,9 @@ export function useListFilter<T>(id: string, sorter: Sorter<T>, groups: FGroup<T
     </div>
   ) : null;
 
-  return { sel, setGroup, filter, apply, button, chips, count };
+  /** 只拿掉条件，排序照旧（空白时的「清除筛选」用） */
+  const clear = () => put({});
+  return { sel, setGroup, filter, apply, button, chips, count, clear, filtered: active.length > 0 };
 }
 
 function FilterPanel<T>({ groups, sorter, base, live, pass, toggle, onClear, canSave, isDefault, onSave, onClose }: {
@@ -137,7 +139,7 @@ function FilterPanel<T>({ groups, sorter, base, live, pass, toggle, onClear, can
           <div className="fdir" role="radiogroup" aria-label="排序方向">
             {(['asc', 'desc'] as const).map((d) => (
               <button key={d} type="button" role="radio" aria-checked={st.dir === d} className={st.dir === d ? 'on' : ''} onClick={() => sorter.set({ ...st, dir: d })}>
-                <Icon name={d === 'asc' ? 'up' : 'down'} size={14} stroke={2.4} /><span>{d === 'asc' ? '由小到大' : '由大到小'}</span>
+                <Icon name={d === 'asc' ? 'up' : 'down'} size={14} stroke={2.4} /><span>{dirLabel(sorter.opts.find((o) => o.k === st.k), d)}</span>
               </button>
             ))}
           </div>

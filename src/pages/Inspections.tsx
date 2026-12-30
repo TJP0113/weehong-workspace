@@ -332,7 +332,7 @@ export default function Inspections() {
       test: (x, v) => (v === 'only-roadtax' ? onlyRoadtax(x) : stageKey(x) === v) },
   ], (sel) => { if (sel.stage?.includes('only-roadtax')) setTab(null); reset(); });
   const visible = lf.apply(list);
-  const { shown, pager, more, reset } = usePaged(visible, 10, '辆');
+  const { shown, pager, more, reset } = usePaged(visible, 'insp.page');
   // 导出：栏位跟着分页走（待预约要顾客想要的日期；预约后要验车日期、地点、编号）
   const tabName: Record<string, string> = { today: '今天验车', notify: '待通知', book: '待预约', booked: '已预约', service: '维修保养', inspect: '验车', renew: '保险 / 路税', retest: '需复验' };
   const exportTitle = `验车名单 · ${tab ? tabName[tab] || '' : '全部'}`;

@@ -38,8 +38,7 @@ export default function Worksheets() {
     { k: 'who', l: '维修员', opts: [...mech, { v: '-', l: '未派工' }], test: (w, v) => (v === '-' ? !assigneesOf(w).length : assigneesOf(w).includes(v)) },
     { k: 'flag', l: '标记', opts: [{ v: 'urgent', l: '紧急' }, { v: 'parts', l: '有零件待料' }], test: (w, v) => (v === 'urgent' ? !!w.urgent : !!w.waitingParts) },
   ], () => reset());
-  const { shown, pager, more: moreBtn, reset } = usePaged(lf.apply(ordered), 10, '张');
-  const month = today().slice(0, 7);
+  const { shown, pager, more: moreBtn, reset } = usePaged(lf.apply(ordered), 'ws.page');
   const o = openRows || [];
   return (
     <>

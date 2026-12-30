@@ -68,7 +68,7 @@ export default function Rentals() {
   const of = useListFilter<RentalOrder>('rent-orders', oSort, []);
   const tab = (mf.sel.status || []).length === 1 ? mf.sel.status[0] : '';
   const setTab = (v: string) => mf.setGroup('status', v ? [v] : []);
-  const { shown, pager, more, reset } = usePaged(mf.apply(list), 10, '台');
+  const { shown, pager, more, reset } = usePaged(mf.apply(list), 'rent.page');
   return (
     <>
       <PageHero label="机械租赁"

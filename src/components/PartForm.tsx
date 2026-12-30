@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { searchWords } from '../lib/searchWords';
 import { useApp } from '../lib/app';
+import { friendlyError } from '../lib/friendlyError';
 import { store } from '../lib/store';
 import type { Part } from '../lib/types';
 import { now } from '../lib/utils';
@@ -53,7 +54,7 @@ export function PartForm({ part, initialName = '', onClose, onSaved }: { part?: 
       toast(part ? `已修改 ${saved.name}` : `已新增零件 ${saved.name}`);
       onSaved?.(saved);
       onClose();
-    } catch (e: any) { setErr(e.message); }
+    } catch (e) { setErr(friendlyError(e)); }
     setBusy(false);
   };
   return (
@@ -78,7 +79,7 @@ export function PartForm({ part, initialName = '', onClose, onSaved }: { part?: 
         </div>
       </div>
       {err && <span className="small" style={{ color: 'var(--red-ink)' }}>{err}</span>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="dlgfoot">
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
         <button className="btn" type="button" disabled={busy || !(f.name || '').trim()} onClick={save}>{busy ? '保存中…' : part ? '保存' : '新增零件'}</button>
       </div>

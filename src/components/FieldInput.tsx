@@ -2,7 +2,7 @@ import type { FieldDef } from '../lib/types';
 import { CustomerInput } from './CustomerInput';
 import { DateInput } from './DateInput';
 
-export function FieldInput({ f, value, onChange, disabled }: { f: FieldDef; value: string; onChange: (v: string) => void; disabled?: boolean }) {
+export function FieldInput({ f, value, onChange, disabled, onBlur }: { f: FieldDef; value: string; onChange: (v: string) => void; disabled?: boolean; onBlur?: () => void }) {
   const id = `f-${f.id}`;
   return (
     <div className="field">
@@ -22,7 +22,7 @@ export function FieldInput({ f, value, onChange, disabled }: { f: FieldDef; valu
         <>
           <input id={id} className="input" disabled={disabled}
             type="text" inputMode={f.type === 'number' ? 'numeric' : undefined}
-            value={value} onChange={(e) => onChange(e.target.value)} />
+            value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />
         </>
       )}
     </div>

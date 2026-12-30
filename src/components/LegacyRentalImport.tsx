@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { machineId } from '../lib/acImport';
 import { useApp } from '../lib/app';
+import { friendlyError } from '../lib/friendlyError';
 import { readBook } from '../lib/fleet';
 import { parseLegacy, type LegacyResult } from '../lib/legacyRental';
 import { store } from '../lib/store';
@@ -32,7 +33,7 @@ export function LegacyRentalImport({ machines, onClose }: { machines: Machine[];
       const r = parseLegacy(await readBook(f));
       if (!r.machines.length) throw new Error('找不到「WEE HONG」或「ALL」工作表，请确认是公司的租赁 Excel');
       setRes(r);
-    } catch (e: any) { setErr(e.message || '读不到这个文件'); }
+    } catch (e) { setErr(friendlyError(e, '读不到这个文件')); }
     setBusy('');
   };
 
@@ -75,7 +76,7 @@ export function LegacyRentalImport({ machines, onClose }: { machines: Machine[];
       await store.set('settings/imports', { legacyRental: { at: t, by: staff!.name, file, total: res.machines.length, rented: rented.length, issues: res.issues.length } }, true);
       toast(`已导入 ${res.machines.length} 台机械，其中 ${rented.length} 台出租中`);
       onClose();
-    } catch (e: any) { toast(`导入失败：${e.message}`); }
+    } catch (e) { toast(friendlyError(e, '没有导入完成，请再试一次'), undefined, 'error'); }
     setBusy('');
   };
 
@@ -86,7 +87,7 @@ export function LegacyRentalImport({ machines, onClose }: { machines: Machine[];
       <div className="chips">
         <button className="btn ghost" type="button" disabled={!!busy} onClick={() => ref.current?.click()}><Icon name="folder" />{file ? '换一个文件' : '选择 Excel 文件'}</button>
         {file && <span className="small">{file}</span>}
-        <input ref={ref} type="file" accept=".xlsx" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+        <input ref={ref} type="file" data-nodirty accept=".xlsx" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
       </div>
       {busy && <span className="small">{busy}</span>}
       {err && <span className="small" style={{ color: 'var(--red-ink)' }}>{err}</span>}
@@ -126,7 +127,7 @@ export function LegacyRentalImport({ machines, onClose }: { machines: Machine[];
           )}
         </div>
       </>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="dlgfoot">
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
         <button className="btn" type="button" disabled={!!busy || !res?.machines.length} onClick={save}>{res ? `导入 ${res.machines.length} 台` : '导入'}</button>
       </div>

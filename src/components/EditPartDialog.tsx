@@ -2,6 +2,7 @@
    只存有改动的栏位，变更记录写清楚改了什么（例如「AIR FILTER 数量 1 → 2PC」）。 */
 import { useState } from 'react';
 import { Modal, useUi } from './ui';
+import { friendlyError } from '../lib/friendlyError';
 import { store } from '../lib/store';
 import { logChange } from '../lib/actions';
 import type { Staff, WsPart } from '../lib/types';
@@ -30,7 +31,7 @@ export function EditPartDialog({ wsId, p, staff, onClose }: { wsId: string; p: W
       await logChange(wsId, staff, `修改零件 ${p.name}：${what}`);
       toast('已保存零件');
       onClose();
-    } catch (e: any) { toast(`保存失败：${e.message}`); setBusy(false); }
+    } catch (e) { toast(friendlyError(e), undefined, 'error'); setBusy(false); }
   };
 
   return (
@@ -46,9 +47,9 @@ export function EditPartDialog({ wsId, p, staff, onClose }: { wsId: string; p: W
       </div>
       <div className="field"><label htmlFor="ep-note">型号 / 序号 · 备注（选填）</label><input id="ep-note" className="input" value={f.note} onChange={(e) => set('note', e.target.value)} /></div>
       {err && <span className="small" role="alert" style={{ color: 'var(--red-ink)' }}>{err}</span>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="dlgfoot">
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
-        <button className="btn" type="button" disabled={busy} onClick={save}>保存</button>
+        <button className="btn" type="button" disabled={busy} onClick={save}>{busy ? '保存中…' : '保存'}</button>
       </div>
     </Modal>
   );

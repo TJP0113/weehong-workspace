@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { wsTypesLabel, type Worksheet } from '../lib/types';
 import { daysSince, fmtDate, statusOf, inShopDays } from '../lib/utils';
+import { useBackState } from '../lib/useBackState';
 import { Icon } from './Icon';
 import { getPrefs } from '../lib/prefs';
 import { useSlider } from './motion';
@@ -143,9 +144,10 @@ function scrollToList(from: HTMLElement | null) {
 }
 
 /** 分页：电脑页码在上方工具列（pager），手机放在列表底部（more）；一页 PAGE_SIZE 行 */
-export function usePaged<T>(list: T[], _per = PAGE_SIZE, _unit = '项') {
+/** key：同一页面有几个列表时要不同。页码记在浏览记录里，打开一笔再返回还在同一页 */
+export function usePaged<T>(list: T[], key = 'page') {
   const phone = useIsPhone();
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useBackState(key, 0);
   const per = PAGE_SIZE;
   const pages = Math.max(1, Math.ceil(list.length / per));
   const pg = Math.min(page, pages - 1);
@@ -165,6 +167,17 @@ export function Pager({ page, pages, onChange, bottom }: { page: number; pages: 
       {!bottom && <button className="dbtn" type="button" aria-label="上一页" disabled={page === 0} onClick={(e) => go(page - 1, e)}><Icon name="left" /></button>}
       <button className="dbtn" type="button" aria-label="下一页" disabled={page >= pages - 1} onClick={(e) => go(page + 1, e)}><Icon name="right" /></button>
     </nav>
+  );
+}
+
+/** 列表没有结果：说明原因；有搜索字或筛选时给「清除搜索和筛选」 */
+export function NoMatch({ text, q, filtered, onClear, children }: { text: ReactNode; q?: string; filtered?: boolean; onClear?: () => void; children?: ReactNode }) {
+  const what = q && filtered ? '清除搜索和筛选' : q ? '清除搜索' : filtered ? '清除筛选' : '';
+  return (
+    <div className="nomatch">
+      <p className="kd">{text}</p>
+      {(what && onClear) || children ? <div className="chips">{what && onClear && <button className="dbtn wide" type="button" onClick={onClear}>{what}</button>}{children}</div> : null}
+    </div>
   );
 }
 

@@ -4,6 +4,7 @@ import { searchWords } from '../lib/searchWords';
 import { COLS, guessHeader, looksLikeMachine, parseRows, safeId, machineId, type ImportKind, type Parsed } from '../lib/acImport';
 import { readSheet } from '../lib/fleet';
 import { useApp } from '../lib/app';
+import { friendlyError } from '../lib/friendlyError';
 import { store, useDoc } from '../lib/store';
 import type { Customer, Machine } from '../lib/types';
 import { now } from '../lib/utils';
@@ -51,7 +52,7 @@ export function AcImportDialog({ kind, machines, onClose }: { kind: ImportKind; 
         }
         setKnown(found);
       }
-    } catch (e: any) { setErr(e.message || '读不到这个文件'); setRows(null); }
+    } catch (e) { setErr(friendlyError(e, '读不到这个文件')); setRows(null); }
     setBusy('');
   };
 
@@ -183,7 +184,7 @@ export function AcImportDialog({ kind, machines, onClose }: { kind: ImportKind; 
           )}
         </>}
       </>}
-      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+      <div className="dlgfoot">
         <button className="btn ghost" type="button" onClick={onClose}>取消</button>
         <button className="btn" type="button" disabled={!!busy || missing.length > 0 || !todo.length} onClick={save}>{todo.length ? `导入 ${todo.length} 项` : '没有要导入的'}</button>
       </div>
@@ -272,7 +273,7 @@ export function ImportUndoButton({ kind }: { kind: ImportKind }) {
       if (u.addedState) await store.set('settings/imports', { legacyRental: null }, true);
       await store.remove(`settings/importUndo-${kind}`);
       toast(`已撤回：删除 ${removed} 项${what}，改回 ${restored} 项${kept ? `，${kept} 项之后有改动，保留` : ''}`);
-    } catch (e: any) { toast(`撤回失败：${e.message}`); }
+    } catch (e) { toast(friendlyError(e, '没有撤回完成，请再试一次'), undefined, 'error'); }
     setBusy(false);
   };
   return <button className="btn ghost" type="button" disabled={busy} onClick={run}><Icon name="undo" />{busy ? '撤回中…' : '撤回上次导入'}</button>;

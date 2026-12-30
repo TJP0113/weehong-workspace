@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { useReadErrors } from '../lib/store';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { friendlyError } from '../lib/friendlyError';
+import { useOverlay } from '../lib/overlays';
 import { Sheet } from './Sheet';
 import type { SortState } from '../lib/useSort';
 import type { StatusDef, Tone } from '../lib/types';
@@ -134,7 +135,7 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
 }
 
 /* ---------- dialogs + toasts ---------- */
-interface ConfirmOpts { title: string; body?: ReactNode; ok?: string; danger?: boolean }
+interface ConfirmOpts { title: string; body?: ReactNode; ok?: string; cancel?: string; danger?: boolean }
 interface Toast { id: number; text: string; undo?: () => void; tone: 'ok' | 'error' | 'info' }
 interface UiCtx {
   toast: (text: string, undo?: () => void, tone?: 'ok' | 'error' | 'info') => void;
@@ -182,9 +183,10 @@ export function UiProvider({ children }: { children: ReactNode }) {
       {dlg && (
         <Modal title={dlg.title} onClose={() => close(false)}>
           {dlg.body && <div className="muted" style={{ lineHeight: 1.6 }}>{dlg.body}</div>}
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-            <button className="btn ghost" type="button" onClick={() => close(false)}>取消</button>
-            <button className={`btn ${dlg.danger ? 'danger' : ''}`} type="button" onClick={() => close(true)} autoFocus>{dlg.ok || '确认'}</button>
+          {/* 删除之类不能随手按错的：一打开先选中「取消」，按 Enter 不会直接删 */}
+          <div className="dlgfoot">
+            <button className="btn ghost" type="button" onClick={() => close(false)} autoFocus={!!dlg.danger}>{dlg.cancel || '取消'}</button>
+            <button className={`btn ${dlg.danger ? 'danger' : ''}`} type="button" onClick={() => close(true)} autoFocus={!dlg.danger}>{dlg.ok || '确认'}</button>
           </div>
         </Modal>
       )}
@@ -192,11 +194,62 @@ export function UiProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function Modal({ title, sub, onClose, children, wide }: { title: string; sub?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+/** 会保存资料的按钮：按下后锁住，直到做完（连按两下不会做两次）；失败时说明原因并可以再按。
+    busyText 是进行中的文字，null = 不换字（例如按下后先跳出确认框的按钮）。 */
+export function ActButton({ onClick, disabled, children, busyText = '保存中…', ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & { onClick: () => unknown; busyText?: string | null }) {
+  const { toast } = useUi();
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    if (lock.current) return;
+    lock.current = true;
+    try {
+      const r = onClick();
+      if (r && typeof (r as Promise<unknown>).then === 'function') { setBusy(true); await r; }
+    } catch (e) { toast(friendlyError(e), undefined, 'error'); } finally { lock.current = false; setBusy(false); }
+  };
+  return <button type="button" {...rest} disabled={disabled || busy} aria-busy={busy || undefined} onClick={run}>{busy && busyText ? busyText : children}</button>;
+}
+
+/** 按钮还不能按的原因：写在按钮旁边，不用猜 */
+export const Missing = ({ list }: { list: string[] }) => <span className="missing" role="status">还没填：{list.map((x, i) => <span key={x}>{i > 0 && '、'}<span>{x}</span></span>)}</span>;
+
+/** guard：有填过内容时，点外面、按 ×、Esc 或返回键会先问要不要放弃（「取消」按钮直接关）。
+    里面的栏位本来就会马上保存的弹窗传 guard={false}；只是搜索用的输入框加 data-nodirty。 */
+export function Modal({ title, sub, onClose, children, wide, guard = true, changed = false, locked = false }: {
+  title: string; sub?: string; onClose: () => void; children: ReactNode; wide?: boolean;
+  /** false = 里面的改动会马上保存，关掉时不用问 */
+  guard?: boolean;
+  /** 不是打字、而是按按钮改的内容（例如删掉一个单位）也算还没保存 */
+  changed?: boolean;
+  /** 正在处理，暂时不能关 */
+  locked?: boolean;
+}) {
   // rendered on <body> so a dialog opened from inside a glass card is not trapped by the card's blur layer
+  const { confirm } = useUi();
   const ov = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  const box = useRef<HTMLDivElement>(null);
+  const dirty = useRef(false);
+  const asking = useRef(false);
+  const touched = (e: { target: EventTarget }) => {
+    const t = e.target as HTMLElement;
+    if (guard && box.current?.contains(t) && !t.closest('[data-nodirty]') && (t as HTMLInputElement).type !== 'search') dirty.current = true;
+  };
+  // 用按钮选的（服务、维修员、图片…）也算填过
+  const picked = (e: { target: EventTarget }) => { if ((e.target as HTMLElement).closest('[aria-pressed], [aria-checked]')) touched(e); };
+  /** 可以关就关；有填过的先问 */
+  const tryClose = (): boolean => {
+    if (locked) return false;
+    if (!guard || !(dirty.current || changed)) { onClose(); return true; }
+    if (!asking.current) {
+      asking.current = true;
+      void confirm({ title: '放弃刚才填的内容？', body: '这些内容还没有保存，关掉后不会保留。', ok: '放弃', cancel: '继续填写', danger: true }).then((ok) => { asking.current = false; if (ok) onClose(); });
+    }
+    return false;
+  };
+  const closeRef = useRef(tryClose);
+  closeRef.current = tryClose;
+  useOverlay(box, () => closeRef.current());
   useEffect(() => {
     // Esc closes the top-most dialog only
     const k = (e: KeyboardEvent) => {
@@ -208,11 +261,11 @@ export function Modal({ title, sub, onClose, children, wide }: { title: string; 
     return () => window.removeEventListener('keydown', k, true);
   }, []);
   return createPortal(
-    <div ref={ov} className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`dialog ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={ov} className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) tryClose(); }}>
+      <div ref={box} className={`dialog ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onInput={touched} onChange={touched} onClick={picked}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
           <div className="col" style={{ gap: 4 }}><h2>{title}</h2>{sub && <span className="k">{sub}</span>}</div>
-          <button className="iconbtn" type="button" aria-label="关闭" onClick={onClose}><Icon name="x" /></button>
+          <button className="iconbtn" type="button" aria-label="关闭" onClick={tryClose}><Icon name="x" /></button>
         </div>
         {children}
       </div>

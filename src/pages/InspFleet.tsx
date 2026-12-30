@@ -96,7 +96,7 @@ export function FleetView({ insp, switcher }: { insp: Inspection[]; switcher: JS
   const inRange = (c: FleetCar) => !range || (c.expiry >= range[0] && c.expiry < range[1]);
   const list = (f === 'due' ? due : f === 'flow' ? all.filter((c) => activeOf(c)) : all).filter((c) => inRange(c) && ((f === 'all' && !range) || includesAny([c.plate, c.customer, c.phone, c.model], q)));
   const sortedList = lf.apply(list);
-  const { shown: paged, pager, more: moreBtn, reset: resetPaged } = usePaged(sortedList, 10, '辆');
+  const { shown: paged, pager, more: moreBtn, reset: resetPaged } = usePaged(sortedList, 'fleet.page');
   const reset = () => { resetPaged(); setMore(1); };
   // 换排序方式或方向（下拉、箭头、表头都算）就回到第一页
   useEffect(() => { reset(); }, [sorter.sort?.k, sorter.sort?.dir]); // eslint-disable-line react-hooks/exhaustive-deps
