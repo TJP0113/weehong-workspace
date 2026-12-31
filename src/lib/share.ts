@@ -3,6 +3,24 @@ import { copyText } from '../components/CopyBtn';
 
 export type ShareResult = 'shared' | 'copied' | 'cancelled' | 'failed';
 
+/** 把做好的文件交给使用者：手机开分享画面（可存到「文件」或传 WhatsApp），不支持就直接下载。
+    「again」＝手机要求再按一次才肯开分享画面（做文件花了太久）。 */
+export async function shareFile(file: File): Promise<'shared' | 'saved' | 'cancelled' | 'again'> {
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  if (nav.share && nav.canShare?.({ files: [file] })) {
+    try { await nav.share({ files: [file] }); return 'shared'; } catch (e) {
+      const n = (e as Error)?.name;
+      if (n === 'AbortError') return 'cancelled';
+      if (n === 'NotAllowedError') return 'again';
+    }
+  }
+  const url = URL.createObjectURL(file), a = document.createElement('a');
+  a.href = url; a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return 'saved';
+}
+
 export async function shareOut(o: { title: string; text: string; url?: string; file?: File | null }): Promise<ShareResult> {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   try {

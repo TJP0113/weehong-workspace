@@ -2089,5 +2089,10 @@
   "原本的司机": ["Previous driver", "Pemandu asal"],
   "保养已过期（第 1 天，之后每 7 天）": ["Service overdue (day 1, then every 7 days)", "Servis lewat (hari 1, kemudian setiap 7 hari)"],
   "租期已过期（第 1 天，之后每 7 天）": ["Rental overdue (day 1, then every 7 days)", "Sewaan lewat (hari 1, kemudian setiap 7 hari)"],
-  "换上的机械": ["Replacement machine", "Mesin gantian"]
+  "换上的机械": ["Replacement machine", "Mesin gantian"],
+  "正在做 PDF…": ["Making the PDF…", "Sedang membuat PDF…"],
+  "PDF（保存 / 分享）": ["PDF (save / share)", "PDF (simpan / kongsi)"],
+  "PDF 做好了": ["PDF ready", "PDF sudah siap"],
+  "可以存到手机，或直接传给别人。": ["Save it to your phone or send it to someone.", "Simpan ke telefon atau hantar kepada orang lain."],
+  "保存 / 分享": ["Save / share", "Simpan / kongsi"]
 }
