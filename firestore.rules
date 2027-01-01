@@ -28,6 +28,10 @@ service cloud.firestore {
       // 自己只能更新登录时间、通知偏好和自己的默认排序；其余由有「人员与角色」权限的人改
       allow update: if can('users.edit', ['admin']) || (staff() && id == email() && only(['lastLogin', 'notify', 'sortDefaults']))
         || (active() && id == email() && only(['lastLogin']));
+      // 验车注意名单：每个人自己的，别人（包括管理员）读不到也改不了
+      match /marks/{mark} {
+        allow read, write: if staff() && id == email();
+      }
     }
     match /settings/{id} {
       // 维护模式的开关每个员工都要读得到，才知道要显示维护页面

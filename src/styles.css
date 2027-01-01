@@ -716,6 +716,18 @@ button.dkcard { font: inherit; text-align: left; width: 100%; cursor: pointer; }
 .xrow:not(.xhead):active { transform: scale(0.995); }
 .xrow:focus-visible { outline: 2px solid #D2F45C; outline-offset: 2px; }
 .xrow.xhead { background: transparent; border: 0; min-height: 0; padding: 0 14px 2px; color: rgba(241, 244, 249, 0.55); font-size: 0.8rem; font-weight: 600; cursor: default; }
+/* 每行最左边的小按钮（打星）：叠在行上面，和整行分开按 */
+.xlead { position: relative; }
+.xlead > .markstar { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); }
+.haslead .xrow { padding-left: 46px !important; }
+.markstar { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: inline-grid; place-items: center; background: transparent; color: rgba(241, 244, 249, 0.45); cursor: pointer; transition: color 0.18s ease, background-color 0.18s ease; }
+.markstar:hover { color: #D2F45C; background: rgba(255, 255, 255, 0.08); }
+.markstar.on { color: #D2F45C; }
+.markstar:focus-visible { outline: 2px solid #D2F45C; outline-offset: -2px; }
+.markstar.chip { background: #0B1A30; color: rgba(241, 244, 249, 0.75); }
+.markstar.chip.on { color: #D2F45C; }
+.marknote { display: block; margin-top: 2px; font-size: 0.8rem; font-weight: 400; color: #E3F59A; overflow: hidden; text-overflow: ellipsis; }
+.gchip.marktext { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 .xrow.late { border-color: rgba(255, 138, 143, 0.45); }
 .xrow.warn { border-color: rgba(255, 196, 92, 0.45); }
 .xrow.dim { opacity: 0.6; }
@@ -753,6 +765,7 @@ button.dkcard { font: inherit; text-align: left; width: 100%; cursor: pointer; }
 @media (max-width: 1000px) { /* one row per item folds into two lines up to small-laptop width; a tablet is too narrow for all the columns */
   .xrow.xhead { display: none; }
   .xrow:not(.xhead) { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 4px; padding: 10px 12px; }
+  .xlead > .markstar { top: 2px; transform: none; }
   .xrow > .xc.m-main { order: 1; flex: 1 1 0; font-weight: 600; }
   .xrow > .xc.m-main:first-child:has(.dplate) { flex: none; }
   .xrow > .xc.m-side { order: 2; flex: none; text-align: right; }

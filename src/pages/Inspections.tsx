@@ -28,7 +28,8 @@ import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPh
 import { CustomerInput } from '../components/CustomerInput';
 import { FleetView } from './InspFleet';
 import { dueCars } from '../lib/fleet';
-import type { Customer, Inspection, InspBilling, InspFile, InspService, InspStage, Tone, Worksheet } from '../lib/types';
+import { MarkStar, useInspMarks } from '../components/InspMark';
+import type { Customer, InspMark, Inspection, InspBilling, InspFile, InspService, InspStage, Tone, Worksheet } from '../lib/types';
 import { daysBetween, fmtDate, fmtMD, includesAny, now, oneDot, statusOf, today } from '../lib/utils';
 
 /** Kept for older screens (search). */
@@ -325,7 +326,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   );
 }
 
-type Tab = 'today' | 'notify' | 'book' | 'booked' | 'service' | 'inspect' | 'after' | 'renew' | 'retest' | 'done';
+type Tab = 'mark' | 'today' | 'notify' | 'book' | 'booked' | 'service' | 'inspect' | 'after' | 'renew' | 'retest' | 'done';
 
 export default function Inspections() {
   const { can } = useApp();
@@ -346,7 +347,9 @@ export default function Inspections() {
   // finished vehicles stay on the list for 3 days only
   const doneAt = (x: Inspection) => x.invoicedAt || x.handedAt || x.createdAt;
   const all = (rows || []).filter((x) => stageOf(x) !== 'done' || Date.now() - new Date(doneAt(x)).getTime() <= DONE_DAYS * 864e5);
+  const { on: canMark, marks } = useInspMarks(); // 自己的注意名单
   const inTab = (x: Inspection, k: Tab) => {
+    if (k === 'mark') return marks.has(x.id);
     const s = stageOf(x);
     if (k === 'today') return x.date === t0 && ['service', 'inspect'].includes(s);
     // 已预定: an inspection date is booked and there is no result yet (waiting for the car, servicing, or at the test)
@@ -375,6 +378,7 @@ export default function Inspections() {
     { k: 'customer', l: '顾客', v: (x) => x.customer },
     { k: 'stage', l: '阶段', v: (x) => stageIdx(stageOf(x)) },
     { k: 'created', l: '登记日期', v: (x) => x.createdAt, dir: 'desc' },
+    ...(canMark ? [{ k: 'mark', l: '注意名单排前面', v: (x: Inspection) => (marks.has(x.id) ? '0' : ''), noDir: true }] : []),
   ]);
   // 阶段：分页标签里一个标签可能包含几个阶段（例如「验车」= 验车、保险路税、待开单），面板可以再细分；也可以看已完成、已取消
   const lf = useListFilter<Inspection>('inspections', sorter, [
@@ -384,7 +388,7 @@ export default function Inspections() {
   const visible = lf.apply(list);
   const { shown, pager, more, reset } = usePaged(visible, 'insp.page');
   // 导出：栏位跟着分页走（待预约要顾客想要的日期；预约后要验车日期、地点、编号）
-  const tabName: Record<string, string> = { today: '今天验车', notify: '待通知', book: '待预约', booked: '已预约', service: '维修保养', inspect: '验车', renew: '保险 / 路税', retest: '需复验' };
+  const tabName: Record<string, string> = { mark: '注意名单', today: '今天验车', notify: '待通知', book: '待预约', booked: '已预约', service: '维修保养', inspect: '验车', renew: '保险 / 路税', retest: '需复验' };
   // 「待预约」只导出顾客已经给了日期、要去 PUSPAKOM 预约的；还在等顾客日期的不导出
   const toBook = tab === 'book';
   const exportRows = toBook ? visible.filter((x) => x.wantDate) : visible;
@@ -435,6 +439,7 @@ export default function Inspections() {
         {switcher}
         <DSeg value={(tab || '') as Tab} onChange={(k) => { if (k) pick(k); else { setTab(null); reset(); } }} label="验车阶段" tabs={[
           { k: '' as Tab, l: '全部', n: all.length },
+          ...(canMark ? [{ k: 'mark' as Tab, l: '注意名单', n: n('mark'), icon: 'star' }] : []),
           ...(n('notify') ? [{ k: 'notify' as Tab, l: '待通知', n: n('notify') }] : []), { k: 'book', l: '待预约', n: n('book') }, { k: 'booked', l: '已预约', n: n('booked') },
           { k: 'service', l: '维修保养', n: n('service') }, { k: 'inspect', l: '验车', n: n('inspect') },
           ...(n('renew') || tab === 'renew' ? [{ k: 'renew' as Tab, l: '保险 / 路税', n: n('renew') }] : []),
@@ -448,10 +453,10 @@ export default function Inspections() {
         {pager}
         {lf.chips}
       </>}>
-        {!rows || !wss ? <Loading /> : shown.length === 0 ? <NoMatch q={q.trim()} filtered={lf.filtered} text={q.trim() || lf.filtered || tab ? '没有符合的车辆' : '没有进行中的验车'} onClear={() => { setQ(''); lf.clear(); reset(); }}>
+        {!rows || !wss ? <Loading /> : shown.length === 0 ? <NoMatch q={q.trim()} filtered={lf.filtered} text={tab === 'mark' && !q.trim() && !lf.filtered ? '注意名单还是空的：按车牌左边的星星加进来' : q.trim() || lf.filtered || tab ? '没有符合的车辆' : '没有进行中的验车'} onClear={() => { setQ(''); lf.clear(); reset(); }}>
             {tab && !q.trim() && !lf.filtered && <button className="dbtn wide" type="button" onClick={() => { setTab(null); reset(); }}>看全部车辆</button>}
           </NoMatch> : (
-          <><InspRows rows={shown} wsOf={wsOf} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} />{more}</>
+          <><InspRows marks={canMark ? marks : undefined} rows={shown} wsOf={wsOf} sort={sorter.sort} onSort={(k) => { sorter.choose(k); reset(); }} />{more}</>
         )}
       </DarkZone>}
       {add && <AddInspection rows={rows || []} onClose={() => setAdd(false)} />}
@@ -768,7 +773,7 @@ function inspInfo(i: Inspection, w: Worksheet | undefined, statuses: ReturnType<
   return { s, idx, left, red, when, meta, tone, ro };
 }
 
-function InspRows({ rows, wsOf, sort, onSort }: { rows: Inspection[]; wsOf: (i: Inspection) => Worksheet | undefined; sort?: SortState | null; onSort?: (k: string) => void }) {
+function InspRows({ marks, rows, wsOf, sort, onSort }: { marks?: Map<string, InspMark>; rows: Inspection[]; wsOf: (i: Inspection) => Worksheet | undefined; sort?: SortState | null; onSort?: (k: string) => void }) {
   const { statuses } = useApp();
   const [sel, setSel] = useState<string | null>(null);
   const cur = rows.find((i) => i.id === sel);
@@ -777,12 +782,12 @@ function InspRows({ rows, wsOf, sort, onSort }: { rows: Inspection[]; wsOf: (i: 
   const at = (i: Inspection) => stepsOf(i).findIndex((x) => x.k === stageOf(i));
   return (
     <>
-      <Rows rows={rows} label="验车车辆" onOpen={(i) => setSel(i.id)} sort={sort} onSort={onSort}
+      <Rows rows={rows} lead={marks ? (i) => <MarkStar i={i} mark={marks.get(i.id)} /> : undefined} label="验车车辆" onOpen={(i) => setSel(i.id)} sort={sort} onSort={onSort}
         tone={(i) => (needsRetest(i) ? 'late' : '')}
         rowLabel={(i) => `${i.plate} ${i.customer}，查看验车流程`}
         cols={[
           { h: '车牌', w: '112px', m: 'main', sk: 'plate', c: (i) => <span className="dplate">{i.plate}</span> },
-          { h: '顾客', w: 'minmax(130px, 1.1fr)', m: 'main', cls: 'b', sk: 'customer', c: (i) => i.customer || '—' },
+          { h: '顾客', w: 'minmax(130px, 1.1fr)', m: 'main', cls: 'b', sk: 'customer', c: (i) => <>{i.customer || '—'}{marks?.get(i.id)?.note && <span className="marknote notranslate">{marks.get(i.id)!.note}</span>}</> },
           { h: '阶段', w: 'minmax(170px, 1.4fr)', sk: 'stage', c: (i) => { const f = inspInfo(i, wsOf(i), statuses); return <Dot tone={f.tone}>{stageLabel(i)}{(i.attempt || 1) > 1 ? ` · 第 ${i.attempt} 次` : ''}</Dot>; } },
           { h: '日期', w: 'minmax(190px, 1.4fr)', cls: 'k', sk: 'date', c: (i) => inspInfo(i, wsOf(i), statuses).when || '—' },
           { h: '进度', w: 'minmax(150px, 1.2fr)', m: 'none', cls: 'k', c: (i) => inspInfo(i, wsOf(i), statuses).meta },
@@ -802,6 +807,7 @@ function InspRows({ rows, wsOf, sort, onSort }: { rows: Inspection[]; wsOf: (i: 
             foot={<><InspActions i={cur} ws={w} /><Link className="btn ghost" to={`/inspections/${cur.id}`}>流程详情</Link></>}>
             <Steps labels={stepsOf(cur).map((x) => x.short)} cur={f.s === 'done' ? stepsOf(cur).length : at(cur)} red={f.red} />
             <div>
+              {marks?.get(cur.id)?.note && <SheetRow k="要注意"><span className="notranslate">{marks.get(cur.id)!.note}</span></SheetRow>}
               {cur.services && <SheetRow k="登记的服务">{serviceNames(cur)}</SheetRow>}
               {f.ro ? <SheetRow k="登记日期">{fmtDate(cur.createdAt.slice(0, 10))}</SheetRow> : <>
               <SheetRow k="到期日">{cur.expiry ? `${fmtDate(cur.expiry)}${f.left !== null ? (f.left < 0 ? ` · 已过期 ${-f.left} 天` : ` · 还有 ${f.left} 天`) : ''}` : '—'}</SheetRow>

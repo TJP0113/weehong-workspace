@@ -20,7 +20,7 @@ export interface Col<T> {
   sk?: string;
 }
 
-export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone, rowLabel, sort, onSort, resetKey = '' }: {
+export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone, rowLabel, sort, onSort, resetKey = '', lead }: {
   rows: T[];
   cols: Col<T>[];
   onOpen: (r: T) => void;
@@ -34,6 +34,8 @@ export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone
   onSort?: (k: string) => void;
   /** 搜索字、筛选、分页标签：一改就回到第一页 */
   resetKey?: string;
+  /** 每一行最左边的小按钮（例如打星）；和整行分开按 */
+  lead?: (r: T) => ReactNode;
 }) {
   const grid = { gridTemplateColumns: `${cols.map((c) => c.w).join(' ')} 20px` };
   // 一页 10 行：超过的在列表底部翻页（页面自己已经分好页的，传进来不会超过 10 行，就不会出现）
@@ -47,7 +49,7 @@ export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone
   const shown = pages > 1 ? rows.slice(pg * PAGE_SIZE, pg * PAGE_SIZE + PAGE_SIZE) : rows;
   return (
     <>
-    <div className="xrows" role="table" aria-label={label}>
+    <div className={`xrows ${lead ? 'haslead' : ''}`} role="table" aria-label={label}>
       <div className="xrow xhead" role="row" style={grid}>
         {cols.map((c, i) => {
           const on = !!sort && !!c.sk && sort.k === c.sk;
@@ -63,13 +65,13 @@ export function Rows<T extends { id: string }>({ rows, cols, onOpen, label, tone
         })}
         <span />
       </div>
-      {shown.map((r) => (
+      {shown.map((r) => { const row = (
         <button key={r.id} type="button" role="row" className={`xrow ${tone?.(r) || ''}`} style={grid} onClick={() => onOpen(r)} aria-label={rowLabel?.(r)}>
           {cols.map((c, i) => <span key={i} role="cell" className={`xc m-${c.m || 'sub'} ${c.cls || ''}`}>{c.c(r)}</span>)}
           <i className="xbr" aria-hidden="true" />
           <span className="xgo" aria-hidden="true"><Icon name="right" size={16} /></span>
         </button>
-      ))}
+      ); return lead ? <div key={r.id} className="xlead" role="presentation">{row}{lead(r)}</div> : row; })}
     </div>
     <Pager page={pg} pages={pages} onChange={setPage} bottom />
     </>
