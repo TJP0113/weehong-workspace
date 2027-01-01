@@ -2089,5 +2089,19 @@
   "原本的司机": ["Previous driver", "Pemandu asal"],
   "保养已过期（第 1 天，之后每 7 天）": ["Service overdue (day 1, then every 7 days)", "Servis lewat (hari 1, kemudian setiap 7 hari)"],
   "租期已过期（第 1 天，之后每 7 天）": ["Rental overdue (day 1, then every 7 days)", "Sewaan lewat (hari 1, kemudian setiap 7 hari)"],
-  "换上的机械": ["Replacement machine", "Mesin gantian"]
+  "换上的机械": ["Replacement machine", "Mesin gantian"],
+  "正在做 PDF…": ["Making the PDF…", "Sedang membuat PDF…"],
+  "PDF（保存 / 分享）": ["PDF (save / share)", "PDF (simpan / kongsi)"],
+  "PDF 做好了": ["PDF ready", "PDF sudah siap"],
+  "可以存到手机，或直接传给别人。": ["Save it to your phone or send it to someone.", "Simpan ke telefon atau hantar kepada orang lain."],
+  "保存 / 分享": ["Save / share", "Simpan / kongsi"],
+  "随时可以选，验车通过后处理": ["Choose any time; handled after the inspection passes", "Pilih bila-bila masa; diurus selepas lulus pemeriksaan"],
+  "已加上：更新保险": ["Added: renew insurance", "Ditambah: perbaharui insurans"],
+  "已加上：更新路税": ["Added: renew road tax", "Ditambah: perbaharui cukai jalan"],
+  "已拿掉：更新保险": ["Removed: renew insurance", "Dibuang: perbaharui insurans"],
+  "已拿掉：更新路税": ["Removed: renew road tax", "Dibuang: perbaharui cukai jalan"],
+  "资料刚刚更新过，请再看一次": ["This record was just updated. Please check again", "Rekod ini baru dikemas kini. Sila semak semula"],
+  "验车名单 · 待 PUSPAKOM 预约": ["Inspection list · To book on PUSPAKOM", "Senarai pemeriksaan · Perlu ditempah di PUSPAKOM"],
+  "只导出待 PUSPAKOM 预约的 {0} 笔（顾客已给日期）": ["Exports only the {0} to book on PUSPAKOM (customer gave a date)", "Eksport hanya {0} yang perlu ditempah di PUSPAKOM (pelanggan sudah beri tarikh)"],
+  "没有待 PUSPAKOM 预约的车（都还在等顾客给日期）": ["Nothing to book on PUSPAKOM yet (still waiting for customers' dates)", "Tiada yang perlu ditempah di PUSPAKOM lagi (masih menunggu tarikh pelanggan)"]
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { inspWords } from '../lib/searchWords';
 import { t } from '../lib/i18n';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -153,6 +153,26 @@ export function useInspectionActions() {
       const label = k === 'insurance' ? '保险' : '路税';
       toast(left ? `${label}已更新` : `${label}已更新，下一步：开单`, () => up(i, { renew: i.renew, stage: 'renew' }));
     },
+    /** 随时加上或拿掉「更新保险 / 更新路税」：验车还没通过只是先选好；通过后才加的，回到更新那一步。
+        不会自动送去 TrustInsure，照旧由员工按「送去 TrustInsure」。 */
+    async pickRenew(i0: Inspection, k: 'insurance' | 'roadtax') {
+      const i = (await store.get<Inspection>(`inspections/${i0.id}`)) || i0; // 用最新的，免得盖掉刚更新好的
+      const was = i.services?.length ? i.services : ['inspection' as const];
+      const passed = ['renew', 'invoice'].includes(stageOf(i));
+      if (stageOf(i) === 'done' || renewLock(i, k)) { toast('资料刚刚更新过，请再看一次', undefined, 'info'); return; }
+      const on = !renewPicked(i, k);
+      const services = SERVICES.map((o) => o.k).filter((o) => (o === k ? on : was.includes(o)));
+      const patch: Partial<Inspection> = { services };
+      if (passed) {
+        const renew = { ...(i.renew || {}) };
+        if (on) renew[k] = 'todo'; else delete renew[k];
+        patch.renew = renew;
+        patch.stage = renew.insurance === 'todo' || renew.roadtax === 'todo' ? 'renew' : 'invoice';
+      }
+      await up(i, patch);
+      const label = k === 'insurance' ? '更新保险' : '更新路税';
+      toast(on ? `已加上：${label}` : `已拿掉：${label}`, () => up(i, { services: was, ...(passed ? { renew: i.renew || {}, stage: stageOf(i) } : {}) }));
+    },
     /** 旧的单、或 TrustInsure 没办成想再送一次 */
     async tiSend(i: Inspection) {
       const q = tiQueue(i.renew);
@@ -174,6 +194,34 @@ export function useInspectionActions() {
       toast(`已开单 ${no}，这次验车完成；下一次到期 ${nextExpiry} 已记在顾客名单`);
     },
   };
+}
+
+/** 有没有选要更新：验车通过前看登记的服务，通过后看实际要更新的项目 */
+const renewPicked = (i: Inspection, k: 'insurance' | 'roadtax') => (['renew', 'invoice'].includes(stageOf(i)) ? !!i.renew?.[k] : !!i.services?.includes(k));
+/** 不能再改的：已经更新好、TrustInsure 正在办的保险、或只更新保险 / 路税时的最后一项（要用「取消更新」） */
+const renewLock = (i: Inspection, k: 'insurance' | 'roadtax') => {
+  if (!['renew', 'invoice'].includes(stageOf(i)) || !i.renew?.[k]) return false;
+  const other = k === 'insurance' ? 'roadtax' : 'insurance';
+  return i.renew[k] === 'done' || (!!i.ti && ['queued', 'sent'].includes(i.ti.state)) || (renewOnly(i) && !i.renew[other]);
+};
+
+/** 「下一步」卡片底部：随时勾选要不要更新保险 / 路税 */
+function RenewPick({ i }: { i: Inspection }) {
+  const act = useInspectionActions();
+  const [busy, setBusy] = useState(false);
+  const id = useId();
+  const passed = ['renew', 'invoice'].includes(stageOf(i));
+  const pick = async (k: 'insurance' | 'roadtax') => { if (busy) return; setBusy(true); try { await act.pickRenew(i, k); } finally { setBusy(false); } };
+  return (
+    <div className="field rnpick">
+      <span className="lbl" id={id}>更新保险 / 路税</span>
+      <div className="svpick" role="group" aria-labelledby={id}>{(['insurance', 'roadtax'] as const).map((k) => {
+        const on = renewPicked(i, k), done = passed && i.renew?.[k] === 'done';
+        return <button key={k} type="button" aria-pressed={on} disabled={renewLock(i, k)} className={`choice ${on ? 'on' : ''}`} onClick={() => pick(k)}><span className="svbox" aria-hidden="true">{on && <Icon name="check" size={13} stroke={3} />}</span>{k === 'insurance' ? (done ? '保险已更新' : '更新保险') : done ? '路税已更新' : '更新路税'}</button>;
+      })}</div>
+      {!passed && <span className="small muted">{i.services?.some((x) => x !== 'inspection') ? '已选要更新，验车通过后处理' : '随时可以选，验车通过后处理'}</span>}
+    </div>
+  );
 }
 
 /** The button(s) for the current step, plus their dialogs. Used on the list cards and the detail page. */
@@ -266,6 +314,7 @@ export function InspActions({ i, ws, big }: { i: Inspection; ws?: Worksheet; big
   return (
     <>
       {btns}
+      {big && edit && s !== 'done' && <RenewPick i={i} />}
       {dlg === 'wa' && <WhatsAppDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'want' && <WantDialog i={i} onClose={() => setDlg(null)} />}
       {dlg === 'book' && <BookDialog i={i} onClose={() => setDlg(null)} />}
@@ -336,7 +385,10 @@ export default function Inspections() {
   const { shown, pager, more, reset } = usePaged(visible, 'insp.page');
   // 导出：栏位跟着分页走（待预约要顾客想要的日期；预约后要验车日期、地点、编号）
   const tabName: Record<string, string> = { today: '今天验车', notify: '待通知', book: '待预约', booked: '已预约', service: '维修保养', inspect: '验车', renew: '保险 / 路税', retest: '需复验' };
-  const exportTitle = `验车名单 · ${tab ? tabName[tab] || '' : '全部'}`;
+  // 「待预约」只导出顾客已经给了日期、要去 PUSPAKOM 预约的；还在等顾客日期的不导出
+  const toBook = tab === 'book';
+  const exportRows = toBook ? visible.filter((x) => x.wantDate) : visible;
+  const exportTitle = toBook ? '验车名单 · 待 PUSPAKOM 预约' : `验车名单 · ${tab ? tabName[tab] || '' : '全部'}`;
   const xd = (d?: string) => (d ? fmtDate(d) : '');
   const exportCols: ExportCol<Inspection>[] = [
     { l: '车牌', v: (x) => x.plate },
@@ -390,7 +442,8 @@ export default function Inspections() {
         ]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
         {lf.button(rows ? list : null)}
-        {rows && <ExportList title={exportTitle} file={`inspections-${tab || 'all'}`} cols={exportCols} rows={visible} />}
+        {rows && <ExportList title={exportTitle} file={`inspections-${toBook ? 'to-book-puspakom' : tab || 'all'}`} cols={exportCols} rows={exportRows}
+          {...(toBook ? { hint: `只导出待 PUSPAKOM 预约的 ${exportRows.length} 笔（顾客已给日期）`, empty: '没有待 PUSPAKOM 预约的车（都还在等顾客给日期）' } : {})} />}
         {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="新登记" />}
         {pager}
         {lf.chips}
