@@ -730,9 +730,9 @@ button.dkcard { font: inherit; text-align: left; width: 100%; cursor: pointer; }
 .gchip.marktext { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 .xrow.late { border-color: rgba(255, 138, 143, 0.45); }
 .xrow.warn { border-color: rgba(255, 196, 92, 0.45); }
-/* 注意名单里的车：整行浅黄色外框（需复验的字照样是红色） */
-.xlead:has(.markstar.on) > .xrow { border-color: #FFEE9C; }
-.xlead:has(.markstar.on) > .xrow:hover { border-color: #FFF6C9; }
+/* 注意名单里的车：浅黄色外框加左边粗条，和工作表的加急（红）、完成（绿）同一款（需复验的字照样是红色） */
+.xlead:has(.markstar.on) > .xrow { border-color: rgba(255, 232, 130, 0.6); box-shadow: inset 4px 0 0 #FFE882; }
+.xlead:has(.markstar.on) > .xrow:hover { border-color: rgba(255, 232, 130, 0.85); }
 .xrow.dim { opacity: 0.6; }
 .xrow > .xc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xrow > .xc.b { font-weight: 600; }
