@@ -721,11 +721,11 @@ button.dkcard { font: inherit; text-align: left; width: 100%; cursor: pointer; }
 .xlead > .markstar { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); }
 .haslead .xrow { padding-left: 46px !important; }
 .markstar { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: inline-grid; place-items: center; background: transparent; color: rgba(241, 244, 249, 0.45); cursor: pointer; transition: color 0.18s ease, background-color 0.18s ease; }
-.markstar:hover { color: #D2F45C; background: rgba(255, 255, 255, 0.08); }
-.markstar.on { color: #D2F45C; }
+.markstar:hover { color: #FFE882; background: rgba(255, 255, 255, 0.08); }
+.markstar.on { color: #FFE882; }
 .markstar:focus-visible { outline: 2px solid #D2F45C; outline-offset: -2px; }
 .markstar.chip { background: #0B1A30; color: rgba(241, 244, 249, 0.75); }
-.markstar.chip.on { color: #D2F45C; }
+.markstar.chip.on { color: #FFE882; }
 .marknote { display: block; margin-top: 2px; font-size: 0.8rem; font-weight: 400; color: #E3F59A; overflow: hidden; text-overflow: ellipsis; }
 .gchip.marktext { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 .xrow.late { border-color: rgba(255, 138, 143, 0.45); }
