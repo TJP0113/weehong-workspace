@@ -28,6 +28,7 @@ import { customerCodeOf, customerPhone, findCustomer, phoneAfterPick, rememberPh
 import { CustomerInput } from '../components/CustomerInput';
 import { FleetView } from './InspFleet';
 import { dueCars } from '../lib/fleet';
+import { tr } from '../lib/autoTranslate';
 import { MarkStar, useInspMarks } from '../components/InspMark';
 import type { Customer, InspMark, Inspection, InspBilling, InspFile, InspService, InspStage, Tone, Worksheet } from '../lib/types';
 import { daysBetween, fmtDate, fmtMD, includesAny, now, oneDot, statusOf, today } from '../lib/utils';
@@ -399,7 +400,7 @@ export default function Inspections() {
     { l: '顾客', v: (x) => x.customer, wide: true },
     { l: '电话', v: (x) => x.phone },
     { l: '型号', v: (x) => x.model },
-    { l: '登记的服务', v: (x) => SERVICES.filter((o) => (x.services || ['inspection']).includes(o.k)).map((o) => o.short).join(' + '), wide: true },
+    { l: '登记的服务', v: (x) => SERVICES.filter((o) => (x.services || ['inspection']).includes(o.k)).map((o) => tr(o.short)).join(' + '), wide: true },
     { l: '到期日', v: (x) => xd(x.expiry) },
     ...(tab === 'book' || tab === 'notify' ? [
       { l: '顾客要的日期', v: (x: Inspection) => xd(x.wantDate) },
@@ -408,7 +409,7 @@ export default function Inspections() {
       { l: '验车日期', v: (x: Inspection) => xd(x.date) },
       { l: '地点', v: (x: Inspection) => x.place },
       { l: '预约编号', v: (x: Inspection) => x.bookingNo },
-      { l: '阶段', v: (x: Inspection) => STAGES.find((st) => st.k === stageOf(x))?.short || '' },
+      { l: '阶段', v: (x: Inspection) => tr(STAGES.find((st) => st.k === stageOf(x))?.short || '') },
       { l: '开单号码', v: (x: Inspection) => x.invoiceNo || '' },
       ...BILL_FIELDS.filter(([k]) => !OLD_BILL.includes(k) || visible.some((x) => typeof (x.billing as any)?.[k] === 'number')).map(([k, l]) => ({ l, v: (x: Inspection) => { const n = (x.billing as any)?.[k]; return typeof n === 'number' ? n : ''; } })),
       { l: '合计', v: (x: Inspection) => x.billing ? x.billing.total : '' },
