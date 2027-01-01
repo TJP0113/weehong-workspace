@@ -135,7 +135,7 @@ function FilterPanel<T>({ groups, sorter, base, live, pass, toggle, onClear, can
             </label>
           ))}
         </div>
-        {st && (
+        {st && !sorter.opts.find((o) => o.k === st.k)?.noDir && (
           <div className="fdir" role="radiogroup" aria-label="排序方向">
             {(['asc', 'desc'] as const).map((d) => (
               <button key={d} type="button" role="radio" aria-checked={st.dir === d} className={st.dir === d ? 'on' : ''} onClick={() => sorter.set({ ...st, dir: d })}>

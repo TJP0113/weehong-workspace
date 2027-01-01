@@ -18,6 +18,7 @@ import { fmtDate, fmtMD, fmtTime, statusOf } from '../lib/utils';
 import { BILL_FIELDS, fmtRM, InspActions, serviceNames } from './Inspections';
 import { billSlipPng, billSlipText, printBillSlip } from '../lib/billSlip';
 import { shareOut } from '../lib/share';
+import { MarkStar, useInspMarks } from '../components/InspMark';
 
 interface S { k: 'done' | 'fail' | 'cur' | ''; title: string; who: string; note?: string; when?: string; ws?: Worksheet; files?: InspFile[]; ti?: boolean }
 const READY = ['repaired', 'clerk', 'review', 'closed'];
@@ -28,6 +29,7 @@ export default function InspectionDetail() {
   const wss = useCollection<Worksheet>(i?.plate ? 'worksheets' : null, { where: [['plate', '==', i?.plate || '']] });
   const { can, statuses } = useApp();
   const [edit, setEdit] = useState(false);
+  const { on: canMark, marks } = useInspMarks();
   const { toast } = useUi();
   const [sharing, setSharing] = useState(false);
   if (i === undefined || !wss) return <Loading />;
@@ -99,6 +101,8 @@ export default function InspectionDetail() {
         <span className="gchip">验车服务</span>
         <span className="gchip dark"><i style={{ background: `var(--${i.cancelled ? 'muted' : red ? 'red' : s === 'done' ? 'green' : 'blue'})` }} />{stageLabel(i)}</span>
         {(i.attempt || 1) > 1 && <span className="gchip">第 {i.attempt} 次</span>}
+        {canMark && <MarkStar i={i} mark={marks.get(i.id)} className="chip" />}
+        {marks.get(i.id)?.note && <span className="gchip marktext notranslate">{marks.get(i.id)!.note}</span>}
       </div>
       <section className="hero" aria-label="车辆概要">
         <div className="hero-text">

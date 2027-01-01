@@ -2103,5 +2103,22 @@
   "资料刚刚更新过，请再看一次": ["This record was just updated. Please check again", "Rekod ini baru dikemas kini. Sila semak semula"],
   "验车名单 · 待 PUSPAKOM 预约": ["Inspection list · To book on PUSPAKOM", "Senarai pemeriksaan · Perlu ditempah di PUSPAKOM"],
   "只导出待 PUSPAKOM 预约的 {0} 笔（顾客已给日期）": ["Exports only the {0} to book on PUSPAKOM (customer gave a date)", "Eksport hanya {0} yang perlu ditempah di PUSPAKOM (pelanggan sudah beri tarikh)"],
-  "没有待 PUSPAKOM 预约的车（都还在等顾客给日期）": ["Nothing to book on PUSPAKOM yet (still waiting for customers' dates)", "Tiada yang perlu ditempah di PUSPAKOM lagi (masih menunggu tarikh pelanggan)"]
+  "没有待 PUSPAKOM 预约的车（都还在等顾客给日期）": ["Nothing to book on PUSPAKOM yet (still waiting for customers' dates)", "Tiada yang perlu ditempah di PUSPAKOM lagi (masih menunggu tarikh pelanggan)"],
+  "注意名单": ["My watchlist", "Senarai pantau"],
+  "注意名单排前面": ["My watchlist first", "Senarai pantau dahulu"],
+  "{0} 在注意名单，修改": ["{0} is on your watchlist, edit", "{0} dalam senarai pantau, ubah"],
+  "{0} 加入注意名单": ["Add {0} to your watchlist", "Tambah {0} ke senarai pantau"],
+  "在注意名单": ["On your watchlist", "Dalam senarai pantau"],
+  "加入注意名单": ["Add to watchlist", "Tambah ke senarai pantau"],
+  "加入注意名单 · {0}": ["Add to watchlist · {0}", "Tambah ke senarai pantau · {0}"],
+  "注意名单 · {0}": ["My watchlist · {0}", "Senarai pantau · {0}"],
+  "{0} 已加入注意名单": ["{0} added to your watchlist", "{0} ditambah ke senarai pantau"],
+  "{0} 已从注意名单拿掉": ["{0} removed from your watchlist", "{0} dibuang dari senarai pantau"],
+  "要注意什么（选填）": ["What to watch for (optional)", "Apa yang perlu diberi perhatian (pilihan)"],
+  "例如：送验前先打电话": ["e.g. call before sending for inspection", "cth. telefon dahulu sebelum hantar pemeriksaan"],
+  "只有你自己看得到": ["Only you can see this", "Hanya anda boleh lihat"],
+  "拿掉": ["Remove", "Buang"],
+  "要注意": ["Watch for", "Perhatian"],
+  "注意名单还是空的：按车牌左边的星星加进来": ["Your watchlist is empty. Tap the star beside a no. plate to add it", "Senarai pantau masih kosong. Tekan bintang di sebelah no. plat untuk tambah"],
+  "验车名单 · 注意名单": ["Inspection list · My watchlist", "Senarai pemeriksaan · Senarai pantau"]
 }

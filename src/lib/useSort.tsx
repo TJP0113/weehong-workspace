@@ -18,6 +18,8 @@ export interface SortOpt<T> {
   dir?: Dir;
   /** 日期：方向写「由旧到新」；标签有「日期 / 到期 / 通知 / 修改」的自动当日期 */
   date?: boolean;
+  /** 没有方向可选（例如「注意的排前面」） */
+  noDir?: boolean;
 }
 const isDate = (o?: { l: string; date?: boolean }) => o?.date ?? /日期|到期|日$|通知|修改|保养/.test(o?.l || '');
 /** 排序方向的文字：日期说新旧，其他说大小 */
@@ -60,7 +62,7 @@ export function useSort<T>(id: string, opts: SortOpt<T>[]) {
   const choose = (k: string) => {
     if (!k) { set(null); return; }
     const o = opts.find((x) => x.k === k);
-    set(st?.k === k ? { k, dir: st.dir === 'asc' ? 'desc' : 'asc' } : { k, dir: o?.dir || 'asc' });
+    set(st?.k === k && !o?.noDir ? { k, dir: st.dir === 'asc' ? 'desc' : 'asc' } : { k, dir: o?.dir || 'asc' });
   };
   const apply = (list: T[]): T[] => {
     const o = st && opts.find((x) => x.k === st.k);
@@ -89,7 +91,7 @@ function SortPill<T>({ opts, sort, mine, isDefault, canSave, onSave, onPick, onF
         </select>
         <Icon name="chev" size={14} />
       </label>
-      {sort && (
+      {sort && !cur?.noDir && (
         <button className="fpill sortdir" type="button" onClick={onFlip} aria-label={`排序方向：${dirLabel(cur, sort.dir)}`} title={dirLabel(cur, sort.dir)}>
           <Icon name={sort.dir === 'asc' ? 'up' : 'down'} size={15} stroke={2.2} />
         </button>

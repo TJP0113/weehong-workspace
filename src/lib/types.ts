@@ -306,6 +306,8 @@ export interface RentalOrder {
 }
 
 export type InspectionResult = 'unbooked' | 'booked' | 'pass' | 'fail';
+/** 员工自己的验车注意名单（id = 验车单 id） */
+export interface InspMark { id: string; note?: string; at: string }
 export type InspStage = 'notify' | 'book' | 'service' | 'inspect' | 'renew' | 'handover' | 'invoice' | 'done';
 export interface InspFile { url: string; path: string; name: string; type?: string }
 /** 开单资料（Billing details）：六项都是金额（RM），没填就不存 */
