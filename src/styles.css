@@ -1836,6 +1836,9 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-siz
 .svpick .choice { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 48px; padding: 8px 10px; text-align: left; }
 .svbox { flex: 0 0 20px; height: 20px; display: grid; place-items: center; border: 1.5px solid currentColor; border-radius: 6px; }
 @media (max-width: 760px) { .svpick { grid-template-columns: 1fr; } }
+/* 「下一步」卡片里的更新保险 / 路税：和上面的按钮隔开，一行一个 */
+.rnpick { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.rnpick .svpick { grid-template-columns: 1fr; }
 
 /* ---------- 体验优化：共用的小东西 ---------- */
 /* 没有符合的资料：说明 + 清除按钮 */
