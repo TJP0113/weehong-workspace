@@ -17,7 +17,8 @@ const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
 
 export interface ExportCol<T> { l: string; v: (row: T) => string | number | undefined | null; wide?: boolean }
 
-export function ExportList<T>({ title, file, cols, rows }: { title: string; file: string; cols: ExportCol<T>[]; rows: T[] }) {
+/** hint / empty：导出的不是画面上全部时，说明导出哪些、没有资料时怎么说 */
+export function ExportList<T>({ title, file, cols, rows, hint, empty = '名单是空的，没有可以导出的' }: { title: string; file: string; cols: ExportCol<T>[]; rows: T[]; hint?: string; empty?: string }) {
   const { toast, confirm } = useUi();
   const { general } = useApp();
   const [printing, setPrinting] = useState(false);
@@ -28,13 +29,13 @@ export function ExportList<T>({ title, file, cols, rows }: { title: string; file
 
   const excel = async () => {
     close();
-    if (!rows.length) { toast('名单是空的，没有可以导出的'); return; }
+    if (!rows.length) { toast(empty, undefined, 'info'); return; }
     try {
       await downloadXlsx(name, tr(title), cols.map((c) => tr(c.l)), rows.map((r) => cols.map((c) => c.v(r) ?? '')));
       toast(`已导出 ${rows.length} 笔`);
     } catch (e) { toast(friendlyError(e, '没有导出成功，请再试一次'), undefined, 'error'); }
   };
-  const pdf = () => { close(); if (!rows.length) { toast('名单是空的，没有可以导出的'); return; } if (isTouch()) phonePdf(); else setPrinting(true); };
+  const pdf = () => { close(); if (!rows.length) { toast(empty, undefined, 'info'); return; } if (isTouch()) phonePdf(); else setPrinting(true); };
   const phonePdf = async () => {
     if (making) return;
     setMaking(true); toast('正在做 PDF…', undefined, 'info');
@@ -75,7 +76,7 @@ export function ExportList<T>({ title, file, cols, rows }: { title: string; file
         <div className="menu" role="menu">
           <button className="btn ghost sm" type="button" role="menuitem" onClick={excel}><Icon name="sheet" />Excel（.xlsx）</button>
           <button className="btn ghost sm" type="button" role="menuitem" onClick={pdf} disabled={making}><Icon name={isTouch() ? 'share' : 'print'} />{isTouch() ? 'PDF（保存 / 分享）' : 'PDF（打印 / 存成 PDF）'}</button>
-          <span className="small muted">导出画面上目前的 {rows.length} 笔</span>
+          <span className="small muted">{hint || <>导出画面上目前的 {rows.length} 笔</>}</span>
         </div>
       </details>
       {printing && createPortal(

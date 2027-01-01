@@ -2100,5 +2100,8 @@
   "已加上：更新路税": ["Added: renew road tax", "Ditambah: perbaharui cukai jalan"],
   "已拿掉：更新保险": ["Removed: renew insurance", "Dibuang: perbaharui insurans"],
   "已拿掉：更新路税": ["Removed: renew road tax", "Dibuang: perbaharui cukai jalan"],
-  "资料刚刚更新过，请再看一次": ["This record was just updated. Please check again", "Rekod ini baru dikemas kini. Sila semak semula"]
+  "资料刚刚更新过，请再看一次": ["This record was just updated. Please check again", "Rekod ini baru dikemas kini. Sila semak semula"],
+  "验车名单 · 待 PUSPAKOM 预约": ["Inspection list · To book on PUSPAKOM", "Senarai pemeriksaan · Perlu ditempah di PUSPAKOM"],
+  "只导出待 PUSPAKOM 预约的 {0} 笔（顾客已给日期）": ["Exports only the {0} to book on PUSPAKOM (customer gave a date)", "Eksport hanya {0} yang perlu ditempah di PUSPAKOM (pelanggan sudah beri tarikh)"],
+  "没有待 PUSPAKOM 预约的车（都还在等顾客给日期）": ["Nothing to book on PUSPAKOM yet (still waiting for customers' dates)", "Tiada yang perlu ditempah di PUSPAKOM lagi (masih menunggu tarikh pelanggan)"]
 }

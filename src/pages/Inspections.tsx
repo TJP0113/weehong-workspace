@@ -385,7 +385,10 @@ export default function Inspections() {
   const { shown, pager, more, reset } = usePaged(visible, 'insp.page');
   // 导出：栏位跟着分页走（待预约要顾客想要的日期；预约后要验车日期、地点、编号）
   const tabName: Record<string, string> = { today: '今天验车', notify: '待通知', book: '待预约', booked: '已预约', service: '维修保养', inspect: '验车', renew: '保险 / 路税', retest: '需复验' };
-  const exportTitle = `验车名单 · ${tab ? tabName[tab] || '' : '全部'}`;
+  // 「待预约」只导出顾客已经给了日期、要去 PUSPAKOM 预约的；还在等顾客日期的不导出
+  const toBook = tab === 'book';
+  const exportRows = toBook ? visible.filter((x) => x.wantDate) : visible;
+  const exportTitle = toBook ? '验车名单 · 待 PUSPAKOM 预约' : `验车名单 · ${tab ? tabName[tab] || '' : '全部'}`;
   const xd = (d?: string) => (d ? fmtDate(d) : '');
   const exportCols: ExportCol<Inspection>[] = [
     { l: '车牌', v: (x) => x.plate },
@@ -439,7 +442,8 @@ export default function Inspections() {
         ]} />
         <DSearch value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="车牌、顾客或电话" />
         {lf.button(rows ? list : null)}
-        {rows && <ExportList title={exportTitle} file={`inspections-${tab || 'all'}`} cols={exportCols} rows={visible} />}
+        {rows && <ExportList title={exportTitle} file={`inspections-${toBook ? 'to-book-puspakom' : tab || 'all'}`} cols={exportCols} rows={exportRows}
+          {...(toBook ? { hint: `只导出待 PUSPAKOM 预约的 ${exportRows.length} 笔（顾客已给日期）`, empty: '没有待 PUSPAKOM 预约的车（都还在等顾客给日期）' } : {})} />}
         {can('inspection.edit') && <LimeAdd onClick={() => setAdd(true)} label="新登记" />}
         {pager}
         {lf.chips}
